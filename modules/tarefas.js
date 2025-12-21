@@ -131,6 +131,15 @@ function renderDiligenciaFormModal(diligencia = null) {
         <div class="form-group" style="display: flex; align-items: center; gap: 10px; justify-content: flex-start;"> <input type="checkbox" id="diligencia-recorrente" ${
           isEditing && diligencia.isRecorrente ? "checked" : ""
         } style="width: auto;"> <label for="diligencia-recorrente" style="margin-bottom: 0; font-weight: normal;">Tarefa Recorrente (repete todo mês)</label> </div>
+
+        <!-- INÍCIO DO CÓDIGO ADICIONADO -->
+        <div class="form-group" style="display: flex; align-items: center; gap: 10px; justify-content: flex-start;">
+            <input type="checkbox" id="diligencia-verificacao" ${
+              isEditing && diligencia.requerVerificacao ? "checked" : ""
+            } style="width: auto;">
+            <label for="diligencia-verificacao" style="margin-bottom: 0; font-weight: normal;">Requer verificação posterior</label>
+        </div>
+        <!-- FIM DO CÓDIGO ADICIONADO -->        
         <div class="form-group"> <label for="diligencia-data-alvo">Data Alvo (Obrigatório)</label> <input type="date" id="diligencia-data-alvo" value="${dataAlvoFormatada}" required> </div>
         <div class="form-group"> <label for="diligencia-processo">Processo Vinculado (Opcional)</label> <input type="text" id="diligencia-processo" placeholder="Formato: 0000000-00.0000.0.00.0000" value="${
           isEditing && diligencia.processoVinculado
@@ -176,6 +185,9 @@ async function handleSaveDiligencia(
   const titulo = document.getElementById("diligencia-titulo").value.trim();
   const dataAlvoInput = document.getElementById("diligencia-data-alvo").value;
   const isRecorrente = document.getElementById("diligencia-recorrente").checked;
+  const requerVerificacao = document.getElementById(
+    "diligencia-verificacao"
+  ).checked;
   const processoVinculadoInput = document
     .getElementById("diligencia-processo")
     .value.trim();
@@ -232,6 +244,7 @@ async function handleSaveDiligencia(
         titulo,
         dataAlvo: firebase.firestore.Timestamp.fromDate(dataAlvo),
         isRecorrente,
+        requerVerificacao, // <-- LINHA ADICIONADA
         descricao,
         processoVinculado: processoVinculado || null,
         userId: auth.currentUser.uid,
@@ -258,6 +271,7 @@ async function handleSaveDiligencia(
     titulo,
     dataAlvo: firebase.firestore.Timestamp.fromDate(dataAlvo),
     isRecorrente,
+    requerVerificacao, // <-- ADICIONE ESTA LINHA
     processoVinculado: processoVinculado || null,
     descricao,
     userId: auth.currentUser.uid,
@@ -341,23 +355,18 @@ function renderDiligenciasList(diligencias, date) {
   const inicioDoMesVisivel = new Date(date.getFullYear(), date.getMonth(), 1);
 
   const tarefasDoMes = diligencias.filter((item) => {
+    // ... (o código de filtragem original permanece o mesmo) ...
     const dataAlvoObj = getSafeDate(item.dataAlvo);
     const criadoEmObj = getSafeDate(item.criadoEm);
     const recorrenciaTerminaEmObj = getSafeDate(item.recorrenciaTerminaEm);
-
     if (!dataAlvoObj) return false;
-
     const inicioDaVigencia = criadoEmObj
       ? new Date(criadoEmObj.getFullYear(), criadoEmObj.getMonth(), 1)
       : new Date(1970, 0, 1);
-
     if (inicioDoMesVisivel < inicioDaVigencia) return false;
-
     if (recorrenciaTerminaEmObj && inicioDoMesVisivel > recorrenciaTerminaEmObj)
       return false;
-
     if (item.isRecorrente) return true;
-
     return (
       dataAlvoObj.getFullYear() === date.getFullYear() &&
       dataAlvoObj.getMonth() === date.getMonth()
@@ -365,10 +374,10 @@ function renderDiligenciasList(diligencias, date) {
   });
 
   tarefasDoMes.sort((a, b) => {
+    // ... (o código de ordenação original permanece o mesmo) ...
     const dataAObj = getSafeDate(a.dataAlvo);
     const dataBObj = getSafeDate(b.dataAlvo);
     if (!dataAObj || !dataBObj) return 0;
-
     const dataA = a.isRecorrente
       ? new Date(date.getFullYear(), date.getMonth(), dataAObj.getUTCDate())
       : dataAObj;
@@ -384,16 +393,15 @@ function renderDiligenciasList(diligencias, date) {
   }
 
   let tableHTML = `<table id="monthly-tasks-table" class="data-table"><thead><tr><th>Data Alvo</th><th>Título da Tarefa</th><th>Tipo</th><th>Status</th><th class="actions-cell">Ações</th></tr></thead><tbody>`;
+
   tarefasDoMes.forEach((item) => {
-    const isCumpridaUnica =
-      !item.isRecorrente &&
-      item.historicoCumprimentos &&
-      Object.keys(item.historicoCumprimentos).length > 0;
-    const isCumpridaRecorrente =
-      item.isRecorrente &&
-      item.historicoCumprimentos &&
-      item.historicoCumprimentos[anoMesSelecionado];
-    const isCumprida = isCumpridaUnica || isCumpridaRecorrente;
+    const historico = item.historicoCumprimentos || {};
+    let statusNoMes = null;
+    if (item.isRecorrente) {
+      statusNoMes = historico[anoMesSelecionado];
+    } else if (Object.keys(historico).length > 0) {
+      statusNoMes = Object.values(historico)[0];
+    }
 
     const dataAlvoObj = getSafeDate(item.dataAlvo);
     if (!dataAlvoObj) return;
@@ -409,30 +417,38 @@ function renderDiligenciasList(diligencias, date) {
 
     let statusBadge = "";
     let acoesBtnDesfazer = "";
-    let linhaStyle = "";
+    let linhaClass = "";
 
-    if (isCumprida) {
-      const dataCumprimentoTimestamp = isCumpridaUnica
-        ? Object.values(item.historicoCumprimentos)[0]
-        : item.historicoCumprimentos[anoMesSelecionado];
-
-      const dataCumprimentoObj = getSafeDate(dataCumprimentoTimestamp);
+    if (statusNoMes === "verificacao_pendente") {
+      statusBadge = `<span class="status-badge status-verificacao clickable-status" data-action="cumprir" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}" title="Clique para marcar como verificado">Pendente de Verificação</span>`;
+      acoesBtnDesfazer = `<button class="action-icon" title="Desfazer" data-action="desfazer" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;
+      linhaClass = 'class="tarefa-verificacao"';
+    } else if (statusNoMes) {
+      // Cumprido (é um timestamp)
+      const dataCumprimentoObj = getSafeDate(statusNoMes);
       const dataFormatada = dataCumprimentoObj
         ? dataCumprimentoObj.toLocaleDateString("pt-BR", { timeZone: "UTC" })
         : "Data Inválida";
-
       statusBadge = `<span class="status-badge status-ativo">Cumprido em ${dataFormatada}</span>`;
-      acoesBtnDesfazer = `<button class="action-icon" title="Desfazer cumprimento" data-action="desfazer" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;
-      linhaStyle = 'style="background-color: #e8f5e9;"';
+      acoesBtnDesfazer = `<button class="action-icon" title="Desfazer" data-action="desfazer" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;
+      linhaClass = 'style="background-color: #e8f5e9;"';
     } else {
-      statusBadge = `<span class="status-badge status-suspenso clickable-status" data-action="cumprir" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}" title="Clique para marcar como cumprido">Pendente</span>`;
+      // Pendente
+      statusBadge = `<span class="status-badge status-suspenso clickable-status" data-action="cumprir" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}" title="Clique para cumprir">Pendente</span>`;
       acoesBtnDesfazer = `<button class="action-icon" disabled style="opacity: 0.3; cursor: not-allowed;"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;
     }
 
-    tableHTML += `<tr ${linhaStyle}><td>${dataAlvoFormatada}</td><td><a href="#" class="view-processo-link" data-action="view-desc" data-id="${item.id}">${item.titulo}</a></td><td>${tipoTarefa}</td><td class="tasks-status-cell">${statusBadge}</td><td class="actions-cell tasks-actions-cell"><div style="display: flex; justify-content: center; align-items: center; gap: 8px;">${acoesBtnDesfazer}<button class="action-icon icon-edit" title="Editar" data-action="edit" data-id="${item.id}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-action="delete" data-id="${item.id}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div></td></tr>`;
+    tableHTML += `<tr ${linhaClass}><td>${dataAlvoFormatada}</td><td><a href="#" class="view-processo-link" data-action="view-desc" data-id="${item.id}">${item.titulo}</a></td><td>${tipoTarefa}</td><td class="tasks-status-cell">${statusBadge}</td><td class="actions-cell tasks-actions-cell"><div style="display: flex; justify-content: center; align-items: center; gap: 8px;">${acoesBtnDesfazer}<button class="action-icon icon-edit" title="Editar" data-action="edit" data-id="${item.id}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-action="delete" data-id="${item.id}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div></td></tr>`;
   });
+
   tableHTML += `</tbody></table>`;
   container.innerHTML = tableHTML;
+  // --- INÍCIO DA CORREÇÃO ---
+  // Reanexa o listener principal para garantir que os botões de navegação do mês
+  // e o botão de "Adicionar Tarefa" continuem funcionando após a atualização da lista.
+  contentArea.removeEventListener("click", handleTarefasPageClick);
+  contentArea.addEventListener("click", handleTarefasPageClick);
+  // --- FIM DA CORREÇÃO ---
 }
 
 /**
@@ -459,20 +475,67 @@ function handleDiligenciaAction(target) {
 }
 
 function handleCumprirDiligencia(diligenciaId, anoMesChave) {
+  const tarefa = state.diligenciasCache.find((d) => d.id === diligenciaId);
+  if (!tarefa) return showToast("Tarefa não encontrada.", "error");
+
+  const historico = tarefa.historicoCumprimentos || {};
+  const chaveDoMes = tarefa.isRecorrente
+    ? anoMesChave
+    : Object.keys(historico)[0] || anoMesChave;
+  const statusAtual = historico[chaveDoMes];
+
+  let novoStatus;
+  let toastMessage = "Tarefa atualizada!";
+
+  if (tarefa.requerVerificacao) {
+    if (!statusAtual) {
+      // Estava 'Pendente'
+      novoStatus = "verificacao_pendente";
+      toastMessage = "Tarefa aguardando verificação!";
+    } else {
+      // Estava 'Pendente de Verificação'
+      novoStatus = firebase.firestore.FieldValue.serverTimestamp();
+      toastMessage = "Tarefa marcada como cumprida!";
+    }
+  } else {
+    // Fluxo normal
+    novoStatus = firebase.firestore.FieldValue.serverTimestamp();
+    toastMessage = "Tarefa marcada como cumprida!";
+  }
+
   const updateData = {};
-  updateData[`historicoCumprimentos.${anoMesChave}`] =
-    firebase.firestore.FieldValue.serverTimestamp();
+  updateData[`historicoCumprimentos.${chaveDoMes}`] = novoStatus;
+
   db.collection("diligenciasMensais")
     .doc(diligenciaId)
     .update(updateData)
-    .then(() => showToast("Tarefa marcada como cumprida!"))
+    .then(() => showToast(toastMessage))
     .catch(() => showToast("Ocorreu um erro.", "error"));
 }
 
 function handleDesfazerDiligencia(diligenciaId, anoMesChave) {
-  const updateData = {};
-  updateData[`historicoCumprimentos.${anoMesChave}`] =
-    firebase.firestore.FieldValue.delete();
+  const tarefa = state.diligenciasCache.find((d) => d.id === diligenciaId);
+  if (!tarefa) return showToast("Tarefa não encontrada.", "error");
+
+  const historico = tarefa.historicoCumprimentos || {};
+  const chaveDoMes = tarefa.isRecorrente
+    ? anoMesChave
+    : Object.keys(historico)[0];
+  if (!chaveDoMes) return showToast("Erro ao identificar a tarefa.", "error");
+
+  const statusAtual = historico[chaveDoMes];
+
+  let updateData = {};
+
+  // Se a tarefa exige verificação e estava totalmente cumprida, volta para "verificação pendente"
+  if (tarefa.requerVerificacao && statusAtual !== "verificacao_pendente") {
+    updateData[`historicoCumprimentos.${chaveDoMes}`] = "verificacao_pendente";
+  } else {
+    // Caso contrário, apaga o registro, voltando para "Pendente"
+    updateData[`historicoCumprimentos.${chaveDoMes}`] =
+      firebase.firestore.FieldValue.delete();
+  }
+
   db.collection("diligenciasMensais")
     .doc(diligenciaId)
     .update(updateData)

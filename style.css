@@ -2353,3 +2353,13 @@ select.form-input[multiple] {
   /* ADICIONADO: Justifica o texto dentro da célula */
   text-align: justify;
 }
+
+/* --- ESTILOS PARA TAREFAS PENDENTES DE VERIFICAÇÃO --- */
+.status-badge.status-verificacao {
+  background-color: #ffc107; /* Amarelo/Laranja */
+  color: var(--cor-texto-escuro);
+}
+
+tr.tarefa-verificacao {
+  background-color: #fffde7 !important; /* Amarelo bem claro */
+}
