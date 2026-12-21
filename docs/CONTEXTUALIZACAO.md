@@ -1,0 +1,234 @@
+# SASIF: contextualização do projeto
+
+*Atualizada em 21/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025).*
+
+Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
+
+## 1. O que é o SASIF
+
+Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no controle dos processos do Setor de Inteligência Fiscal (SIF) da 6ª Vara Federal da JFRN, especializada em execuções fiscais e ações correlatas. Ele complementa o PJe com controles que o PJe não oferece. Os dados são digitados à mão ou importados de planilha; não há integração com o PJe.
+
+**Uso:** desenvolvido para cerca de 5 (cinco) pessoas. O banco de processos é **comum** a todos os usuários; só as Tarefas do Mês são **pessoais**.
+
+## 2. Como o SIF trabalha (conceitos que orientam as regras)
+
+**Tipos de demanda**
+- **Grandes devedores:** executados com as dívidas mais altas da vara. É o centro do sistema.
+- **Demandas estruturais:** ações complexas sobre problemas sociais, econômicos ou institucionais persistentes.
+- **Investigação fiscal:** incidentes em que a Fazenda busca responsabilizar terceiros (ocultação de patrimônio, sócios de fachada etc.). Por isso as partes se chamam suscitante e suscitado.
+- **Combate à fraude:** projeto futuro, sem tela no sistema.
+
+**Piloto, apenso e autônomo**
+- **Piloto:** processo que concentra a tramitação de várias execuções fiscais contra o mesmo devedor.
+- **Apenso:** processo reunido ao piloto. Depois da citação, é **baixado** no PJe, e tudo passa a tramitar no piloto.
+- **Autônomo:** processo que tramita sozinho, porque não há piloto ou porque está em fase diferente da dele.
+
+**Condições para apensar:** (a) mesmo executado; (b) mesmo exequente; (c) ambos execuções fiscais; e (d) mesma fase processual.
+
+**Situações que o sistema precisa comportar**
+- Um devedor tem um piloto **para cada exequente**.
+- Pode haver **mais de um piloto** para o mesmo devedor e exequente. Exemplo: o primeiro grupo foi suspenso por parcelamento e as execuções novas, exigíveis, formaram outro grupo.
+- Se a dívida do piloto for paga, ele é extinto e um dos apensos passa a ser o piloto.
+- Se o parcelamento for rescindido, o piloto suspenso volta a tramitar, e os grupos podem ou não ser reunidos.
+
+## 3. Regras de negócio
+
+### 3.1 Processos (`processos.js`)
+- Número com 20 dígitos e exequente são obrigatórios. Número repetido é recusado no cadastro, mas não na edição.
+- Apenso exige um piloto do **mesmo exequente**. O app não confere se o piloto está suspenso (muda no P13) nem a fase e a classe, que ficam a critério do usuário.
+- **Status:** Ativo, Suspenso, Baixado ou Extinto. Sem status gravado, o app exibe Ativo.
+- **Status inicial do apenso:** Baixado na importação em lote; Ativo, por padrão, no formulário (muda no P12).
+- **Motivo da suspensão:** só é gravado quando o status é Suspenso; o preenchimento é opcional (muda no P14). Os motivos são cadastrados em Configurações.
+- **Suspender ou reativar o piloto não altera os apensos.** É intencional: eles já estão baixados.
+- **Ordem da lista:** por exequente; em cada um, primeiro o piloto, com os apensos recolhidos, e depois os autônomos. É a ordem desejada.
+- **Promover a piloto** (apenso ou autônomo): o escolhido vira piloto, Ativo e sem motivo de suspensão; o antigo piloto e os demais apensos passam a apensos dele, tudo numa só gravação. O antigo piloto mantém o status que tinha (muda no P15).
+- **Desapensar:** o apenso vira autônomo e mantém o status que tinha (muda no P15).
+
+### 3.2 Valor da dívida
+- O valor vigente fica em `valorAtual` (`valor` e `data` do cálculo). As atualizações ficam em `historicoValores`.
+- `valorDivida` é o **formato antigo**: o app lê, mas não grava mais.
+- **Soma do devedor** ("Valor Total (Gerencial)"): inclui todos os processos, até os extintos (muda no P11). Baixados **devem** entrar, porque os apensos são baixados e a dívida continua sendo cobrada no piloto.
+
+### 3.3 Análise dos devedores (`utils.js`, `getAnaliseStatus`)
+
+| Prioridade | Prazo entre análises |
+|---|---|
+| 1 | 30 (trinta) dias |
+| 2 | 45 (quarenta e cinco) dias |
+| 3 | 60 (sessenta) dias |
+
+O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últimos 7 (sete) dias e vermelho depois de vencido. Devedor nunca analisado fica pendente, com contagem desde o cadastro.
+
+### 3.4 Tarefas do Mês (`tarefas.js`; coleção `diligenciasMensais`)
+- São pessoais: toda consulta filtra por `userId`. As regras do banco também exigem isso.
+- **Única:** aparece só no mês da data alvo. **Recorrente:** aparece todo mês, a partir do mês que estava na tela no cadastro (muda no P16).
+- Navegação limitada a 24 (vinte e quatro) meses, contado o mês atual.
+- Cada mês da recorrente tem cumprimento próprio, em `historicoCumprimentos` (chave `AAAA-MM`).
+- **Verificação opcional** (`requerVerificacao`): Pendente → Pendente de Verificação → Cumprido. Desfazer volta uma etapa.
+- Editar uma recorrente encerra a original no mês anterior ao exibido e cria outra. Excluir apaga todos os meses, com o histórico.
+- `criadoEm` **não é a data real do cadastro**: é o dia 1º do mês exibido na tela, usado como início da recorrência.
+
+### 3.5 Investigação Fiscal (`investigacaoFiscal.js`)
+- Três fases, cada uma marcada como Pendente, Sim (gravado como `feito`) ou Não Aplicável: **Decisão de Tutela, Designação de Audiência e Julgamento Final**.
+- Atenção: `audiencia: feito` significa audiência **designada**, e não realizada. Por isso a fase exibida em seguida é "Aguardando audiência" (muda no P18).
+- A fase atual é calculada ao salvar, pela etapa mais avançada: Ajuizado → Decisão de tutela → Aguardando audiência → Julgado.
+- "Previsão da próxima conclusão" (`prazoRetorno`) é preenchida à mão. **Não há prazo automático** para julgar depois da audiência.
+- Arquivar apaga o prazo de retorno. Não há como reabrir (muda no P17).
+- Não há vínculo com `grandes_devedores`.
+
+### 3.6 Demandas Estruturais (`demandasEstruturais.js`)
+- Uma por grande devedor, que precisa já estar cadastrado. Tudo fica num único documento.
+- Abas: Visão Geral, Atores, Histórico, Encaminhamentos e Eixos.
+- Um evento do Histórico pode gerar um ato vinculado em Encaminhamentos (`atoProcessualId` e `historicoEventId`).
+- Cada encaminhamento tem responsáveis, prazo em texto livre (muda no P19), eixo, situação (pendente ou cumprido) e comentário.
+
+### 3.7 Importação em lote (`importacao.js`)
+- Cola-se uma tabela com processo, exequente, tipo, valor e CDAs.
+- O apenso é ligado ao **último piloto que aparece acima dele** na planilha.
+- O tipo "autônomo" precisa estar escrito com acento.
+- Se o processo já existe **no mesmo devedor**, o app pergunta se deve substituir ou manter; a resposta vale para toda a lista. Número já cadastrado em outro devedor não é detectado.
+
+### 3.8 Exclusões
+- **Devedor:** apaga processos e acessórios, mas não a demanda estrutural nem os arquivos no Storage (muda no P8).
+- **Processo:** se for piloto, apaga também os apensos, com alerta. Não apaga os acessórios (muda no P8).
+- **Evento de demanda:** apaga também o anexo e o ato vinculado.
+
+## 4. Telas
+
+| Menu | Conteúdo |
+|---|---|
+| Dashboard | Quatro quadros: Próximas Tarefas, Análises Pendentes, Investigações Fiscais e Próximas Audiências |
+| Grandes Devedores | Lista, cadastro, "Visto", exportação em CSV e PDF; detalhes com resumo financeiro e processos |
+| Investigação Fiscal | Lista das ativas, janela única para criar, ver e editar, audiências próprias e arquivadas |
+| Demandas Estruturais | Lista e detalhes em cinco abas |
+| Tarefas do Mês | Tarefas do usuário, mês a mês |
+| Relatórios | Processos, valor da execução, constrições patrimoniais e incidentes, com PDF |
+| Configurações | Exequentes, motivos de suspensão, incidentes, importação em lote e, só para administrador, gerenciamento de dados |
+
+**Página do processo:** dados, valor e histórico, corresponsáveis, constrições, audiências, incidentes (consulta, edição e exclusão; o cadastro é em Configurações) e anexos.
+
+**Busca global** (a partir de três caracteres): razão social e nome fantasia (qualquer trecho), número de processo e de incidente (pelo início) e CDA (número completo). Não procura CNPJ, corresponsável nem Investigação Fiscal.
+
+## 5. Dados
+
+Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vínculos entre documentos são textos com o identificador do outro; o banco não os confere.
+
+| Coleção | Conteúdo e campos principais |
+|---|---|
+| `grandes_devedores` | `razaoSocial`, `cnpj` (só dígitos), `nomeFantasia`, `nivelPrioridade` (1 a 3), `observacoes`, `dataUltimaAnalise`, `uidUsuario` |
+| `processos` | `devedorId`, `exequenteId`, `numeroProcesso` (20 dígitos), `tipoProcesso` (`piloto`, `apenso`, `autônomo`, com acento), `processoPilotoId`, `status`, `motivoSuspensaoId`, `cdas`, `cdasNormalizadas`, `valorAtual` |
+| `processos/{id}/historicoValores` | `valor`, `data`, `tipo` |
+| `corresponsaveis` | `processoId`, `nome`, `cpfCnpj` |
+| `penhoras` (constrições) | `processoId`, `descricao`, `valor`, `data` (**texto** AAAA-MM-DD) |
+| `anexos` | `processoId`, `nomeOriginal`, `storagePath`, `downloadURL`, entre outros |
+| `audiencias` | Compartilhada: ligada a processo (`processoId`, `devedorId`) ou a investigação (`investigacaoId`, `tipo: investigacaoFiscal`). `numeroProcesso` e `razaoSocialDevedor` são **cópias** do cadastro |
+| `incidentesProcessuais` | `devedorId`, `numeroIncidente`, `numeroProcessoPrincipal`, `descricao`, `status`. O vínculo com o processo é pelo **número** |
+| `exequentes` | `nome`, `cnpj` |
+| `motivos_suspensao` | `descricao` |
+| `diligenciasMensais` | Ver 3.4 |
+| `investigacoesFiscais` | `numeroProcesso`, `suscitante`, `suscitado`, `descricao`, `dataAjuizamento`, `prazoRetorno`, `fasesStatus`, `faseAtual`, `isSuspended`, `status` |
+| `demandasEstruturais` | `devedorId`, `descricaoGeral`, `eixos[]`, `atores[]`, `eventos[]`, `atosDeAudiencia[].encaminhamentos[]` |
+| `usuarios` | O documento tem como nome o UID da conta; campo `perfil` |
+
+**Formatos antigos ainda lidos:** `valorDivida` (processos), `entidadeId` (encaminhamentos; hoje `entidadeIds[]`), incidentes com status "Em Andamento" ou "Concluído" (hoje Ativo ou Inativo) e processos sem `status`.
+
+**Storage:** `anexos/{processoId}/...` e `demandas/{demandaId}/eventos/...`.
+
+## 6. Acesso
+
+- Login por e-mail e senha. As contas são criadas **pelo usuário**, no console do Firebase; o cadastro pelo público está desativado.
+- Toda pessoa precisa de um documento em `usuarios`, com um destes perfis, em minúsculas:
+
+| Perfil | Permissão |
+|---|---|
+| `administrador` | Tudo, inclusive backup e restauração. A conta também precisa constar da lista de administradores nas regras do Firebase |
+| `usuario` | Lê e edita os dados comuns e as próprias tarefas |
+| `consulta` | Só lê (o app ainda mostra os botões de edição; ver P10) |
+
+- Conta sem perfil não acessa dado algum.
+- **As regras do Firestore e do Storage são a proteção efetiva.** Esconder um botão melhora o uso, mas não protege.
+
+## 7. Arquitetura
+
+Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, publicado no GitHub Pages. Firebase 9.6.1; jsPDF e jsPDF-AutoTable para os PDFs.
+
+**Na raiz:** `index.html`, `style.css`, `manifest.json`, `service-worker.js` (busca na rede primeiro; a cópia guardada só é usada sem internet) e `cors.json` (referência; só vale se aplicado manualmente ao Storage).
+
+**Em `modules/`:**
+
+| Módulo | Responsabilidade |
+|---|---|
+| `firebase.js` | Conexão: `auth`, `db`, `storage` |
+| `state.js` | Memória compartilhada: listas carregadas, perfil e escutas |
+| `utils.js` | Formatação, máscaras, datas (`getSafeDate`) e prazos |
+| `ui.js` | Avisos (`showToast`), menu lateral e tela de carregamento |
+| `navigation.js` | Troca de páginas (`navigateTo`) e desligamento das escutas |
+| `main.js` | Abertura do app, escutas gerais e busca global |
+| `auth.js` | Login e redefinição de senha |
+| `dashboard.js` | Página inicial |
+| `devedores.js` | Grandes devedores e exportações |
+| `processos.js` | Processos e acessórios (o módulo mais complexo) |
+| `tarefas.js` | Tarefas do Mês |
+| `relatorios.js` | Relatórios e PDFs |
+| `configuracoes.js` | Exequentes, motivos, incidentes, backup e restauração |
+| `importacao.js` | Importação em lote |
+| `investigacaoFiscal.js` | Investigação Fiscal |
+| `demandasEstruturais.js` | Demandas Estruturais |
+
+**Abertura:** login → leitura do perfil em `usuarios` → escutas gerais (devedores, exequentes e motivos) → Dashboard. *Escuta* é o aviso automático do banco quando um dado muda.
+
+## 8. Backup e restauração (`configuracoes.js`)
+
+- **Backup:** gera `backup-sasif-AAAA-MM-DD.json` com todas as coleções de `COLLECTIONS_SCHEMA`. **Não inclui** os arquivos anexos (só os endereços), as contas nem as regras do Firebase.
+- **Restauração:** substitui todo o conteúdo do banco pelo do arquivo. **Não usar enquanto o P2 não for concluído.**
+- **Modo de teste:** grava em coleções com o sufixo `_TESTE`, sem tocar nos dados reais.
+
+## 9. Ao criar uma coleção nova
+
+São **três** providências. Se uma faltar, a falha pode passar despercebida:
+
+1. incluí-la em `COLLECTIONS_SCHEMA` (`configuracoes.js`), para entrar no backup;
+2. pedir ao usuário que a inclua nas **regras do Firestore**, sem o que só o administrador terá acesso;
+3. registrá-la na seção 5 deste documento.
+
+Uma pasta nova no Storage também precisa constar das regras do Storage.
+
+## 10. Proteções que não devem ser removidas
+
+| Proteção | Razão |
+|---|---|
+| `getSafeDate` antes de usar datas (`utils.js`) | As datas podem vir em formatos diferentes, sobretudo após uma restauração. Sem ela, a tela quebra (erro que já ocorreu) |
+| `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
+| Desligar a escuta em `navigation.js` e de novo antes de criar outra | Evita escutas duplicadas |
+| Ouvinte único de cliques com `closest("[data-action]")` | Funciona mesmo depois de a tela ser redesenhada e quando o clique cai no ícone dentro do botão |
+| `stopPropagationActions` (`demandasEstruturais.js`) | Evita que o clique no botão acione também a linha |
+| Remover e recolocar o ouvinte (`tarefas.js`) | Evita executar a ação duas vezes |
+| Conversão de datas em todos os níveis no backup | As demandas têm datas dentro de listas |
+| Conferência com `COLLECTIONS_SCHEMA` e digitação de "RESTAURAR" | Protegem uma operação irreversível |
+| Divisão de consultas em blocos de 10 e de gravações em lotes de 500 | Limites do Firebase nessa versão |
+| Leitura dos formatos antigos (seção 5) | Pode haver registros antigos no banco |
+| Perfil "usuario" quando a leitura do perfil falha (`main.js`) | O app não libera funções de administrador na dúvida. O acesso aos dados é decidido pelas regras |
+| Botão desativado durante o envio de anexo | Evita anexo duplicado |
+| Marca invisível no início do CSV | Faz o Excel exibir os acentos |
+
+## 11. Regras escritas em mais de um lugar
+
+Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificação:
+
+| Regra | Onde |
+|---|---|
+| Valor da dívida | `processos.js`, `relatorios.js`, `devedores.js` |
+| Data da tarefa recorrente | `tarefas.js`, `dashboard.js` |
+| Prazos de análise | `utils.js`, textos e formulário de `devedores.js` |
+| Ordem dos processos | `processos.js`, `devedores.js` (exportações) |
+| Prazo da investigação | `utils.js`, `dashboard.js` |
+| Status do incidente | `configuracoes.js`, `processos.js` |
+| Lista de encaminhamentos | `demandasEstruturais.js` (abas Encaminhamentos e Eixos) |
+
+## 12. Registro de decisões
+
+- **Service worker "rede primeiro":** mantido em novembro de 2025. A alternativa exigiria mudar a versão do cache a cada publicação.
+- **Encaminhamento cumprido:** só com fundo verde, sem texto riscado, para facilitar a leitura.
+- **Plano Blaze do Firebase:** necessário para o Storage. O plano gratuito bloqueou o acesso aos anexos em novembro de 2025.
+- **Lista de administradores nas regras do Firebase (21/12/2026):** fica fora do banco porque a restauração apaga e regrava a coleção `usuarios`. Se o acesso total dependesse dela, a restauração poderia ser interrompida no meio.
+- **Motivo "Outro" descartado (21/12/2026):** em vez dele, haverá um atalho para cadastrar novo motivo, que fica disponível nos demais processos e nos relatórios.
