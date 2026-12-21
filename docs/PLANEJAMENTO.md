@@ -164,6 +164,7 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 - Valor com ponto decimal (`1234.56`) é lido como `123456`.
 - Mais de 500 processos de uma vez falha.
 - Aceitar "autonomo" sem acento.
+- Número já cadastrado em outro devedor não é detectado, e a importação cria uma duplicata, o que o cadastro manual recusa. Objetivo: não importar esses processos e listá-los ao final, com o devedor em que já estão cadastrados.
 
 ### P25. Duas pessoas na mesma demanda
 Quem salva por último apaga a alteração da outra pessoa, porque as listas são regravadas inteiras. Tratar antes de abrir o acesso a mais usuários.
@@ -186,3 +187,4 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 - Audiências com horário deslocado em 3, 6 ou 9 horas (P3).
 - Processos com valor zero nas exportações (P23).
 - Devedores em que a quantidade de processos no resumo é maior que a de linhas na lista (P7).
+- Processos com o mesmo número em mais de um devedor (P24).
