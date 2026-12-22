@@ -13,11 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 2: erros que perdem ou alteram dados
 
-### P3. Horário das audiências
-**Hoje:** cada edição de audiência de processo soma 3 (três) horas ao horário.
-**Onde:** `processos.js` (`renderAudienciaFormModal`).
-**Depois da correção:** o usuário confere as audiências já editadas.
-
 ### P4. Data do cálculo da dívida
 **Hoje:** salvar a edição de um processo troca a data do cálculo pela data atual, mesmo sem mudar o valor.
 **Objetivo:** só alterar a data se o valor for alterado.
@@ -157,7 +152,7 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 
 ## Conferências do usuário nos dados reais
 
-- Audiências com horário deslocado em 3, 6 ou 9 horas (P3).
+- Audiências de processo editadas antes da correção de 22/12/2026: o horário pode estar adiantado em 3, 6 ou 9 horas e, por isso, cair no dia seguinte.
 - Processos com valor zero nas exportações (P23).
 - Devedores em que a quantidade de processos no resumo é maior que a de linhas na lista (P7).
 - Processos com o mesmo número em mais de um devedor (P24).

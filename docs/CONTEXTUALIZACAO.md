@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste e restauração segura).*
+*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura e horário das audiências).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -220,6 +220,7 @@ Uma pasta nova no Storage também precisa constar das regras do Storage.
 | Proteção | Razão |
 |---|---|
 | `getSafeDate` antes de usar datas (`utils.js`) | As datas podem vir em formatos diferentes, sobretudo após uma restauração. Sem ela, a tela quebra (erro que já ocorreu) |
+| Conversão para a hora local ao editar audiência (`renderAudienciaFormModal`) | `toISOString` sozinho dá a hora universal, e cada edição somava 3 horas ao horário |
 | `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
 | Desligar as escutas em `navigation.js` (`unsubscribeAllListeners`) e de novo antes de criar outra | Evita escutas duplicadas. Em Demandas e Investigação, desliga também os cliques, que ficam na página inteira e usam nomes de ação iguais |
 | Mesmo desligamento ao abrir a página do devedor (`devedores.js`) | Ela não passa por `navigateTo`; sem isso, a tela podia voltar sozinha para Demandas e apagar o que se digitava |
