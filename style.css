@@ -845,11 +845,12 @@ body {
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1000;
+  z-index: 2000; /* Acima das janelas e abaixo da tela de carregamento */
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  pointer-events: none; /* O clique passa para o que está embaixo do aviso */
 }
 
 .toast {
@@ -864,7 +865,10 @@ body {
 
 .toast.show {
   opacity: 1;
-  animation: fadeinout 3s ease-in-out forwards;
+}
+
+.toast-close-btn {
+  pointer-events: auto; /* Só o "×" recebe clique */
 }
 
 .toast.success {
@@ -873,16 +877,11 @@ body {
 .toast.error {
   background-color: var(--cor-erro);
 }
-
-@keyframes fadeinout {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  10%,
-  90% {
-    opacity: 1;
-  }
+.toast.warning {
+  background-color: #b45309;
+}
+.toast.info {
+  background-color: var(--cor-secundaria);
 }
 
 /* --- TOOLTIP --- */

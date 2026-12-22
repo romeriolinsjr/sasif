@@ -308,6 +308,9 @@ document.addEventListener("DOMContentLoaded", () => {
       // Mostra o app e inicializa o restante.
       appContainer.classList.remove("hidden");
       loginContainer.classList.add("hidden");
+      // Esvazia o login: seu campo "error-message" receberia as mensagens de
+      // erro das janelas. Ao sair, renderLoginForm() o monta de novo.
+      loginContainer.innerHTML = "";
       initApp(user);
     } else {
       // Se não estiver logado, limpa o perfil e mostra a tela de login.
