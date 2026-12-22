@@ -228,6 +228,8 @@ Uma pasta nova no Storage também precisa constar das regras do Storage.
 | Leitura dos formatos antigos (seção 5) | Pode haver registros antigos no banco |
 | Perfil "usuario" quando a leitura do perfil falha (`main.js`) | O app não libera funções de administrador na dúvida. O acesso aos dados é decidido pelas regras |
 | Botão desativado durante o envio de anexo | Evita anexo duplicado |
+| Aviso retirado da página por tempo e sem receber cliques, salvo no "×" (`showToast` e `style.css`) | Avisos invisíveis se acumulavam e cobriam botões, inclusive o "Entrar" |
+| Tela de login esvaziada ao abrir o app (`main.js`) | O login e as janelas usam o mesmo identificador `error-message`; sem isso, os erros das janelas não aparecem |
 | Conferência do projeto conectado antes de cada lote (`teste/dadosFicticios.js`) | Impede que a recriação dos dados fictícios apague outro banco |
 | Remoção só do service worker e das cópias do SASIF (`teste/ambienteTeste.js`) | Outro app do usuário pode usar o mesmo endereço local |
 | Marca invisível no início do CSV | Faz o Excel exibir os acentos |
