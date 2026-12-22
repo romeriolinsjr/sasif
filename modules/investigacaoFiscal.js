@@ -58,6 +58,17 @@ function setupPageEventListeners() {
   document.body.addEventListener("click", handlePageActions);
 }
 
+/**
+ * Desliga os cliques e a escuta. Chamada por navigation.js ao sair da página.
+ */
+export function desligarInvestigacaoFiscal() {
+  document.body.removeEventListener("click", handlePageActions);
+  if (investigacaoListenerUnsubscribe) {
+    investigacaoListenerUnsubscribe();
+    investigacaoListenerUnsubscribe = null;
+  }
+}
+
 function renderInvestigacaoList(investigacoes) {
   const container = document.getElementById("investigacao-list-container");
   if (!container) return;

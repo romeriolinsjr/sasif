@@ -13,7 +13,7 @@ import {
   showLoadingOverlay,
   hideLoadingOverlay,
 } from "./ui.js";
-import { navigateTo } from "./navigation.js";
+import { navigateTo, unsubscribeAllListeners } from "./navigation.js";
 import {
   formatCNPJForDisplay,
   getAnaliseStatus,
@@ -481,6 +481,8 @@ function handleUpdateDevedor(devedorId) {
  * @param {string} devedorId O ID do devedor.
  */
 export async function renderDevedorDetailPage(devedorId) {
+  // Esta página não passa por navigateTo(): desliga aqui a página anterior.
+  unsubscribeAllListeners();
   pageTitle.textContent = "Carregando...";
   document.title = "SASIF | Carregando...";
   renderSidebar(null);

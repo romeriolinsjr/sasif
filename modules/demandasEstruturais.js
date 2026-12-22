@@ -11,6 +11,7 @@ import { navigateTo } from "./navigation.js";
 import { formatCNPJForDisplay, maskProcesso, getSafeDate } from "./utils.js";
 
 let demandasCache = [];
+let demandasListenerUnsubscribe = null;
 let activeDemandaState = {
   demandaId: null,
   devedorId: null,
@@ -42,8 +43,7 @@ export function renderDemandasEstruturaisPage() {
     isEditingDemandas: false,
   };
 
-  document.body.addEventListener("click", handlePageActions);
-  setupDemandasListener();
+  ligarDemandasEstruturais();
 
   contentArea.innerHTML = `
     <div class="section-header">
@@ -55,8 +55,28 @@ export function renderDemandasEstruturaisPage() {
     <div id="demandas-list-container"><p class="empty-list-message">Carregando...</p></div>`;
 }
 
+/**
+ * Liga os cliques e a escuta da página, sem duplicar o que já estiver ligado.
+ */
+function ligarDemandasEstruturais() {
+  document.body.addEventListener("click", handlePageActions);
+  if (!demandasListenerUnsubscribe) setupDemandasListener();
+}
+
+/**
+ * Desliga os cliques e a escuta. Chamada por navigation.js ao sair da página.
+ */
+export function desligarDemandasEstruturais() {
+  document.body.removeEventListener("click", handlePageActions);
+  if (demandasListenerUnsubscribe) {
+    demandasListenerUnsubscribe();
+    demandasListenerUnsubscribe = null;
+  }
+}
+
 function setupDemandasListener() {
-  db.collection("demandasEstruturais")
+  demandasListenerUnsubscribe = db
+    .collection("demandasEstruturais")
     .orderBy("criadoEm", "desc")
     .onSnapshot(
       (snapshot) => {
@@ -207,6 +227,7 @@ function handleDeleteDemanda(demandaId) {
 // ==================================================================
 export function renderDemandaEstruturalDetailPage(demandaId, devedorId) {
   activeDemandaState = { ...activeDemandaState, demandaId, devedorId };
+  ligarDemandasEstruturais();
   const devedor = devedoresCache.find((d) => d.id === devedorId);
   pageTitle.textContent = "Demandas Estruturais";
   document.title = "SASIF | Demandas Estruturais";

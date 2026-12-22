@@ -271,10 +271,19 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
 // --- Ponto de Partida da Aplicação ---
 // Este listener é acionado quando o HTML está totalmente carregado.
 document.addEventListener("DOMContentLoaded", () => {
+  let appIniciado = false;
+
   // O Firebase verifica se o usuário já está logado (sessão persistente).
   auth.onAuthStateChanged(async (user) => {
     // Tornando a função assíncrona
+    // Saída ou troca de conta: recarrega a página, o que desliga todas as
+    // escutas e cliques e limpa da memória os dados da conta anterior.
+    if (appIniciado) {
+      window.location.reload();
+      return;
+    }
     if (user) {
+      appIniciado = true;
       // --- INÍCIO DA NOVA LÓGICA DE PERFIL ---
       try {
         const userDocRef = db.collection("usuarios").doc(user.uid);
@@ -309,7 +318,7 @@ document.addEventListener("DOMContentLoaded", () => {
       appContainer.classList.remove("hidden");
       loginContainer.classList.add("hidden");
       // Esvazia o login: seu campo "error-message" receberia as mensagens de
-      // erro das janelas. Ao sair, renderLoginForm() o monta de novo.
+      // erro das janelas. Ao sair, a página é recarregada.
       loginContainer.innerHTML = "";
       initApp(user);
     } else {
