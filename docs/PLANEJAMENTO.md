@@ -68,17 +68,12 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 3: erros que atrapalham o uso
 
-### P9. Avisos, cliques e escutas
+### P9. Cliques e escutas
 **Hoje:**
-- os avisos verdes e vermelhos somem da vista, mas continuam na página, invisíveis, e bloqueiam cliques no centro inferior da tela até o app ser recarregado. É a causa provável dos botões que "não funcionam no primeiro clique". Os avisos de erro feitos para permanecer também somem;
-- pelo mesmo motivo, ao sair e tentar entrar com outra conta sem recarregar, o botão **"Entrar" pode não aceitar cliques**: os avisos invisíveis se acumulam e o cobrem (com 3 avisos, numa janela de 650 pixels de altura, já ocorre). O botão não é desativado. Reproduzido em 22/12/2026; é anterior ao ambiente de teste;
 - depois de visitar Demandas Estruturais, cliques em outras telas podem abrir uma demanda vazia, e a tela pode voltar sozinha para Demandas;
 - sair e entrar sem recarregar duplica escutas e cliques do menu.
 
-**Causa dos avisos:** a animação `fadeinout` (`style.css`) deixa o aviso transparente em 3 segundos. Depois, `showToast` espera o fim de uma transição de opacidade que não ocorre, porque o aviso já está transparente, e nunca o remove da página.
-
-**Onde:** `ui.js` (`showToast`) e a animação em `style.css`; `demandasEstruturais.js` (ouvinte de cliques e `setupDemandasListener`); `investigacaoFiscal.js`; `navigation.js`; `main.js`; `relatorios.js` (`handleReportSort`).
-**Sugestão:** começar pelos avisos, em branch próprio: é a correção mais simples e afeta todas as telas.
+**Onde:** `demandasEstruturais.js` (ouvinte de cliques e `setupDemandasListener`); `investigacaoFiscal.js`; `navigation.js`; `main.js`; `relatorios.js` (`handleReportSort`).
 
 ### P10. Telas conforme o perfil
 **Objetivo:**
@@ -86,11 +81,10 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 - o perfil `consulta` não vê botões de criar, editar ou excluir;
 - toda gravação recusada mostra mensagem. Hoje, ao salvar devedor, exequente ou motivo, nada aparece.
 
-### P32. Mensagens de erro das janelas após o login
-**Hoje:** depois do login e até a página ser recarregada, as mensagens de erro das **janelas** não aparecem: a janela fica aberta, sem explicação. Ocorre em tarefas, incidentes, valor da dívida, corresponsáveis, constrições, audiências de processo, anexos e demandas estruturais. Os formulários de página inteira (devedor, processo, exequente e motivo) e a Investigação Fiscal não são afetados. Reproduzido em 22/12/2026; é anterior ao ambiente de teste.
-**Causa:** o formulário de login continua na página, escondido, e tem um campo com o mesmo identificador (`error-message`). O app escreve no primeiro que encontra, que é o do login. É diferente do P9, que trata dos avisos verdes e vermelhos.
-**Sugestão:** esvaziar a tela de login depois da entrada.
-**Onde:** `main.js` (`onAuthStateChanged`) e `auth.js` (`renderLoginForm`).
+### P33. Janela de encaminhamento maior que a tela
+**Hoje:** na janela de encaminhamento das demandas, o botão "Salvar" fica fora da tela quando a área útil do navegador é baixa. A janela tem cerca de 780 pixels de altura e não permite rolagem; com 650 pixels, comum em notebooks, o botão não pode ser clicado. Reduzir o zoom do navegador contorna. Reproduzido em 22/12/2026.
+**Objetivo:** permitir rolagem dentro da janela quando ela não couber na tela. Verificar as demais janelas.
+**Onde:** `style.css` (`.modal-overlay` e `.modal-content`); `demandasEstruturais.js` (`renderEncaminhamentoModal`).
 
 ### P21. Redefinição de senha
 **Hoje:** o link recebido por e-mail informa que expirou, mesmo aberto logo após o envio (constatado em 21/12/2026).

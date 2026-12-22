@@ -43,7 +43,9 @@ export function showToast(message, type = "success", duration = 4000) {
   if (duration !== null) {
     setTimeout(() => {
       toast.classList.remove("show");
-      toast.addEventListener("transitionend", () => toast.remove());
+      // Remove por tempo, após o efeito de 0,3s do CSS. O fim do efeito
+      // ("transitionend") nem sempre é avisado pelo navegador.
+      setTimeout(() => toast.remove(), 300);
     }, duration);
   }
 }
