@@ -13,20 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 2: erros que perdem ou alteram dados
 
-### P2. Restauração segura
-**Hoje:** apaga o banco antes de gravar e só confere se o arquivo é um JSON válido. Uma falha no meio deixa o banco incompleto.
-**Objetivo:**
-- antes de apagar, conferir se o arquivo é um backup do SASIF e mostrar o resumo (data e quantidade de itens por coleção) para confirmação;
-- recusar arquivo vazio ou sem as coleções essenciais;
-- gerar um backup automático do estado atual antes de começar;
-- parar tudo se a leitura inicial falhar;
-- não apagar antes de garantir a gravação do novo conteúdo;
-- em caso de erro, liberar a tela e informar claramente o que aconteceu;
-- só anunciar sucesso depois de conferir as quantidades;
-- trocar a pergunta "Modo de Teste?", em que Cancelar segue para a restauração real, por botões explícitos.
-
-**Onde:** `configuracoes.js` (`startRestoreProcess`, `deleteAllData`, `restoreDataFromBackup`, `cleanupTestData`).
-
 ### P3. Horário das audiências
 **Hoje:** cada edição de audiência de processo soma 3 (três) horas ao horário.
 **Onde:** `processos.js` (`renderAudienciaFormModal`).

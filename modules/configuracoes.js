@@ -154,42 +154,94 @@ const COLLECTIONS_SCHEMA = {
   usuarios: {}, // <-- ADICIONE ESTA LINHA
 };
 
+// Nome de cada coleção nas janelas da restauração.
+const NOMES_DAS_COLECOES = {
+  grandes_devedores: "Grandes devedores",
+  exequentes: "Exequentes",
+  motivos_suspensao: "Motivos de suspensão",
+  diligenciasMensais: "Tarefas do mês",
+  investigacoesFiscais: "Investigações fiscais",
+  incidentesProcessuais: "Incidentes processuais",
+  demandasEstruturais: "Demandas estruturais",
+  corresponsaveis: "Corresponsáveis",
+  penhoras: "Constrições",
+  audiencias: "Audiências",
+  anexos: "Anexos (só os endereços)",
+  processos: "Processos",
+  historicoValores: "Histórico de valores",
+  usuarios: "Perfis de acesso",
+};
+
+// Sem uma destas coleções, o arquivo é recusado.
+const COLECOES_ESSENCIAIS = ["grandes_devedores", "processos", "exequentes"];
+
+// Os perfis em uso nunca são alterados pela restauração: voltar aos do arquivo
+// poderia devolver acesso a quem o perdeu ou retirar o do administrador.
+const COLECAO_DE_PERFIS = "usuarios";
+
+const SUFIXO_MODO_TESTE = "_TESTE";
+const TAMANHO_DO_LOTE = 400; // O limite do Firebase é 500 gravações
+const LIMITE_DE_CARACTERES_DO_LOTE = 4000000; // O limite do Firebase é 10 MB
+const LIMITE_DE_ESPERA_MS = 60000;
+
 /**
- * Função Auxiliar Definitiva: Converte recursivamente todos os objetos _fsTimestamp
- * em um objeto de dados, não importa quão aninhados estejam.
- * @param {*} data - O dado a ser processado (objeto, array, etc.).
- * @returns {*} O dado com todos os Timestamps convertidos.
+ * Converte as datas do arquivo de backup em datas do Firestore, em todos os
+ * níveis. Aceita o formato atual (_fsTimestamp) e o dos backups gerados até
+ * dezembro de 2026, que têm só "seconds" e "nanoseconds".
  */
 function deepConvertTimestamps(data) {
-  if (!data) return data;
+  if (!data || typeof data !== "object") return data;
+  if (Array.isArray(data)) return data.map(deepConvertTimestamps);
 
-  // Caso base: é um objeto de timestamp, converte e retorna.
-  if (data._fsTimestamp && typeof data._fsTimestamp.seconds === "number") {
-    return new firebase.firestore.Timestamp(
-      data._fsTimestamp.seconds,
-      data._fsTimestamp.nanoseconds
-    );
+  const marca = data._fsTimestamp || data;
+  if (
+    typeof marca.seconds === "number" &&
+    typeof marca.nanoseconds === "number" &&
+    Object.keys(marca).length === 2
+  ) {
+    return new firebase.firestore.Timestamp(marca.seconds, marca.nanoseconds);
   }
 
-  // Caso recursivo: é um array, processa cada item.
-  if (Array.isArray(data)) {
-    return data.map((item) => deepConvertTimestamps(item));
-  }
-
-  // Caso recursivo: é um objeto, processa cada valor.
-  if (typeof data === "object") {
-    const newObj = {};
-    for (const key in data) {
-      newObj[key] = deepConvertTimestamps(data[key]);
-    }
-    return newObj;
-  }
-
-  // Caso base: é um primitivo (string, número, etc.), retorna como está.
-  return data;
+  const newObj = {};
+  for (const key in data) newObj[key] = deepConvertTimestamps(data[key]);
+  return newObj;
 }
 
-// ---- Funções de Backup (Versão correta para USO FUTURO) ----
+/**
+ * Marca as datas para o arquivo de backup, em todos os níveis. Precisa ser
+ * feito antes do JSON.stringify, que as converteria sem a marca.
+ */
+function marcarDatas(data) {
+  if (!data || typeof data !== "object") return data;
+  if (typeof data.toDate === "function") {
+    return {
+      _fsTimestamp: { seconds: data.seconds, nanoseconds: data.nanoseconds },
+    };
+  }
+  if (Array.isArray(data)) return data.map(marcarDatas);
+  const newObj = {};
+  for (const key in data) newObj[key] = marcarDatas(data[key]);
+  return newObj;
+}
+
+/**
+ * Lê direto do servidor. Sem isso, a falta de internet faria o Firestore
+ * responder "zero itens", sem erro.
+ */
+function lerDoServidor(consulta) {
+  return consulta.get({ source: "server" });
+}
+
+/** Explica em português as falhas mais comuns do Firestore. */
+function explicarErro(error) {
+  if (error.code === "unavailable")
+    return "Não foi possível falar com o banco de dados. Verifique a internet.";
+  if (error.code === "permission-denied")
+    return "O banco de dados recusou a operação: a conta não tem permissão.";
+  return error.message;
+}
+
+// ---- Funções de Backup ----
 
 async function startBackupProcess() {
   if (
@@ -201,40 +253,8 @@ async function startBackupProcess() {
 
   showLoadingOverlay("Calculando o total de itens para o backup...");
   try {
-    let totalDocs = 0;
-    const countPromises = Object.keys(COLLECTIONS_SCHEMA).map(
-      (collectionName) =>
-        db
-          .collection(collectionName)
-          .get()
-          .then((snap) => snap.size)
-    );
-    const counts = await Promise.all(countPromises);
-    totalDocs = counts.reduce((sum, count) => sum + count, 0);
-
-    const progressTracker = { current: 0, total: totalDocs };
-
-    const backupData = await fetchAllDataForBackup(progressTracker);
-
-    updateLoadingOverlay(100, "Finalizando e gerando arquivo...");
-
-    const jsonString = JSON.stringify(
-      backupData,
-      (key, value) => {
-        if (value && typeof value.toDate === "function") {
-          return {
-            _fsTimestamp: {
-              seconds: value.seconds,
-              nanoseconds: value.nanoseconds,
-            },
-          };
-        }
-        return value;
-      },
-      2
-    );
-
-    downloadBackupFile(jsonString);
+    const timestamp = new Date().toISOString().slice(0, 10);
+    downloadBackupFile(await gerarBackup(), `backup-sasif-${timestamp}.json`);
 
     // ALTERAÇÃO: Salva o timestamp do backup bem-sucedido no localStorage
     localStorage.setItem(
@@ -247,10 +267,46 @@ async function startBackupProcess() {
     showToast("Backup gerado com sucesso!", "success");
   } catch (error) {
     console.error("Erro ao gerar backup:", error);
-    showToast(`Erro ao gerar backup: ${error.message}`, "error", null);
+    showToast(`Erro ao gerar backup: ${explicarErro(error)}`, "error", null);
   } finally {
     hideLoadingOverlay();
   }
+}
+
+/**
+ * Lê todas as coleções e monta o texto do arquivo de backup.
+ * @returns {Promise<string>}
+ */
+async function gerarBackup() {
+  const counts = await Promise.all(
+    Object.keys(COLLECTIONS_SCHEMA).map((collectionName) =>
+      lerDoServidor(db.collection(collectionName)).then((snap) => snap.size)
+    )
+  );
+  const totalDocs = counts.reduce((sum, count) => sum + count, 0);
+  const dados = await fetchAllDataForBackup({ current: 0, total: totalDocs });
+
+  updateLoadingOverlay(100, "Finalizando e gerando arquivo...");
+  const info = {
+    sistema: "SASIF",
+    projeto: db.app.options.projectId,
+    geradoEm: new Date().toISOString(),
+    quantidades: contarItens(dados),
+  };
+  return JSON.stringify({ _info: info, ...marcarDatas(dados) }, null, 2);
+}
+
+/** Conta os itens de cada coleção e subcoleção de um backup. */
+function contarItens(dados) {
+  const quantidades = {};
+  const contar = (nome, itens, schema) => {
+    quantidades[nome] = (quantidades[nome] || 0) + itens.length;
+    for (const sub in schema)
+      itens.forEach((item) => contar(sub, item[sub] || [], schema[sub]));
+  };
+  for (const nome in COLLECTIONS_SCHEMA)
+    if (dados[nome]) contar(nome, dados[nome], COLLECTIONS_SCHEMA[nome]);
+  return quantidades;
 }
 
 async function fetchAllDataForBackup(progressTracker) {
@@ -273,7 +329,7 @@ async function fetchCollectionDataRecursive(
   schema,
   progressTracker
 ) {
-  const snapshot = await collectionRef.get();
+  const snapshot = await lerDoServidor(collectionRef);
   const data = [];
 
   for (const doc of snapshot.docs) {
@@ -303,20 +359,21 @@ async function fetchCollectionDataRecursive(
   return data;
 }
 
-function downloadBackupFile(jsonString) {
+function downloadBackupFile(jsonString, nomeDoArquivo) {
   const blob = new Blob([jsonString], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  const timestamp = new Date().toISOString().slice(0, 10);
   a.href = url;
-  a.download = `backup-sasif-${timestamp}.json`;
+  a.download = nomeDoArquivo;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
 
-// ---- Funções de Restauração (Versão correta e final) ----
+// ---- Funções de Restauração ----
+// Ordem que não deve mudar: conferir o arquivo, guardar o estado atual, gravar
+// o conteúdo do backup e só então apagar o que não consta dele.
 
 function startRestoreProcess() {
   const input = document.createElement("input");
@@ -338,285 +395,495 @@ function startRestoreProcess() {
       }
     }
 
-    const isTestMode = confirm(
-      "Deseja executar a restauração em 'Modo de Teste'?\n\nNeste modo, os dados serão restaurados em coleções temporárias (com sufixo '_TESTE') e seus dados reais NÃO serão afetados."
-    );
-
-    let proceed = false;
-    if (isTestMode) {
-      proceed = confirm(
-        "Você confirma que deseja iniciar a restauração em MODO DE TESTE?"
-      );
-    } else {
-      if (
-        confirm(
-          "ATENÇÃO: A restauração real APAGARÁ TODOS os dados atuais do sistema. Esta ação é IRREVERSÍVEL. Deseja continuar?"
-        )
-      ) {
-        const confirmationText = "RESTAURAR";
-        const userInput = prompt(
-          `Para confirmar, digite "${confirmationText}" no campo abaixo:`
-        );
-        if (userInput === confirmationText) {
-          proceed = true;
-        } else {
-          showToast(
-            "Restauração cancelada. Texto de confirmação incorreto.",
-            "warning"
-          );
-        }
-      }
-    }
-
-    if (!proceed) {
-      showToast("Restauração cancelada pelo usuário.", "info");
-      return;
-    }
-
-    showLoadingOverlay("Iniciando restauração...");
-
-    try {
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        try {
-          const backupData = JSON.parse(e.target.result);
-
-          let totalDocs = 0;
-          for (const collectionName in backupData) {
-            if (Array.isArray(backupData[collectionName])) {
-              totalDocs += backupData[collectionName].length;
-            }
-          }
-          const progressTracker = { current: 0, total: totalDocs };
-
-          await deleteAllData(isTestMode);
-
-          await restoreDataFromBackup(backupData, isTestMode, progressTracker);
-
-          updateLoadingOverlay(
-            100,
-            "Restauração concluída! A página será recarregada."
-          );
-          showToast(
-            "Restauração concluída com sucesso! A página será recarregada.",
-            "success",
-            5000
-          );
-          setTimeout(() => window.location.reload(), 5000);
-        } catch (error) {
-          console.error("ERRO FATAL NA RESTAURAÇÃO:", error);
-          showToast(
-            `Erro fatal na restauração: ${error.message}. Verifique o console.`,
-            "error",
-            null
-          );
-        }
-      };
-      reader.readAsText(file);
-    } catch (error) {
-      console.error("ERRO AO LER ARQUIVO:", error);
-      showToast(`Erro ao ler o arquivo: ${error.message}`, "error", null);
-      hideLoadingOverlay();
-    }
+    await conduzirRestauracao(file);
   };
 
   input.click();
 }
 
-async function deleteAllData(testMode = false) {
-  const suffix = testMode ? "_TESTE" : "";
-  showLoadingOverlay("Calculando itens para limpar...");
-
-  let totalDocs = 0;
-  const collectionNames = Object.keys(COLLECTIONS_SCHEMA);
-
-  const countPromises = collectionNames.map(async (collectionName) => {
-    const collectionRef = db.collection(collectionName + suffix);
-    try {
-      const snapshot = await collectionRef.get();
-      return snapshot.size;
-    } catch (e) {
-      if (
-        e.code.includes("permission-denied") ||
-        e.code.includes("resource-exhausted")
-      ) {
-        console.error(`Erro crítico ao contar ${collectionName + suffix}:`, e);
-        throw e;
-      }
-      console.warn(
-        `Aviso: Não foi possível contar a coleção ${
-          collectionName + suffix
-        }. Pode não existir.`,
-        e
-      );
-      return 0;
-    }
-  });
+/** Conduz a restauração, da conferência do arquivo ao resultado. */
+async function conduzirRestauracao(file) {
+  const avisarSaida = (e) => {
+    e.preventDefault();
+    e.returnValue = "";
+  };
+  // "andamento.etapa" diz até onde se chegou, para a mensagem de erro.
+  const andamento = { etapa: "preparo" };
+  let modoTeste = false;
+  let backupAutomatico = "";
 
   try {
-    const counts = await Promise.all(countPromises);
-    totalDocs = counts.reduce((sum, count) => sum + count, 0);
-  } catch (error) {
-    showToast(
-      "Erro crítico ao calcular itens para limpeza. Verifique o console.",
-      "error",
-      null
-    );
+    showLoadingOverlay("Conferindo o arquivo...");
+    const backup = lerArquivoDeBackup(await file.text());
+    const atuais = await listarCaminhos(Object.keys(COLLECTIONS_SCHEMA));
     hideLoadingOverlay();
-    return;
-  }
 
-  const progressTracker = { current: 0, total: totalDocs };
-  updateLoadingOverlay(0, `Iniciando limpeza de ${totalDocs} itens...`);
+    const escolha = await mostrarResumoDaRestauracao(file, backup, atuais);
+    if (!escolha) {
+      showToast("Restauração cancelada pelo usuário.", "info");
+      return;
+    }
+    modoTeste = escolha === "teste";
+    // Tudo é montado e convertido antes da primeira gravação.
+    const plano = montarPlanoDeRestauracao(backup.dados, modoTeste);
 
-  for (const collectionName in COLLECTIONS_SCHEMA) {
-    const schema = COLLECTIONS_SCHEMA[collectionName];
-    const collectionRef = db.collection(collectionName + suffix);
-    await deleteCollectionRecursive(collectionRef, schema, progressTracker);
-  }
-}
+    if (!modoTeste) {
+      showLoadingOverlay("Gerando o backup automático do estado atual...");
+      const conteudo = await gerarBackup();
+      backupAutomatico = `backup-sasif-antes-da-restauracao-${carimboDeHora()}.json`;
+      downloadBackupFile(conteudo, backupAutomatico);
+      hideLoadingOverlay();
 
-async function deleteCollectionRecursive(
-  collectionRef,
-  schema,
-  progressTracker
-) {
-  const snapshot = await collectionRef.get();
-
-  if (snapshot.empty) {
-    return;
-  }
-
-  const docs = snapshot.docs;
-  const totalDocsInCollection = docs.length;
-  let subItemCounter = 0;
-  const hasSubCollections = Object.keys(schema).length > 0;
-
-  if (hasSubCollections) {
-    for (const doc of docs) {
-      subItemCounter++;
-      const currentPercentage =
-        progressTracker.total > 0
-          ? Math.round((progressTracker.current / progressTracker.total) * 100)
-          : 0;
-      updateLoadingOverlay(
-        currentPercentage,
-        `Limpando dados internos de '${collectionRef.id}' (${subItemCounter}/${totalDocsInCollection})`
-      );
-
-      for (const subCollName in schema) {
-        const subCollRef = doc.ref.collection(subCollName);
-        await _deleteCollectionInBatches(subCollRef, { current: 0, total: 0 });
+      if (!(await confirmarRestauracaoReal(backupAutomatico))) {
+        showToast(
+          "Restauração cancelada pelo usuário. Nada foi alterado.",
+          "info"
+        );
+        return;
       }
     }
-  }
 
-  await _deleteCollectionInBatches(collectionRef, progressTracker);
+    window.addEventListener("beforeunload", avisarSaida);
+    showLoadingOverlay("Iniciando restauração...");
+    await executarRestauracao(plano, andamento);
+    window.removeEventListener("beforeunload", avisarSaida);
+    hideLoadingOverlay();
+
+    await abrirJanela({
+      titulo: modoTeste
+        ? "Modo de Teste concluído"
+        : "Restauração concluída com sucesso",
+      paragrafos: [
+        `${plano.documentos.length} registros gravados e conferidos.`,
+        modoTeste
+          ? 'Os dados em uso não foram alterados. A cópia está nas coleções com o sufixo "_TESTE" e pode ser removida em "Limpar Dados de Teste".'
+          : "A página será recarregada para exibir os dados restaurados.",
+      ],
+      botoes: [
+        { texto: modoTeste ? "Fechar" : "Recarregar a página", valor: true },
+      ],
+    });
+    if (!modoTeste) window.location.reload();
+  } catch (error) {
+    console.error("Erro na restauração:", error);
+    window.removeEventListener("beforeunload", avisarSaida);
+    hideLoadingOverlay();
+
+    const gravou = andamento.etapa !== "preparo";
+    await abrirJanela({
+      titulo: gravou
+        ? "A restauração não foi concluída"
+        : "A restauração não foi iniciada",
+      paragrafos: [
+        explicarErro(error),
+        ...descreverSituacao(andamento.etapa, modoTeste, backupAutomatico),
+      ],
+      botoes: [
+        { texto: gravou ? "Recarregar a página" : "Fechar", valor: true },
+      ],
+    });
+    // Recarregar descarta gravações que ainda aguardem a volta da internet.
+    if (gravou) window.location.reload();
+  }
 }
 
-async function _deleteCollectionInBatches(collectionRef, progressTracker) {
-  const snapshot = await collectionRef.limit(500).get();
-  if (snapshot.size === 0) {
-    return;
+/** Diz ao usuário como ficou o banco depois de uma falha. */
+function descreverSituacao(etapa, modoTeste, backupAutomatico) {
+  if (etapa === "preparo") return ["Nenhum dado foi alterado."];
+  if (modoTeste)
+    return [
+      "Os dados em uso não foram alterados. Só a cópia do Modo de Teste ficou incompleta.",
+    ];
+  const situacao = {
+    gravacao:
+      "Parte dos registros pode já ter voltado à versão do backup, mas nada foi apagado.",
+    remocao:
+      "Todo o conteúdo do backup foi gravado. Só ficou incompleta a remoção dos registros que não constam dele.",
+    conferencia:
+      "O conteúdo foi gravado, mas a conferência final não pôde confirmar o resultado.",
+  }[etapa];
+  return [
+    situacao,
+    `Para concluir, repita a restauração com o mesmo arquivo. Para voltar ao estado anterior, restaure o backup automático "${backupAutomatico}".`,
+  ];
+}
+
+/**
+ * Confere se o texto é um backup íntegro do SASIF. Não acessa o banco.
+ * @returns {{dados: object, info: object|null, quantidades: object, ignoradas: string[]}}
+ */
+function lerArquivoDeBackup(texto) {
+  if (!texto.trim()) throw new Error("O arquivo está vazio.");
+
+  let conteudo;
+  try {
+    conteudo = JSON.parse(texto);
+  } catch (error) {
+    throw new Error("O arquivo está danificado ou não é um backup do SASIF.");
   }
+  if (!conteudo || typeof conteudo !== "object" || Array.isArray(conteudo))
+    throw new Error("O arquivo não é um backup do SASIF.");
 
-  const batch = db.batch();
-  snapshot.docs.forEach((doc) => batch.delete(doc.ref));
-  await batch.commit();
-
-  if (progressTracker && progressTracker.total > 0) {
-    progressTracker.current += snapshot.size;
-    if (progressTracker.current > progressTracker.total) {
-      progressTracker.current = progressTracker.total;
-    }
-    const percentage = Math.round(
-      (progressTracker.current / progressTracker.total) * 100
+  // Backups gerados até dezembro de 2026 não têm "_info".
+  const { _info: info = null, ...dados } = conteudo;
+  if (info?.projeto && info.projeto !== db.app.options.projectId)
+    throw new Error(
+      `Este backup foi gerado em outro banco de dados (${info.projeto}) e não pode ser restaurado aqui (${db.app.options.projectId}).`
     );
-    updateLoadingOverlay(
-      percentage,
-      `Limpando: ${progressTracker.current} / ${progressTracker.total} itens...`
-    );
-  }
 
-  await _deleteCollectionInBatches(collectionRef, progressTracker);
-}
-
-async function restoreDataFromBackup(data, testMode = false, progressTracker) {
-  const suffix = testMode ? "_TESTE" : "";
-
-  for (const collectionName in data) {
-    if (COLLECTIONS_SCHEMA[collectionName]) {
-      const collectionRef = db.collection(collectionName + suffix);
-      const schema = COLLECTIONS_SCHEMA[collectionName];
-      await restoreCollectionRecursive(
-        collectionRef,
-        data[collectionName],
-        schema,
-        progressTracker
-      );
-    }
-  }
-}
-
-async function restoreCollectionRecursive(
-  collectionRef,
-  collectionData,
-  schema,
-  progressTracker
-) {
-  for (const docData of collectionData) {
-    try {
-      if (progressTracker.total > 0) {
-        progressTracker.current++;
-        const percentage = Math.round(
-          (progressTracker.current / progressTracker.total) * 100
-        );
-        updateLoadingOverlay(
-          percentage,
-          `Restaurando: ${progressTracker.current} / ${progressTracker.total} itens...`
-        );
-      }
-
-      const { id, ...rest } = docData;
-      const docRef = collectionRef.doc(id);
-
-      // AQUI ESTÁ A CORREÇÃO FINAL: Usa a função recursiva para sanitizar os dados
-      const sanitizedData = deepConvertTimestamps(rest);
-
-      const payload = {};
-      const subcollectionsToRestore = {};
-
-      for (const key in sanitizedData) {
-        if (schema[key] !== undefined && Array.isArray(sanitizedData[key])) {
-          subcollectionsToRestore[key] = sanitizedData[key];
-        } else {
-          payload[key] = sanitizedData[key];
-        }
-      }
-
-      await docRef.set(payload);
-
-      for (const subCollName in subcollectionsToRestore) {
-        const subCollSchema = schema[subCollName];
-        const subCollRef = docRef.collection(subCollName);
-        await restoreCollectionRecursive(
-          subCollRef,
-          subcollectionsToRestore[subCollName],
-          subCollSchema,
-          { current: 0, total: 0 }
-        );
-      }
-    } catch (error) {
-      console.error(
-        `FALHA CRÍTICA ao restaurar o documento ${docData.id} na coleção ${collectionRef.path}.`
-      );
-      console.error("DADOS DO DOCUMENTO:", docData);
-      console.error("ERRO ESPECÍFICO:", error);
+  for (const nome of COLECOES_ESSENCIAIS) {
+    if (!Array.isArray(dados[nome]) || dados[nome].length === 0)
       throw new Error(
-        `Falha no documento '${docData.id}' da coleção '${collectionRef.path}'`
+        `O arquivo não tem dados de "${NOMES_DAS_COLECOES[nome]}" e não pode ser um backup completo do SASIF.`
+      );
+  }
+
+  for (const nome in COLLECTIONS_SCHEMA)
+    if (nome in dados)
+      conferirItens(nome, dados[nome], COLLECTIONS_SCHEMA[nome]);
+
+  const quantidades = contarItens(dados);
+  for (const nome in info?.quantidades || {}) {
+    if ((quantidades[nome] || 0) !== info.quantidades[nome])
+      throw new Error(
+        `O arquivo está incompleto: "${
+          NOMES_DAS_COLECOES[nome] || nome
+        }" deveria ter ${info.quantidades[nome]} itens e tem ${
+          quantidades[nome] || 0
+        }.`
+      );
+  }
+
+  const ignoradas = Object.keys(dados).filter((n) => !COLLECTIONS_SCHEMA[n]);
+  return { dados, info, quantidades, ignoradas };
+}
+
+/** Confere se cada item tem identificador válido e único na sua coleção. */
+function conferirItens(nome, itens, schema) {
+  const erro = () =>
+    new Error(
+      `O arquivo está danificado na parte "${NOMES_DAS_COLECOES[nome]}".`
+    );
+  if (!Array.isArray(itens)) throw erro();
+  const ids = new Set();
+  for (const item of itens) {
+    const id = item?.id;
+    if (typeof id !== "string" || !id || id.includes("/") || ids.has(id))
+      throw erro();
+    ids.add(id);
+    for (const sub in schema)
+      if (sub in item) conferirItens(sub, item[sub], schema[sub]);
+  }
+}
+
+/**
+ * Monta o que será gravado e define o que poderá ser apagado.
+ * - Coleção ausente do arquivo: os dados atuais são mantidos.
+ * - Perfis de acesso: os atuais são mantidos.
+ * - Modo de Teste: a cópia reproduz o arquivo inteiro.
+ */
+function montarPlanoDeRestauracao(dados, modoTeste) {
+  const sufixo = modoTeste ? SUFIXO_MODO_TESTE : "";
+  const colecoes = Object.keys(COLLECTIONS_SCHEMA).filter(
+    (nome) => modoTeste || (nome in dados && nome !== COLECAO_DE_PERFIS)
+  );
+  const documentos = [];
+  // Subcoleções que o arquivo não informa: também são mantidas.
+  const mantidas = new Set();
+
+  const adicionar = (caminhoDaColecao, itens, schema) => {
+    for (const item of itens) {
+      const { id, ...campos } = item;
+      const caminho = `${caminhoDaColecao}/${id}`;
+      for (const sub in schema) delete campos[sub];
+      documentos.push({
+        caminho,
+        dados: deepConvertTimestamps(campos),
+        tamanho: JSON.stringify(campos).length,
+      });
+      for (const sub in schema) {
+        if (sub in item)
+          adicionar(`${caminho}/${sub}`, item[sub], schema[sub]);
+        else if (!modoTeste) mantidas.add(`${caminho}/${sub}`);
+      }
+    }
+  };
+  for (const nome of colecoes)
+    adicionar(nome + sufixo, dados[nome] || [], COLLECTIONS_SCHEMA[nome]);
+
+  return { colecoes, sufixo, documentos, mantidas };
+}
+
+/** Grava, confere, apaga o excedente e confere de novo. */
+async function executarRestauracao(plano, andamento) {
+  const esperados = new Set(plano.documentos.map((d) => d.caminho));
+  const comparar = async () => {
+    const existentes = await listarCaminhos(plano.colecoes, plano.sufixo);
+    const conjunto = new Set(existentes);
+    return {
+      faltantes: [...esperados].filter((c) => !conjunto.has(c)),
+      excedentes: existentes.filter(
+        (c) =>
+          !esperados.has(c) &&
+          !plano.mantidas.has(c.slice(0, c.lastIndexOf("/")))
+      ),
+    };
+  };
+
+  andamento.etapa = "gravacao";
+  await gravarEmLotes(plano.documentos, "Restaurando", (lote, d) =>
+    lote.set(db.doc(d.caminho), d.dados)
+  );
+
+  updateLoadingOverlay(100, "Conferindo os registros gravados...");
+  const { faltantes, excedentes } = await comparar();
+  if (faltantes.length > 0)
+    throw new Error(
+      `${faltantes.length} registros do backup não foram encontrados no banco depois da gravação.`
+    );
+
+  andamento.etapa = "remocao";
+  await apagarCaminhos(excedentes, "Removendo o que não consta do backup");
+
+  andamento.etapa = "conferencia";
+  updateLoadingOverlay(100, "Conferindo o resultado...");
+  const final = await comparar();
+  if (final.faltantes.length > 0 || final.excedentes.length > 0)
+    throw new Error(
+      `As quantidades não conferem com o backup: faltam ${final.faltantes.length} e sobram ${final.excedentes.length} registros. Outra pessoa pode ter alterado dados durante a restauração.`
+    );
+}
+
+/** Lista os caminhos dos documentos das coleções, com as subcoleções. */
+async function listarCaminhos(colecoes, sufixo = "") {
+  const caminhos = [];
+  const listar = async (colecaoRef, schema) => {
+    const { docs } = await lerDoServidor(colecaoRef);
+    const subcolecoes = Object.keys(schema);
+    docs.forEach((doc) => caminhos.push(doc.ref.path));
+    if (subcolecoes.length === 0) return;
+    for (let i = 0; i < docs.length; i += 50) {
+      await Promise.all(
+        docs
+          .slice(i, i + 50)
+          .flatMap((doc) =>
+            subcolecoes.map((sub) =>
+              listar(doc.ref.collection(sub), schema[sub])
+            )
+          )
       );
     }
+  };
+  for (const nome of colecoes)
+    await listar(db.collection(nome + sufixo), COLLECTIONS_SCHEMA[nome]);
+  return caminhos;
+}
+
+/** Apaga os documentos, começando pelos das subcoleções. */
+function apagarCaminhos(caminhos, acao) {
+  const nivel = (caminho) => caminho.split("/").length;
+  const itens = [...caminhos]
+    .sort((a, b) => nivel(b) - nivel(a))
+    .map((caminho) => ({ caminho, tamanho: 0 }));
+  return gravarEmLotes(itens, acao, (lote, { caminho }) =>
+    lote.delete(db.doc(caminho))
+  );
+}
+
+/** Executa as gravações em lotes, dentro dos limites do Firebase. */
+async function gravarEmLotes(itens, acao, adicionarAoLote) {
+  let i = 0;
+  while (i < itens.length) {
+    updateLoadingOverlay(
+      Math.round((i / itens.length) * 100),
+      `${acao}: ${i} / ${itens.length} registros...`
+    );
+    const lote = db.batch();
+    let quantidade = 0;
+    let caracteres = 0;
+    while (
+      i < itens.length &&
+      quantidade < TAMANHO_DO_LOTE &&
+      (quantidade === 0 ||
+        caracteres + itens[i].tamanho <= LIMITE_DE_CARACTERES_DO_LOTE)
+    ) {
+      adicionarAoLote(lote, itens[i]);
+      caracteres += itens[i].tamanho;
+      quantidade++;
+      i++;
+    }
+    await comLimiteDeEspera(lote.commit());
   }
+}
+
+/** Sem internet, a gravação do Firestore espera para sempre, sem dar erro. */
+function comLimiteDeEspera(promessa) {
+  let relogio;
+  const limite = new Promise((_, reject) => {
+    relogio = setTimeout(
+      () =>
+        reject(
+          new Error("O banco de dados parou de responder. Verifique a internet.")
+        ),
+      LIMITE_DE_ESPERA_MS
+    );
+  });
+  return Promise.race([promessa, limite]).finally(() => clearTimeout(relogio));
+}
+
+/** Data e hora locais, para o nome do arquivo. */
+function carimboDeHora() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(
+    d.getHours()
+  )}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+// ---- Janelas da Restauração ----
+
+/**
+ * Abre uma janela e espera a escolha. Os textos entram como texto puro, porque
+ * podem vir do arquivo.
+ * @returns {Promise<*>} O valor do botão clicado.
+ */
+function abrirJanela({ titulo, paragrafos = [], conteudo = null, botoes }) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    overlay.innerHTML = `
+      <div class="modal-content modal-large modal-scrollable">
+        <h3></h3>
+        <div class="modal-body"></div>
+        <div class="form-buttons" style="justify-content: flex-end; margin-top: 20px;"></div>
+      </div>`;
+    overlay.querySelector("h3").textContent = titulo;
+    const corpo = overlay.querySelector(".modal-body");
+    paragrafos.forEach((texto) => {
+      const p = document.createElement("p");
+      p.textContent = texto;
+      p.style.marginBottom = "10px";
+      corpo.appendChild(p);
+    });
+    if (conteudo) corpo.appendChild(conteudo);
+
+    botoes.forEach(({ texto, valor, classe = "btn-primary", preparar }) => {
+      const botao = document.createElement("button");
+      botao.className = classe;
+      botao.textContent = texto;
+      botao.addEventListener("click", () => {
+        overlay.remove();
+        resolve(valor);
+      });
+      if (preparar) preparar(botao);
+      overlay.querySelector(".form-buttons").appendChild(botao);
+    });
+    document.body.appendChild(overlay);
+  });
+}
+
+/**
+ * Mostra o que há no arquivo e no banco.
+ * @returns {Promise<"real"|"teste"|null>}
+ */
+function mostrarResumoDaRestauracao(file, backup, caminhosAtuais) {
+  const { dados, info, quantidades, ignoradas } = backup;
+  const atuais = {};
+  caminhosAtuais.forEach((caminho) => {
+    const partes = caminho.split("/");
+    const nome = partes[partes.length - 2];
+    atuais[nome] = (atuais[nome] || 0) + 1;
+  });
+
+  const tabela = document.createElement("table");
+  tabela.className = "data-table";
+  tabela.innerHTML =
+    "<thead><tr><th>Dados</th><th>Hoje</th><th>No arquivo</th><th>Se restaurar</th></tr></thead><tbody></tbody>";
+  for (const nome in NOMES_DAS_COLECOES) {
+    const noArquivo = nome in quantidades;
+    let efeito = "Substitui";
+    if (nome === COLECAO_DE_PERFIS) efeito = "Mantém os atuais";
+    else if (COLLECTIONS_SCHEMA[nome] && !(nome in dados))
+      efeito = "Mantém os atuais (ausente no arquivo)";
+    const linha = tabela.tBodies[0].insertRow();
+    [
+      NOMES_DAS_COLECOES[nome],
+      atuais[nome] || 0,
+      noArquivo ? quantidades[nome] : "—",
+      efeito,
+    ].forEach((valor) => {
+      const celula = linha.insertCell();
+      celula.textContent = valor;
+      celula.style.padding = "6px 16px";
+    });
+  }
+
+  const dataDoBackup = info?.geradoEm
+    ? new Date(info.geradoEm).toLocaleString("pt-BR")
+    : `não registrada (arquivo salvo em ${new Date(
+        file.lastModified
+      ).toLocaleString("pt-BR")})`;
+  const paragrafos = [
+    `Arquivo: ${file.name}`,
+    `Data do backup: ${dataDoBackup}`,
+    '"Restaurar" troca os dados em uso pelos do arquivo. Antes, o app gera um backup do estado atual e pede nova confirmação.',
+    '"Modo de Teste" grava o arquivo em uma cópia separada, sem alterar os dados em uso.',
+  ];
+  if (ignoradas.length > 0)
+    paragrafos.push(
+      `Atenção: o arquivo tem partes que esta versão do SASIF não reconhece e que serão ignoradas: ${ignoradas.join(
+        ", "
+      )}.`
+    );
+
+  return abrirJanela({
+    titulo: "Restauração de Dados",
+    paragrafos,
+    conteudo: tabela,
+    botoes: [
+      { texto: "Cancelar", valor: null, classe: "btn-secondary" },
+      { texto: "Modo de Teste", valor: "teste", classe: "btn-secondary" },
+      { texto: "Restaurar", valor: "real" },
+    ],
+  });
+}
+
+/** Última confirmação: exige o backup automático salvo e a palavra digitada. */
+function confirmarRestauracaoReal(nomeDoArquivo) {
+  const palavra = "RESTAURAR";
+  const conteudo = document.createElement("div");
+  conteudo.innerHTML = `
+    <p style="margin-bottom: 10px;"><label><input type="checkbox" id="restauracao-backup-salvo"> Conferi que o arquivo acima foi salvo neste computador.</label></p>
+    <p><label for="restauracao-palavra">Para confirmar, digite "${palavra}":</label></p>
+    <input type="text" id="restauracao-palavra" autocomplete="off" style="width: 100%; padding: 10px; font-size: 16px;">`;
+  const caixa = conteudo.querySelector("#restauracao-backup-salvo");
+  const campo = conteudo.querySelector("#restauracao-palavra");
+
+  return abrirJanela({
+    titulo: "Confirmar a restauração",
+    paragrafos: [
+      `O estado atual foi guardado no arquivo "${nomeDoArquivo}". Confira se ele está na pasta de downloads: é ele que permite voltar atrás.`,
+      "Antes de continuar, peça a todos que fechem o SASIF. O que for alterado durante a restauração pode se perder.",
+      "Não feche esta página até o fim.",
+    ],
+    conteudo,
+    botoes: [
+      { texto: "Cancelar", valor: false, classe: "btn-secondary" },
+      {
+        texto: "Restaurar agora",
+        valor: true,
+        preparar: (botao) => {
+          const atualizar = () => {
+            botao.disabled = !(caixa.checked && campo.value === palavra);
+            botao.style.opacity = botao.disabled ? "0.5" : "";
+          };
+          caixa.addEventListener("change", atualizar);
+          campo.addEventListener("input", atualizar);
+          atualizar();
+        },
+      },
+    ],
+  });
 }
 
 async function cleanupTestData() {
@@ -629,11 +896,18 @@ async function cleanupTestData() {
 
   showLoadingOverlay("Limpando dados de teste...");
   try {
-    await deleteAllData(true);
+    await apagarCaminhos(
+      await listarCaminhos(Object.keys(COLLECTIONS_SCHEMA), SUFIXO_MODO_TESTE),
+      "Limpando"
+    );
     showToast("Dados de teste removidos com sucesso!", "success");
   } catch (error) {
     console.error("Erro ao limpar dados de teste:", error);
-    showToast(`Erro ao limpar dados de teste: ${error.message}`, "error", null);
+    showToast(
+      `Erro ao limpar dados de teste: ${explicarErro(error)}`,
+      "error",
+      null
+    );
   } finally {
     hideLoadingOverlay();
   }
