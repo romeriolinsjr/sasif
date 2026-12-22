@@ -13,17 +13,12 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 2: erros que perdem ou alteram dados
 
-### P4. Data do cálculo da dívida
-**Hoje:** salvar a edição de um processo troca a data do cálculo pela data atual, mesmo sem mudar o valor.
-**Objetivo:** só alterar a data se o valor for alterado.
-**Onde:** `processos.js` (`handleSaveProcesso`).
-
 ### P5. Texto cortado nas constrições
 **Hoje:** ao editar uma constrição, o texto com aspas duplas é cortado, e salvar grava o texto incompleto.
 **Onde:** `processos.js` (`renderPenhorasList`). Verificar o mesmo problema em outros formulários.
 
 ### P6. Processo aberto fora da lista do devedor
-**Hoje:** aberto pela busca, pelo Dashboard ou por um relatório, o processo funciona pela metade: agendar audiência, promover e desapensar falham, a mudança de valor não entra no histórico e a lista de pilotos pode trazer os de **outro devedor**.
+**Hoje:** aberto pela busca, pelo Dashboard ou por um relatório, o processo funciona pela metade: agendar audiência, promover e desapensar falham, e a lista de pilotos pode trazer os de **outro devedor**.
 **Causa:** uso de `processosCache`, que pode estar vazio ou com dados do último devedor visitado.
 **Objetivo:** mesmo comportamento, qualquer que seja o caminho, e recusa de piloto de outro devedor ao salvar.
 
@@ -132,6 +127,7 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 - Valor com ponto decimal (`1234.56`) é lido como `123456`.
 - Mais de 500 processos de uma vez falha.
 - Aceitar "autonomo" sem acento.
+- A opção "substituir" troca a data do cálculo pela data atual, mesmo sem mudar o valor, e não registra a mudança de valor no histórico. Objetivo: mesma regra da edição do processo.
 - Número já cadastrado em outro devedor não é detectado, e a importação cria uma duplicata, o que o cadastro manual recusa. Objetivo: não importar esses processos e listá-los ao final, com o devedor em que já estão cadastrados.
 
 ### P25. Duas pessoas na mesma demanda
@@ -147,6 +143,7 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 - **P29. Ícone de exportação** da página de Relatórios igual ao das demais telas.
 - **P30. Unificação das regras repetidas** (seção 11 da contextualização), uma de cada vez, começando pelo valor da dívida.
 - **P31. Código sem uso:** importações nunca usadas em `auth.js` e `processos.js` e comentários de edição esquecidos. Seguir a seção "Remoção de código" do `CLAUDE.md`.
+- **P35. Exibir a data do cálculo** ao lado do valor da dívida, na página do processo. **A alinhar:** o que fazer com as datas trocadas por edições anteriores a 22/12/2026. Quando a última atualização foi feita pelo botão "Atualizar", a data certa está em `historicoValores`.
 
 ---
 

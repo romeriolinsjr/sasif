@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura e horário das audiências).*
+*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências e data do cálculo).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -45,7 +45,8 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 - **Desapensar:** o apenso vira autônomo e mantém o status que tinha (muda no P15).
 
 ### 3.2 Valor da dívida
-- O valor vigente fica em `valorAtual` (`valor` e `data` do cálculo). As atualizações ficam em `historicoValores`.
+- O valor vigente fica em `valorAtual` (`valor` e `data` do cálculo). As atualizações ficam em `historicoValores`. A data do cálculo não é exibida na tela (ver P35).
+- **Botão "Atualizar":** o usuário informa o valor e a data do cálculo. **Edição do processo:** se o valor mudar, grava a data do dia e registra no histórico; se não mudar, não toca no valor nem na data.
 - `valorDivida` é o **formato antigo**: o app lê, mas não grava mais.
 - **Soma do devedor** ("Valor Total (Gerencial)"): inclui todos os processos, até os extintos (muda no P11). Baixados **devem** entrar, porque os apensos são baixados e a dívida continua sendo cobrada no piloto.
 
