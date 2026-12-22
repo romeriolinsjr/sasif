@@ -8,7 +8,12 @@ import { db, storage } from "./firebase.js";
 import { contentArea, pageTitle, showToast } from "./ui.js";
 import { devedoresCache } from "./state.js";
 import { navigateTo } from "./navigation.js";
-import { formatCNPJForDisplay, maskProcesso, getSafeDate } from "./utils.js";
+import {
+  formatCNPJForDisplay,
+  maskProcesso,
+  getSafeDate,
+  escaparTexto,
+} from "./utils.js";
 
 let demandasCache = [];
 let demandasListenerUnsubscribe = null;
@@ -407,9 +412,9 @@ function renderAtorModal(ator = null) {
   modalOverlay.innerHTML = `<div class="modal-content"><h3>${
     isEditing ? "Editar" : "Adicionar"
   } Ator</h3><div class="form-group"><label for="ator-nome">Nome da Entidade</label><input type="text" id="ator-nome" value="${
-    ator?.nome || ""
+    escaparTexto(ator?.nome || "")
   }"></div><div class="form-group"><label for="ator-representante">Representante</label><input type="text" id="ator-representante" value="${
-    ator?.representante || ""
+    escaparTexto(ator?.representante || "")
   }"></div><div id="error-message"></div><div class="form-buttons"><button data-action="save-ator" data-ator-id="${
     ator?.id || ""
   }" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
@@ -513,7 +518,7 @@ function renderEixosUI(demanda) {
           eixo.nome
         }<span class="eixo-delete-btn" data-action="delete-eixo" data-eixo-id="${
           eixo.id
-        }" data-eixo-nome="${eixo.nome}">×</span></button>`
+        }" data-eixo-nome="${escaparTexto(eixo.nome)}">×</span></button>`
     )
     .join("");
 
@@ -653,7 +658,7 @@ function renderEixosUI(demanda) {
 function renderDescricaoModal(title, currentText, onSave) {
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
-  modalOverlay.innerHTML = `<div class="modal-content"><h3 id="modal-title">${title}</h3><div class="form-group"><textarea id="descricao-textarea" rows="10" style="width: 100%;">${currentText}</textarea></div><div id="error-message"></div><div class="form-buttons"><button id="save-descricao-btn" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
+  modalOverlay.innerHTML = `<div class="modal-content"><h3 id="modal-title">${title}</h3><div class="form-group"><textarea id="descricao-textarea" rows="10" style="width: 100%;">${escaparTexto(currentText)}</textarea></div><div id="error-message"></div><div class="form-buttons"><button id="save-descricao-btn" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
   document.body.appendChild(modalOverlay);
   document
     .getElementById("save-descricao-btn")
@@ -771,7 +776,7 @@ function renderTimeline(eventos) {
         : "";
 
       const anexoHTML = evento.anexoURL
-        ? `<div class="timeline-event-footer"><a href="${evento.anexoURL}" target="_blank" class="anexo-link" title="Abrir anexo: ${evento.anexoNome}"><svg viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v11.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg><span>${evento.anexoNome}</span></a></div>`
+        ? `<div class="timeline-event-footer"><a href="${evento.anexoURL}" target="_blank" class="anexo-link" title="Abrir anexo: ${escaparTexto(evento.anexoNome)}"><svg viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v11.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg><span>${evento.anexoNome}</span></a></div>`
         : "";
 
       return `<div class="timeline-event timeline-${position}"><div class="timeline-event-content">
@@ -827,11 +832,11 @@ function renderEventoModal(evento = null) {
   modalOverlay.innerHTML = `<div class="modal-content modal-large"><h3>${
     isEditing ? "Editar" : "Adicionar"
   } Evento</h3><div class="form-group"><label for="evento-titulo">Título</label><input type="text" id="evento-titulo" class="form-input" value="${
-    evento?.titulo || ""
+    escaparTexto(evento?.titulo || "")
   }"></div><div style="display:flex;gap:16px;"><div class="form-group" style="flex-grow:1;"><label for="evento-data">Data</label><input type="date" id="evento-data" class="form-input" value="${dataFormatada}"></div><div class="form-group" style="flex-grow:1;"><label for="evento-tipo">Tipo</label><input type="text" class="form-input" id="evento-tipo" value="${
-    evento?.tipo || ""
+    escaparTexto(evento?.tipo || "")
   }" placeholder="Ex: Audiência, Decisão..."></div></div><div class="form-group"><label for="evento-descricao">Descrição</label><textarea id="evento-descricao" class="form-input" rows="5">${
-    evento?.descricao || ""
+    escaparTexto(evento?.descricao || "")
   }</textarea></div>
     
     <div class="form-group form-group-checkbox">
@@ -1199,13 +1204,13 @@ function renderAtoModal(ato = null) {
           <div class="form-group" style="flex:2;">
               <label for="ato-tipo">Tipo de Ato</label>
               <input type="text" id="ato-tipo" value="${
-                ato?.tipo || ""
+                escaparTexto(ato?.tipo || "")
               }" placeholder="Ex: Audiência, Reunião, Decisão">
           </div>
           <div class="form-group" style="flex:3;">
               <label for="ato-processo">Nº do Processo</label>
               <input type="text" id="ato-processo" value="${
-                ato?.processoNumero || ""
+                escaparTexto(ato?.processoNumero || "")
               }">
           </div>
       </div>
@@ -1222,7 +1227,7 @@ function renderAtoModal(ato = null) {
       <div class="form-group">
           <label for="ato-descricao">Descrição (Opcional)</label>
           <textarea id="ato-descricao" rows="3">${
-            ato?.descricao || ""
+            escaparTexto(ato?.descricao || "")
           }</textarea>
       </div>
       <div id="error-message"></div>
@@ -1366,13 +1371,13 @@ function renderEncaminhamentoModal(atoId, encaminhamento = null) {
     ${atoresOptions}
     </select></div>
     <div class="form-group"><label for="enc-pessoa">Pessoa (Opcional)</label><input type="text" id="enc-pessoa" class="form-input" value="${
-      encaminhamento?.pessoa || ""
+      escaparTexto(encaminhamento?.pessoa || "")
     }"></div>
     <div class="form-group"><label for="enc-prazo">Prazo</label><input type="text" id="enc-prazo" class="form-input" value="${
-      encaminhamento?.prazo || ""
+      escaparTexto(encaminhamento?.prazo || "")
     }"></div>
     <div class="form-group"><label for="enc-descricao">Descrição</label><textarea id="enc-descricao" class="form-input" rows="4">${
-      encaminhamento?.descricao || ""
+      escaparTexto(encaminhamento?.descricao || "")
     }</textarea></div>
     
     ${eixosDropdownHTML}
@@ -1523,7 +1528,7 @@ function renderComentarioModal(atoId, encId) {
           <h3>Comentário sobre o Cumprimento</h3>
           <div class="form-group">
             <label for="comentario-textarea">Adicione informações sobre o cumprimento desta diligência:</label>
-            <textarea id="comentario-textarea" class="form-input" rows="6">${currentComment}</textarea>
+            <textarea id="comentario-textarea" class="form-input" rows="6">${escaparTexto(currentComment)}</textarea>
           </div>
           <div id="error-message"></div>
           <div class="form-buttons">

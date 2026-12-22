@@ -10,6 +10,7 @@ import {
   formatProcessoForDisplay,
   maskProcesso,
   getSafeDate,
+  escaparTexto,
 } from "./utils.js";
 
 /**
@@ -126,7 +127,7 @@ function renderDiligenciaFormModal(diligencia = null) {
     <div class="modal-content modal-large" data-mes-referencia="${state.currentTasksPageDate.toISOString()}">
         <h3>${isEditing ? "Editar" : "Adicionar"} Tarefa</h3>
         <div class="form-group"> <label for="diligencia-titulo">Título da Tarefa (Obrigatório)</label> <input type="text" id="diligencia-titulo" value="${
-          isEditing ? diligencia.titulo : ""
+          isEditing ? escaparTexto(diligencia.titulo) : ""
         }" required> </div>
         <div class="form-group" style="display: flex; align-items: center; gap: 10px; justify-content: flex-start;"> <input type="checkbox" id="diligencia-recorrente" ${
           isEditing && diligencia.isRecorrente ? "checked" : ""
@@ -147,7 +148,7 @@ function renderDiligenciaFormModal(diligencia = null) {
             : ""
         }"> </div>
         <div class="form-group"> <label for="diligencia-descricao">Descrição Completa (Opcional)</label> <textarea id="diligencia-descricao" rows="4">${
-          isEditing ? diligencia.descricao : ""
+          isEditing ? escaparTexto(diligencia.descricao) : ""
         }</textarea> </div>
         <div id="error-message"></div>
         <div class="form-buttons"> <button id="save-diligencia-btn" class="btn-primary">Salvar</button> <button id="cancel-diligencia-btn">Cancelar</button> </div>

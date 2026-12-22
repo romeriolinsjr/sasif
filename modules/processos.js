@@ -21,6 +21,7 @@ import {
   maskDocument,
   formatDocumentForDisplay,
   getSafeDate,
+  escaparTexto,
 } from "./utils.js";
 
 // Importa a função de renderização do formulário de incidentes do módulo de configurações
@@ -291,7 +292,7 @@ export function renderProcessoForm(devedorId, processo = null) {
                 : ""
             }"></div>
             <div class="form-group"><label for="cdas">CDA(s)</label><textarea id="cdas" rows="3">${
-              isEditing ? processo.cdas || "" : ""
+              isEditing ? escaparTexto(processo.cdas || "") : ""
             }</textarea></div>
             <div id="error-message"></div>
             <div class="form-buttons">
@@ -1007,9 +1008,9 @@ function renderCorresponsaveisList(corresponsaveis, processoId) {
   }
   let tableHTML = `<table class="data-table"><thead><tr><th>Nome / Razão Social</th><th>CPF/CNPJ</th><th class="detail-actions-cell">Ações</th></tr></thead><tbody>`;
   corresponsaveis.forEach((item) => {
-    tableHTML += `<tr data-id="${item.id}" data-nome="${
+    tableHTML += `<tr data-id="${item.id}" data-nome="${escaparTexto(
       item.nome
-    }" data-cpf-cnpj="${item.cpfCnpj || ""}"><td >${
+    )}" data-cpf-cnpj="${item.cpfCnpj || ""}"><td >${
       item.nome
     }</td><td>${formatDocumentForDisplay(
       item.cpfCnpj
@@ -1034,7 +1035,7 @@ function renderCorresponsavelFormModal(processoId, corresponsavel = null) {
         <div class="modal-content modal-large">
             <h3>${isEditing ? "Editar" : "Adicionar"} Corresponsável</h3>
             <div class="form-group"><label for="corresponsavel-nome">Nome / Razão Social (Obrigatório)</label><input type="text" id="corresponsavel-nome" value="${
-              isEditing ? corresponsavel.nome : ""
+              isEditing ? escaparTexto(corresponsavel.nome) : ""
             }" required></div>
             <div class="form-group"><label for="tipo-pessoa">Tipo de Pessoa</label><select id="tipo-pessoa" class="import-devedor-select"><option value="fisica">Pessoa Física</option><option value="juridica">Pessoa Jurídica</option></select></div>
             <div class="form-group"><label for="corresponsavel-documento">CPF / CNPJ</label><input type="text" id="corresponsavel-documento" value="${
@@ -1175,9 +1176,9 @@ function renderPenhorasList(penhoras, processoId) {
           item.data.split("-")[0]
         }`
       : "Não informada";
-    tableHTML += `<tr data-id="${item.id}" data-descricao="${
+    tableHTML += `<tr data-id="${item.id}" data-descricao="${escaparTexto(
       item.descricao
-    }" data-valor="${item.valor || ""}" data-data="${
+    )}" data-valor="${item.valor || ""}" data-data="${
       item.data || ""
     }"><td ><a href="#" class="view-penhora-link" data-action="view">${truncateText(
       item.descricao,
@@ -1201,9 +1202,9 @@ function renderPenhoraFormModal(
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
   let formContentHTML = isReadOnly
-    ? `<div class="form-group"><label>Descrição Completa</label><div class="readonly-textarea">${penhora.descricao}</div></div>`
+    ? `<div class="form-group"><label>Descrição Completa</label><div class="readonly-textarea">${escaparTexto(penhora.descricao)}</div></div>`
     : `<div class="form-group"><label for="penhora-descricao">Descrição (Obrigatório)</label><textarea id="penhora-descricao" required rows="5">${
-        isEditing ? penhora.descricao : ""
+        isEditing ? escaparTexto(penhora.descricao) : ""
       }</textarea></div><div class="form-group"><label for="penhora-valor">Valor</label><input type="number" id="penhora-valor" placeholder="0.00" step="0.01" value="${
         isEditing ? penhora.valor : ""
       }"></div><div class="form-group"><label for="penhora-data">Data</label><input type="date" id="penhora-data" value="${
@@ -1383,10 +1384,10 @@ function renderAudienciaFormModal(processoId, audiencia = null) {
             <h3>${isEditing ? "Editar" : "Agendar"} Audiência</h3>
             <div class="form-group"><label for="audiencia-data-hora">Data e Hora (Obrigatório)</label><input type="datetime-local" id="audiencia-data-hora" value="${dataHora}" required></div>
             <div class="form-group"><label for="audiencia-local">Local</label><input type="text" id="audiencia-local" placeholder="Ex: Sala de Audiências da 6ª Vara" value="${
-              isEditing ? audiencia.local : ""
+              isEditing ? escaparTexto(audiencia.local) : ""
             }"></div>
             <div class="form-group"><label for="audiencia-obs">Observações</label><textarea id="audiencia-obs" rows="3">${
-              isEditing ? audiencia.observacoes : ""
+              isEditing ? escaparTexto(audiencia.observacoes) : ""
             }</textarea></div>
             <div id="error-message"></div>
             <div class="form-buttons"><button id="save-audiencia-btn" class="btn-primary">Salvar</button><button id="cancel-audiencia-btn">Cancelar</button></div>
@@ -1510,11 +1511,11 @@ function renderIncidentesDoProcessoList(incidentes) {
       item.descricao.length > 100
         ? item.descricao.substring(0, 100) + "..."
         : item.descricao;
-    tableHTML += `<tr data-id="${item.id}" data-descricao="${
+    tableHTML += `<tr data-id="${item.id}" data-descricao="${escaparTexto(
       item.descricao
-    }"><td><a href="#" class="view-processo-link" data-action="view-details">${formatProcessoForDisplay(
+    )}"><td><a href="#" class="view-processo-link" data-action="view-details">${formatProcessoForDisplay(
       item.numeroIncidente
-    )}</a></td><td title="${item.descricao}">${descricaoResumida.replace(
+    )}</a></td><td title="${escaparTexto(item.descricao)}">${descricaoResumida.replace(
       /\n/g,
       "<br>"
     )}</td><td><span class="status-badge status-${item.status
@@ -1637,7 +1638,7 @@ function renderAnexosListModal(anexos) {
       const dataAnexo = anexo.criadoEm
         ? anexo.criadoEm.toDate().toLocaleDateString("pt-BR")
         : "Data indisponível";
-      anexosHTML += `<li class="anexo-item"><div class="anexo-info"><span class="anexo-nome">${anexo.nomeArquivo}</span><span class="anexo-data">Anexado em: ${dataAnexo}</span></div><div class="anexo-actions"><a href="${anexo.downloadURL}" target="_blank" rel="noopener noreferrer" class="action-icon" title="Visualizar/Baixar"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#555"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></a><button class="action-icon icon-delete" title="Excluir Anexo" data-id="${anexo.id}" data-path="${anexo.storagePath}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div></li>`;
+      anexosHTML += `<li class="anexo-item"><div class="anexo-info"><span class="anexo-nome">${anexo.nomeArquivo}</span><span class="anexo-data">Anexado em: ${dataAnexo}</span></div><div class="anexo-actions"><a href="${anexo.downloadURL}" target="_blank" rel="noopener noreferrer" class="action-icon" title="Visualizar/Baixar"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#555"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></a><button class="action-icon icon-delete" title="Excluir Anexo" data-id="${anexo.id}" data-path="${escaparTexto(anexo.storagePath)}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div></li>`;
     });
     anexosHTML += `</ul>`;
   }

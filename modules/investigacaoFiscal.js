@@ -11,6 +11,7 @@ import {
   maskProcesso,
   formatProcessoForDisplay,
   getPrazoStatus,
+  escaparTexto,
 } from "./utils.js";
 
 let investigacaoListenerUnsubscribe = null;
@@ -273,10 +274,10 @@ function buildEditModeContent(investigacao) {
                 .split("T")[0]
         }"></div>
         <div class="form-group"><label for="inv-suscitante-edit">Suscitante</label><input type="text" id="inv-suscitante-edit" class="form-input" value="${
-          isNew ? "" : investigacao.suscitante || ""
+          isNew ? "" : escaparTexto(investigacao.suscitante || "")
         }"></div>
         <div class="form-group"><label for="inv-suscitado-edit">Suscitado</label><input type="text" id="inv-suscitado-edit" class="form-input" value="${
-          isNew ? "" : investigacao.suscitado || ""
+          isNew ? "" : escaparTexto(investigacao.suscitado || "")
         }"></div>
 
 
@@ -311,7 +312,7 @@ function buildEditModeContent(investigacao) {
         </div>
 
         <div class="form-group" style="margin-top: 16px;"><label for="inv-descricao-edit">Descrição</label><textarea id="inv-descricao-edit" class="form-input" rows="3">${
-          isNew ? "" : investigacao.descricao || ""
+          isNew ? "" : escaparTexto(investigacao.descricao || "")
         }</textarea></div>
         ${
           !isNew
