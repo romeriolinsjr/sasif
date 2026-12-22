@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências e data do cálculo).*
+*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo e textos com aspas).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -176,7 +176,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `ambiente.js` | Decide entre o banco real e o de teste (única regra) |
 | `firebase.js` | Conexão: `auth`, `db`, `storage` |
 | `state.js` | Memória compartilhada: listas carregadas, perfil e escutas |
-| `utils.js` | Formatação, máscaras, datas (`getSafeDate`) e prazos |
+| `utils.js` | Formatação, máscaras, datas (`getSafeDate`), textos (`escaparTexto`) e prazos |
 | `ui.js` | Avisos (`showToast`), menu lateral e tela de carregamento |
 | `navigation.js` | Troca de páginas (`navigateTo`) e desligamento das escutas |
 | `main.js` | Abertura do app, escutas gerais e busca global |
@@ -222,6 +222,7 @@ Uma pasta nova no Storage também precisa constar das regras do Storage.
 |---|---|
 | `getSafeDate` antes de usar datas (`utils.js`) | As datas podem vir em formatos diferentes, sobretudo após uma restauração. Sem ela, a tela quebra (erro que já ocorreu) |
 | Conversão para a hora local ao editar audiência (`renderAudienciaFormModal`) | `toISOString` sozinho dá a hora universal, e cada edição somava 3 horas ao horário |
+| `escaparTexto` nos campos de texto dos formulários (`utils.js`) | Sem ela, as aspas duplas cortam o texto, e salvar grava o texto incompleto. Usar em todo campo novo, só ao montar a tela, nunca ao gravar |
 | `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
 | Desligar as escutas em `navigation.js` (`unsubscribeAllListeners`) e de novo antes de criar outra | Evita escutas duplicadas. Em Demandas e Investigação, desliga também os cliques, que ficam na página inteira e usam nomes de ação iguais |
 | Mesmo desligamento ao abrir a página do devedor (`devedores.js`) | Ela não passa por `navigateTo`; sem isso, a tela podia voltar sozinha para Demandas e apagar o que se digitava |
