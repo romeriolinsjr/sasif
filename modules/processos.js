@@ -20,6 +20,7 @@ import {
   maskProcesso,
   maskDocument,
   formatDocumentForDisplay,
+  getSafeDate,
 } from "./utils.js";
 
 // Importa a função de renderização do formulário de incidentes do módulo de configurações
@@ -1370,10 +1371,16 @@ function renderAudienciasList(audiencias, processoId) {
 }
 function renderAudienciaFormModal(processoId, audiencia = null) {
   const isEditing = audiencia !== null;
-  const dataHora =
-    isEditing && audiencia.dataHora
-      ? new Date(audiencia.dataHora.seconds * 1000).toISOString().slice(0, 16)
-      : "";
+  // O campo espera a hora local. "toISOString" sozinho daria a hora universal,
+  // e cada edição somaria 3 horas ao horário.
+  const dataGravada = isEditing ? getSafeDate(audiencia.dataHora) : null;
+  const dataHora = dataGravada
+    ? new Date(
+        dataGravada.getTime() - dataGravada.getTimezoneOffset() * 60000
+      )
+        .toISOString()
+        .slice(0, 16)
+    : "";
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
   modalOverlay.innerHTML = `
