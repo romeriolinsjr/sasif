@@ -1,4 +1,4 @@
-const CACHE_NAME = "sasif-cache-v8"; // Mantemos a versão, pois a lista de arquivos não muda.
+const CACHE_NAME = "sasif-cache-v9"; // Versão alterada porque a lista de arquivos mudou.
 const URLS_TO_CACHE = [
   "./",
   "index.html",
@@ -12,6 +12,7 @@ const URLS_TO_CACHE = [
   "images/logo.png",
   "images/logo-192x192.png",
   "images/logo-512x512.png",
+  "modules/ambiente.js",
   "modules/auth.js",
   "modules/configuracoes.js",
   "modules/dashboard.js",

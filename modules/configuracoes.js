@@ -4,6 +4,7 @@
 // ==================================================================
 
 import { db } from "./firebase.js";
+import { EM_PRODUCAO } from "./ambiente.js";
 import {
   contentArea,
   pageTitle,
@@ -114,6 +115,17 @@ function renderGerenciamentoDadosPage() {
   document
     .getElementById("cleanup-test-data")
     .addEventListener("click", cleanupTestData);
+
+  // Só no ambiente de teste: cartão "Recriar Dados Fictícios".
+  if (!EM_PRODUCAO) {
+    import("../teste/dadosFicticios.js")
+      .then(({ adicionarCartaoDadosFicticios }) =>
+        adicionarCartaoDadosFicticios(db, COLLECTIONS_SCHEMA)
+      )
+      .catch((error) =>
+        console.error("Falha ao carregar os dados fictícios:", error)
+      );
+  }
 }
 
 // ==================================================================
@@ -314,6 +326,17 @@ function startRestoreProcess() {
   input.onchange = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
+
+    // Só no ambiente de teste: aviso para nunca usar um backup real.
+    if (!EM_PRODUCAO) {
+      const { confirmarRestauracaoNoTeste } = await import(
+        "../teste/ambienteTeste.js"
+      );
+      if (!confirmarRestauracaoNoTeste()) {
+        showToast("Restauração cancelada pelo usuário.", "info");
+        return;
+      }
+    }
 
     const isTestMode = confirm(
       "Deseja executar a restauração em 'Modo de Teste'?\n\nNeste modo, os dados serão restaurados em coleções temporárias (com sufixo '_TESTE') e seus dados reais NÃO serão afetados."

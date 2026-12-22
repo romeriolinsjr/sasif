@@ -1,0 +1,33 @@
+/* AMBIENTE DE TESTE: faixa de aviso no topo de todas as telas. */
+#faixa-ambiente-teste {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  line-height: 28px;
+  background-color: #e65100;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  z-index: 100000; /* Acima das janelas e da tela de carregamento */
+  pointer-events: none; /* Não bloqueia cliques */
+}
+
+/* Desce o restante da tela, para a faixa não cobrir nada. */
+body.ambiente-teste {
+  height: calc(100vh - 28px);
+  margin-top: 28px;
+}
+
+body.ambiente-teste #app-container {
+  height: calc(100vh - 28px);
+}
+
+body.ambiente-teste .modal-overlay {
+  top: 28px;
+  height: calc(100vh - 28px);
+}

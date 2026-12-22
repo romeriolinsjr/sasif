@@ -70,9 +70,11 @@
     <!-- Aponta para a nova pasta 'modules' e é o ÚNICO módulo necessário aqui -->
     <script type="module" src="modules/main.js"></script>
 
-    <!-- Script de registro do Service Worker (permanece inalterado) -->
-    <script>
-      if ("serviceWorker" in navigator) {
+    <!-- Script de registro do Service Worker (só no endereço publicado) -->
+    <script type="module">
+      import { EM_PRODUCAO } from "./modules/ambiente.js";
+
+      if (EM_PRODUCAO && "serviceWorker" in navigator) {
         window.addEventListener("load", () => {
           navigator.serviceWorker
             .register("./service-worker.js")
