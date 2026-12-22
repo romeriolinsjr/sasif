@@ -384,10 +384,11 @@ async function handleSaveProcesso(devedorId, processoId = null) {
   const tipoProcesso = document.getElementById("tipo-processo").value;
   const status = document.getElementById("status-processo").value;
   const motivoSuspensaoId = document.getElementById("motivo-suspensao")?.value;
-  const valorInputString = document
-    .getElementById("valor-divida")
-    .value.replace(",", ".");
+  const valorCampo = document.getElementById("valor-divida");
+  const valorInputString = valorCampo.value.replace(",", ".");
   const valorInput = parseFloat(valorInputString) || 0;
+  // "defaultValue" é o valor que o campo tinha quando o formulário foi aberto.
+  const valorMudou = valorInput !== (parseFloat(valorCampo.defaultValue) || 0);
   const cdasInput = document.getElementById("cdas").value;
   const errorMessage = document.getElementById("error-message");
   errorMessage.textContent = "";
@@ -431,11 +432,15 @@ async function handleSaveProcesso(devedorId, processoId = null) {
     cdas: cdasInput,
     cdasNormalizadas,
     uidUsuario: auth.currentUser.uid,
-    valorAtual: {
+  };
+  // Na edição sem mudança de valor, o valor e a data do cálculo não são
+  // regravados: a data informada em "Atualizar" se perderia.
+  if (!processoId || valorMudou) {
+    processoData.valorAtual = {
       valor: valorInput,
       data: firebase.firestore.FieldValue.serverTimestamp(),
-    },
-  };
+    };
+  }
 
   if (tipoProcesso === "apenso") {
     const processoPilotoId = document.getElementById("processo-piloto")?.value;
@@ -463,21 +468,13 @@ async function handleSaveProcesso(devedorId, processoId = null) {
       const processoRef = db.collection("processos").doc(processoId);
       processoData.atualizadoEm =
         firebase.firestore.FieldValue.serverTimestamp();
-      const processoOriginal = state.processosCache.find(
-        (p) => p.id === processoId
-      );
-      if (processoOriginal) {
-        const valorOriginal = processoOriginal.valorAtual
-          ? processoOriginal.valorAtual.valor
-          : processoOriginal.valorDivida || 0;
-        if (valorInput !== valorOriginal) {
-          const historicoRef = processoRef.collection("historicoValores").doc();
-          batch.set(historicoRef, {
-            valor: valorInput,
-            data: firebase.firestore.FieldValue.serverTimestamp(),
-            tipo: "Atualização Manual (Edição)",
-          });
-        }
+      if (valorMudou) {
+        const historicoRef = processoRef.collection("historicoValores").doc();
+        batch.set(historicoRef, {
+          valor: valorInput,
+          data: firebase.firestore.FieldValue.serverTimestamp(),
+          tipo: "Atualização Manual (Edição)",
+        });
       }
       batch.update(processoRef, processoData);
       await batch.commit();
@@ -924,9 +921,7 @@ async function renderValorHistoryModal(processoId) {
     snapshot.docs.forEach((doc) => {
       const item = doc.data();
       const data = item.data
-        ? new Date(item.data.seconds * 1000).toLocaleDateString("pt-BR", {
-            timeZone: "UTC",
-          })
+        ? new Date(item.data.seconds * 1000).toLocaleDateString("pt-BR")
         : "N/A";
       tableHTML += `<tr><td>${data}</td><td>${formatCurrency(
         item.valor
