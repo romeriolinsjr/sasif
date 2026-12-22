@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Anexo simulado</title>
+  </head>
+  <body style="font-family: sans-serif; padding: 40px; text-align: center">
+    <h1>Anexo simulado</h1>
+    <p>
+      No ambiente de teste, os arquivos não são enviados nem guardados. No
+      sistema real, o arquivo abriria aqui.
+    </p>
+    <p id="arquivo"></p>
+    <script>
+      document.getElementById("arquivo").textContent =
+        new URLSearchParams(location.search).get("arquivo") || "";
+    </script>
+  </body>
+</html>

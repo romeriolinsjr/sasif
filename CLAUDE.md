@@ -14,7 +14,7 @@ Se a documentação divergir do código, **prevalece o código**. Nesse caso, av
 O repositório é **público**, e o banco real guarda dados de processos judiciais.
 
 1. **Nunca escrever dados reais** em código, comentários, documentação, testes, commits, branches ou Pull Requests: números de processo, nomes de partes, CNPJ, CPF, e-mails, valores de dívidas, senhas ou UIDs. Usar só dados fictícios (ex.: "Empresa Exemplo Ltda.", `0000000-00.0000.4.05.8400`).
-2. **Nunca ler, gravar ou apagar dados no Firebase real.** Testes só no emulador ou no projeto de teste, com dados fictícios. Se só houver acesso ao banco real, parar e avisar o usuário.
+2. **Nunca ler, gravar ou apagar dados no Firebase real.** Testes só no emulador ou no projeto de teste, com dados fictícios. Se só houver acesso ao banco real, parar e avisar o usuário. **Nunca restaurar um backup real no projeto de teste.**
 3. **Nunca incluir em commit** backups (`.json`), planilhas, prints, relatórios de levantamento ou anexos.
 4. **Fragilidades de segurança não são descritas** em nenhum arquivo do repositório, em commits ou em Pull Requests. Ao encontrar uma, informar o usuário só na conversa.
 5. **As regras do Firestore e do Storage são publicadas pelo usuário**, no console do Firebase. A IA propõe o texto na conversa, testa no emulador e não o inclui em commit.
@@ -35,11 +35,15 @@ O repositório é **público**, e o banco real guarda dados de processos judicia
 1. O usuário descreve o pedido em linguagem natural. A IA lê o código, tira dúvidas e propõe a solução. **Só altera o código após ordem expressa.**
 2. As alterações são feitas num **branch separado**, nunca diretamente no `main`. Cada branch trata de um item do planejamento, salvo se o usuário aceitar agrupar itens relacionados.
 3. A IA testa o que for possível com dados fictícios, faz commit, envia o branch ao GitHub e informa: o nome do branch, a seção "O que mudou" e um **roteiro curto de teste**, em linguagem simples.
-4. O usuário testa no VS Code, no ambiente de teste. As correções são feitas no mesmo branch.
+4. O usuário testa no VS Code (Live Server, porta 5510), que usa o ambiente de teste. A tela deve exibir a faixa laranja "AMBIENTE DE TESTE"; sem ela, não fazer login. As correções são feitas no mesmo branch.
 5. **Quando o usuário aprovar os testes**, a IA, sem pedir novo consentimento: (a) atualiza `docs/CONTEXTUALIZACAO.md` e `docs/PLANEJAMENTO.md` no mesmo branch; (b) faz commit e envia; e (c) abre o Pull Request para o `main` e envia o link. A resposta traz apenas o link. **Sem essa aprovação, a IA não abre Pull Request.**
 6. **O merge é sempre do usuário.** A IA nunca faz merge nem envia alterações ao `main`, que é a versão publicada (GitHub Pages).
 
-**Até o ambiente de teste existir** (item P1 do planejamento), o app rodado localmente usa o banco **real**. Por isso, o P1 vem primeiro. Se o usuário pedir outra alteração antes dele, avisar desse risco.
+**Ambiente de teste** (seção 13 da contextualização):
+- A escolha do banco fica só em `modules/ambiente.js`. Não criar outra forma de escolher nem opção para usar o banco real localmente.
+- O código exclusivo do teste fica na pasta `teste/` e não pode ser carregado no endereço publicado.
+- Quando a alteração criar coleção, campo ou situação nova, atualizar `teste/dadosFicticios.js` e pedir ao usuário que recrie os dados.
+- Se uma consulta nova exigir índice, informar o usuário, que o cria nos **dois** projetos, e registrá-lo na seção 5 da contextualização.
 
 ## 4. Comunicação com o usuário
 
