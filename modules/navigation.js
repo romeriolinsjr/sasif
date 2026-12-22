@@ -10,7 +10,10 @@ import { renderImportacaoPage } from "./importacao.js";
 import { renderDiligenciasPage } from "./tarefas.js";
 import { renderRelatoriosPage } from "./relatorios.js";
 // Adicione esta linha junto com os outros imports de páginas
-import { renderInvestigacaoFiscalPage } from "./investigacaoFiscal.js";
+import {
+  renderInvestigacaoFiscalPage,
+  desligarInvestigacaoFiscal,
+} from "./investigacaoFiscal.js";
 import {
   renderConfiguracoesPage,
   renderExequentesPage,
@@ -21,6 +24,7 @@ import { renderSidebar } from "./ui.js";
 import {
   renderDemandasEstruturaisPage,
   renderDemandaEstruturalDetailPage,
+  desligarDemandasEstruturais,
 } from "./demandasEstruturais.js";
 
 // Importa todas as variáveis de listener e suas funções 'setter' do módulo de estado
@@ -30,7 +34,7 @@ import * as state from "./state.js";
  * Desliga todos os listeners ativos do Firebase para evitar sobrecarga e vazamento de memória
  * ao trocar de página.
  */
-function unsubscribeAllListeners() {
+export function unsubscribeAllListeners() {
   if (state.processosListenerUnsubscribe) {
     state.processosListenerUnsubscribe();
     state.setProcessosListenerUnsubscribe(null);
@@ -59,6 +63,8 @@ function unsubscribeAllListeners() {
     state.anexosListenerUnsubscribe();
     state.setAnexosListenerUnsubscribe(null);
   }
+  desligarInvestigacaoFiscal();
+  desligarDemandasEstruturais();
 }
 
 /**

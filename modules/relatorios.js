@@ -251,6 +251,15 @@ function renderRelatorioProcessosResultados(processos) {
         </div>`;
 
   renderReportTableBody(processos);
+  // Ligado aqui, e não em renderReportTableBody(), que roda a cada ordenação.
+  document
+    .querySelector("#report-table tbody")
+    .addEventListener("click", (e) => {
+      if (e.target.matches(".view-processo-link")) {
+        e.preventDefault();
+        navigateTo("processoDetail", { id: e.target.dataset.id });
+      }
+    });
   resultsContainer
     .querySelector("thead")
     .addEventListener("click", handleReportSort);
@@ -278,12 +287,6 @@ function renderReportTableBody(processos) {
     )}</td></tr>`;
   });
   tableBody.innerHTML = bodyHTML;
-  tableBody.addEventListener("click", (e) => {
-    if (e.target.matches(".view-processo-link")) {
-      e.preventDefault();
-      navigateTo("processoDetail", { id: e.target.dataset.id });
-    }
-  });
 }
 
 function updateSortIcons() {
