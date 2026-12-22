@@ -68,13 +68,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 3: erros que atrapalham o uso
 
-### P9. Cliques e escutas
-**Hoje:**
-- depois de visitar Demandas Estruturais, cliques em outras telas podem abrir uma demanda vazia, e a tela pode voltar sozinha para Demandas;
-- sair e entrar sem recarregar duplica escutas e cliques do menu.
-
-**Onde:** `demandasEstruturais.js` (ouvinte de cliques e `setupDemandasListener`); `investigacaoFiscal.js`; `navigation.js`; `main.js`; `relatorios.js` (`handleReportSort`).
-
 ### P10. Telas conforme o perfil
 **Objetivo:**
 - conta sem perfil ou sem permissão vê um aviso de **acesso negado**, e não "Nenhum grande devedor cadastrado ainda";
@@ -85,6 +78,11 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 **Hoje:** na janela de encaminhamento das demandas, o botão "Salvar" fica fora da tela quando a área útil do navegador é baixa. A janela tem cerca de 780 pixels de altura e não permite rolagem; com 650 pixels, comum em notebooks, o botão não pode ser clicado. Reduzir o zoom do navegador contorna. Reproduzido em 22/12/2026.
 **Objetivo:** permitir rolagem dentro da janela quando ela não couber na tela. Verificar as demais janelas.
 **Onde:** `style.css` (`.modal-overlay` e `.modal-content`); `demandasEstruturais.js` (`renderEncaminhamentoModal`).
+
+### P34. Motivo da falha no login
+**Hoje:** o app mostra "E-mail ou senha incorretos." para qualquer falha de login, inclusive falta de conexão, conta desativada ou bloqueio temporário por excesso de tentativas. Constatado em 22/12/2026.
+**Objetivo:** mensagem própria para cada caso, sem revelar se o e-mail está cadastrado.
+**Onde:** `auth.js` (`handleLogin`).
 
 ### P21. Redefinição de senha
 **Hoje:** o link recebido por e-mail informa que expirou, mesmo aberto logo após o envio (constatado em 21/12/2026).

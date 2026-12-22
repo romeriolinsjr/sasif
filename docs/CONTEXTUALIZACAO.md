@@ -218,7 +218,9 @@ Uma pasta nova no Storage também precisa constar das regras do Storage.
 |---|---|
 | `getSafeDate` antes de usar datas (`utils.js`) | As datas podem vir em formatos diferentes, sobretudo após uma restauração. Sem ela, a tela quebra (erro que já ocorreu) |
 | `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
-| Desligar a escuta em `navigation.js` e de novo antes de criar outra | Evita escutas duplicadas |
+| Desligar as escutas em `navigation.js` (`unsubscribeAllListeners`) e de novo antes de criar outra | Evita escutas duplicadas. Em Demandas e Investigação, desliga também os cliques, que ficam na página inteira e usam nomes de ação iguais |
+| Mesmo desligamento ao abrir a página do devedor (`devedores.js`) | Ela não passa por `navigateTo`; sem isso, a tela podia voltar sozinha para Demandas e apagar o que se digitava |
+| Recarregar a página quando a conta sai ou é trocada (`main.js`) | Desliga todas as escutas e cliques e limpa da memória os dados da conta anterior |
 | Ouvinte único de cliques com `closest("[data-action]")` | Funciona mesmo depois de a tela ser redesenhada e quando o clique cai no ícone dentro do botão |
 | `stopPropagationActions` (`demandasEstruturais.js`) | Evita que o clique no botão acione também a linha |
 | Remover e recolocar o ouvinte (`tarefas.js`) | Evita executar a ação duas vezes |
