@@ -23,6 +23,22 @@ export function getSafeDate(firestoreDate) {
 }
 
 /**
+ * Prepara um texto do banco para entrar no HTML, em campos, atributos e
+ * conteúdo. Sem isso, as aspas duplas cortam o texto do campo, e salvar grava
+ * o texto incompleto. Usar só ao montar a tela, nunca ao gravar.
+ * @param {*} texto O texto como está no banco.
+ * @returns {string} O texto preparado; vazio se não houver texto.
+ */
+export function escaparTexto(texto) {
+  return String(texto ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/**
  * Aplica a máscara de CNPJ a um campo de input.
  * @param {HTMLInputElement} input O elemento do formulário.
  */

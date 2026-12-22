@@ -21,6 +21,7 @@ import {
   maskCNPJ,
   formatProcessoForDisplay,
   maskProcesso,
+  escaparTexto,
 } from "./utils.js";
 
 /**
@@ -962,7 +963,7 @@ function renderExequenteForm(exequente = null) {
     : "Cadastrar Novo Exequente";
   document.title = `SASIF | ${pageTitle.textContent}`;
   contentArea.innerHTML = `<div class="form-container"><div class="form-group"><label for="nome">Nome (Obrigatório)</label><input type="text" id="nome" value="${
-    isEditing ? exequente.nome : ""
+    isEditing ? escaparTexto(exequente.nome) : ""
   }" required></div><div class="form-group"><label for="cnpj">CNPJ</label><input type="text" id="cnpj" value="${
     isEditing ? formatCNPJForDisplay(exequente.cnpj) : ""
   }" ></div><div id="error-message"></div><div class="form-buttons"><button id="save-exequente-btn" class="btn-primary">Salvar</button><button id="cancel-btn">Cancelar</button></div></div>`;
@@ -1070,7 +1071,7 @@ function renderMotivoForm(motivo = null) {
   pageTitle.textContent = isEditing ? "Editar Motivo" : "Cadastrar Novo Motivo";
   document.title = `SASIF | ${pageTitle.textContent}`;
   contentArea.innerHTML = `<div class="form-container"><div class="form-group"><label for="descricao">Descrição (Obrigatório)</label><input type="text" id="descricao" value="${
-    isEditing ? motivo.descricao : ""
+    isEditing ? escaparTexto(motivo.descricao) : ""
   }" required></div><div id="error-message"></div><div class="form-buttons"><button id="save-motivo-btn" class="btn-primary">Salvar</button><button id="cancel-btn">Cancelar</button></div></div>`;
   document
     .getElementById("save-motivo-btn")
@@ -1177,7 +1178,7 @@ export function renderIncidenteFormModal(incidente = null) {
                 : ""
             }" required></div>
             <div class="form-group"><label for="incidente-descricao">Descrição (Obrigatório)</label><textarea id="incidente-descricao" rows="4" required>${
-              isEditing ? incidente.descricao : ""
+              isEditing ? escaparTexto(incidente.descricao) : ""
             }</textarea></div>
             <div class="form-group"><label for="incidente-status">Status</label><select id="incidente-status" class="import-devedor-select">
                 <option value="Ativo" ${
@@ -1315,9 +1316,9 @@ function renderTodosIncidentesList(incidentes) {
     }
     // --- FIM DA CORREÇÃO ---
 
-    tableHTML += `<tr data-id="${item.id}" data-descricao="${
+    tableHTML += `<tr data-id="${item.id}" data-descricao="${escaparTexto(
       item.descricao
-    }"><td><a href="#" class="view-processo-link" data-action="view-details">${formatProcessoForDisplay(
+    )}"><td><a href="#" class="view-processo-link" data-action="view-details">${formatProcessoForDisplay(
       item.numeroIncidente
     )}</a></td><td>${formatProcessoForDisplay(
       item.numeroProcessoPrincipal

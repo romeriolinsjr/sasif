@@ -20,6 +20,7 @@ import {
   formatProcessoForDisplay,
   maskCNPJ,
   loadImageAsBase64,
+  escaparTexto,
 } from "./utils.js";
 import * as state from "./state.js";
 import { renderProcessoForm, setupProcessosListener } from "./processos.js";
@@ -387,11 +388,11 @@ function renderDevedorForm(devedor = null) {
 
   contentArea.innerHTML = `
         <div class="form-container" data-id="${isEditing ? devedor.id : ""}">
-            <div class="form-group"><label for="razao-social">Razão Social (Obrigatório)</label><input type="text" id="razao-social" value="${razaoSocial}" required></div>
+            <div class="form-group"><label for="razao-social">Razão Social (Obrigatório)</label><input type="text" id="razao-social" value="${escaparTexto(razaoSocial)}" required></div>
             <div class="form-group"><label for="cnpj">CNPJ (Obrigatório)</label><input type="text" id="cnpj" value="${cnpj}" required></div>
-            <div class="form-group"><label for="nome-fantasia">Nome Fantasia</label><input type="text" id="nome-fantasia" value="${nomeFantasia}"></div>
+            <div class="form-group"><label for="nome-fantasia">Nome Fantasia</label><input type="text" id="nome-fantasia" value="${escaparTexto(nomeFantasia)}"></div>
             <div class="form-group"><label for="nivel-prioridade">Nível de Prioridade</label><select id="nivel-prioridade"><option value="1">Nível 1 (30 dias)</option><option value="2">Nível 2 (45 dias)</option><option value="3">Nível 3 (60 dias)</option></select></div>
-            <div class="form-group"><label for="observacoes">Observações</label><textarea id="observacoes">${observacoes}</textarea></div>
+            <div class="form-group"><label for="observacoes">Observações</label><textarea id="observacoes">${escaparTexto(observacoes)}</textarea></div>
             <div id="error-message"></div>
             <div class="form-buttons">
                 <button id="save-devedor-btn" class="btn-primary">Salvar</button>

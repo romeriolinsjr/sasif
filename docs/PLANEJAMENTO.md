@@ -13,10 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 2: erros que perdem ou alteram dados
 
-### P5. Texto cortado nas constrições
-**Hoje:** ao editar uma constrição, o texto com aspas duplas é cortado, e salvar grava o texto incompleto.
-**Onde:** `processos.js` (`renderPenhorasList`). Verificar o mesmo problema em outros formulários.
-
 ### P6. Processo aberto fora da lista do devedor
 **Hoje:** aberto pela busca, pelo Dashboard ou por um relatório, o processo funciona pela metade: agendar audiência, promover e desapensar falham, e a lista de pilotos pode trazer os de **outro devedor**.
 **Causa:** uso de `processosCache`, que pode estar vazio ou com dados do último devedor visitado.
@@ -50,10 +46,10 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 - o perfil `consulta` não vê botões de criar, editar ou excluir;
 - toda gravação recusada mostra mensagem. Hoje, ao salvar devedor, exequente ou motivo, nada aparece.
 
-### P33. Janela de encaminhamento maior que a tela
-**Hoje:** na janela de encaminhamento das demandas, o botão "Salvar" fica fora da tela quando a área útil do navegador é baixa. A janela tem cerca de 780 pixels de altura e não permite rolagem; com 650 pixels, comum em notebooks, o botão não pode ser clicado. Reduzir o zoom do navegador contorna. Reproduzido em 22/12/2026.
+### P33. Janelas maiores que a tela
+**Hoje:** na janela de encaminhamento das demandas, o botão "Salvar" fica fora da tela quando a área útil do navegador é baixa. A janela tem cerca de 780 pixels de altura e não permite rolagem; com 650 pixels, comum em notebooks, o botão não pode ser clicado. Reduzir o zoom do navegador contorna. Reproduzido em 22/12/2026, também nas janelas de incidente e de evento.
 **Objetivo:** permitir rolagem dentro da janela quando ela não couber na tela. Verificar as demais janelas.
-**Onde:** `style.css` (`.modal-overlay` e `.modal-content`); `demandasEstruturais.js` (`renderEncaminhamentoModal`).
+**Onde:** `style.css` (`.modal-overlay` e `.modal-content`); `demandasEstruturais.js` (`renderEncaminhamentoModal`, `renderEventoModal`); `configuracoes.js` (`renderIncidenteFormModal`).
 
 ### P34. Motivo da falha no login
 **Hoje:** o app mostra "E-mail ou senha incorretos." para qualquer falha de login, inclusive falta de conexão, conta desativada ou bloqueio temporário por excesso de tentativas. Constatado em 22/12/2026.
@@ -132,6 +128,11 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ### P25. Duas pessoas na mesma demanda
 Quem salva por último apaga a alteração da outra pessoa, porque as listas são regravadas inteiras. Tratar antes de abrir o acesso a mais usuários.
+
+### P36. Atores com o mesmo nome
+**Hoje:** a lista de responsáveis do encaminhamento mostra só um dos atores de mesmo nome. Se ambos forem responsáveis, editar o encaminhamento remove um deles.
+**A alinhar:** impedir nomes repetidos no cadastro de atores ou mostrar todos na lista.
+**Onde:** `demandasEstruturais.js` (`renderEncaminhamentoModal`).
 
 ---
 
