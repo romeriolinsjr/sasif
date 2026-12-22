@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 21/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025).*
+*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e no ambiente de teste (P1).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -134,6 +134,20 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 
 **Storage:** `anexos/{processoId}/...` e `demandas/{demandaId}/eventos/...`.
 
+**Índices compostos do Firestore** (necessários no projeto real e no de teste; escopo "Coleção"). Sem um deles, a lista correspondente pode ficar vazia sem aviso na tela:
+
+| Coleção | Campos, nesta ordem |
+|---|---|
+| `grandes_devedores` | `nivelPrioridade` crescente, `razaoSocial` crescente |
+| `diligenciasMensais` | `userId` crescente, `dataAlvo` crescente |
+| `corresponsaveis` | `processoId` crescente, `criadoEm` decrescente |
+| `penhoras` | `processoId` crescente, `criadoEm` decrescente |
+| `anexos` | `processoId` crescente, `criadoEm` decrescente |
+| `audiencias` | `processoId` crescente, `dataHora` decrescente |
+| `audiencias` | `investigacaoId` crescente, `dataHora` decrescente |
+| `investigacoesFiscais` | `status` crescente, `criadoEm` decrescente |
+| `investigacoesFiscais` | `status` crescente, `prazoRetorno` crescente |
+
 ## 6. Acesso
 
 - Login por e-mail e senha. As contas são criadas **pelo usuário**, no console do Firebase; o cadastro pelo público está desativado.
@@ -152,12 +166,13 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 
 Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, publicado no GitHub Pages. Firebase 9.6.1; jsPDF e jsPDF-AutoTable para os PDFs.
 
-**Na raiz:** `index.html`, `style.css`, `manifest.json`, `service-worker.js` (busca na rede primeiro; a cópia guardada só é usada sem internet) e `cors.json` (referência; só vale se aplicado manualmente ao Storage).
+**Na raiz:** `index.html`, `style.css`, `manifest.json`, `service-worker.js` (busca na rede primeiro; a cópia guardada só é usada sem internet; registrado só no endereço publicado) e `cors.json` (referência; só vale se aplicado manualmente ao Storage).
 
 **Em `modules/`:**
 
 | Módulo | Responsabilidade |
 |---|---|
+| `ambiente.js` | Decide entre o banco real e o de teste (única regra) |
 | `firebase.js` | Conexão: `auth`, `db`, `storage` |
 | `state.js` | Memória compartilhada: listas carregadas, perfil e escutas |
 | `utils.js` | Formatação, máscaras, datas (`getSafeDate`) e prazos |
@@ -175,21 +190,25 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `investigacaoFiscal.js` | Investigação Fiscal |
 | `demandasEstruturais.js` | Demandas Estruturais |
 
+**Em `teste/`:** código exclusivo do ambiente de teste (ver seção 13).
+
 **Abertura:** login → leitura do perfil em `usuarios` → escutas gerais (devedores, exequentes e motivos) → Dashboard. *Escuta* é o aviso automático do banco quando um dado muda.
 
 ## 8. Backup e restauração (`configuracoes.js`)
 
 - **Backup:** gera `backup-sasif-AAAA-MM-DD.json` com todas as coleções de `COLLECTIONS_SCHEMA`. **Não inclui** os arquivos anexos (só os endereços), as contas nem as regras do Firebase.
 - **Restauração:** substitui todo o conteúdo do banco pelo do arquivo. **Não usar enquanto o P2 não for concluído.**
-- **Modo de teste:** grava em coleções com o sufixo `_TESTE`, sem tocar nos dados reais.
+- **No ambiente de teste**, antes de restaurar, o app avisa para nunca usar um backup real.
+- **Modo de teste** (não confundir com o ambiente de teste): grava em coleções com o sufixo `_TESTE`, sem tocar nos dados reais.
 
 ## 9. Ao criar uma coleção nova
 
-São **três** providências. Se uma faltar, a falha pode passar despercebida:
+São **quatro** providências. Se uma faltar, a falha pode passar despercebida:
 
 1. incluí-la em `COLLECTIONS_SCHEMA` (`configuracoes.js`), para entrar no backup;
-2. pedir ao usuário que a inclua nas **regras do Firestore**, sem o que só o administrador terá acesso;
-3. registrá-la na seção 5 deste documento.
+2. pedir ao usuário que a inclua nas **regras do Firestore** dos dois projetos, sem o que só o administrador terá acesso;
+3. registrá-la na seção 5 deste documento, com os índices que exigir;
+4. incluir exemplos em `teste/dadosFicticios.js`.
 
 Uma pasta nova no Storage também precisa constar das regras do Storage.
 
@@ -209,6 +228,8 @@ Uma pasta nova no Storage também precisa constar das regras do Storage.
 | Leitura dos formatos antigos (seção 5) | Pode haver registros antigos no banco |
 | Perfil "usuario" quando a leitura do perfil falha (`main.js`) | O app não libera funções de administrador na dúvida. O acesso aos dados é decidido pelas regras |
 | Botão desativado durante o envio de anexo | Evita anexo duplicado |
+| Conferência do projeto conectado antes de cada lote (`teste/dadosFicticios.js`) | Impede que a recriação dos dados fictícios apague outro banco |
+| Remoção só do service worker e das cópias do SASIF (`teste/ambienteTeste.js`) | Outro app do usuário pode usar o mesmo endereço local |
 | Marca invisível no início do CSV | Faz o Excel exibir os acentos |
 
 ## 11. Regras escritas em mais de um lugar
@@ -232,3 +253,17 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 - **Plano Blaze do Firebase:** necessário para o Storage. O plano gratuito bloqueou o acesso aos anexos em novembro de 2025.
 - **Lista de administradores nas regras do Firebase (21/12/2026):** fica fora do banco porque a restauração apaga e regrava a coleção `usuarios`. Se o acesso total dependesse dela, a restauração poderia ser interrompida no meio.
 - **Motivo "Outro" descartado (21/12/2026):** em vez dele, haverá um atalho para cadastrar novo motivo, que fica disponível nos demais processos e nos relatórios.
+- **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
+- **Storage não ativado no projeto de teste (22/12/2026):** exigiria o plano pago. Por isso, os anexos são simulados.
+
+## 13. Ambiente de teste
+
+Projeto próprio no Firebase (`sasif-teste`), só com dados fictícios e três contas, uma de cada perfil.
+
+- **Escolha do banco (`modules/ambiente.js`):** o real só é usado em `https://romeriolinsjr.github.io/sasif/`. Qualquer outro endereço, inclusive um desconhecido, usa o de teste. Se o endereço publicado mudar, essa regra precisa mudar.
+- **No VS Code:** Live Server na porta **5510** (`.vscode/settings.json`).
+- **Faixa laranja "AMBIENTE DE TESTE"** em todas as telas, com o nome do projeto conectado. No endereço publicado, ela não existe.
+- **Recriar Dados Fictícios** (Configurações → Gerenciamento de Dados, só administrador): apaga tudo, menos `usuarios`, e grava o conjunto padrão, com datas relativas ao dia da recriação e tarefas para cada conta.
+- **Anexos simulados:** nenhum arquivo é enviado nem guardado; o link abre uma página de aviso. Arquivo com "erro" no nome simula falha de envio. O envio verdadeiro e as regras do Storage **não** são testados aqui. O simulador imita só as funções do Storage que o app usa; se outra for usada, incluí-la em `teste/storageSimulado.js`.
+- **Service worker:** não é registrado; se houver um do SASIF no endereço local, é removido com as cópias.
+- **É proibido restaurar um backup real neste ambiente.** As regras do Firestore são as mesmas do projeto real, salvo o identificador do administrador.
