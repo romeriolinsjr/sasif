@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e no ambiente de teste (P1).*
+*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste e restauração segura).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -130,7 +130,7 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 | `demandasEstruturais` | `devedorId`, `descricaoGeral`, `eixos[]`, `atores[]`, `eventos[]`, `atosDeAudiencia[].encaminhamentos[]` |
 | `usuarios` | O documento tem como nome o UID da conta; campo `perfil` |
 
-**Formatos antigos ainda lidos:** `valorDivida` (processos), `entidadeId` (encaminhamentos; hoje `entidadeIds[]`), incidentes com status "Em Andamento" ou "Concluído" (hoje Ativo ou Inativo) e processos sem `status`.
+**Formatos antigos ainda lidos:** datas como objeto com `seconds` e `nanoseconds` (backups anteriores a 22/12/2026 e dados restaurados deles), `valorDivida` (processos), `entidadeId` (encaminhamentos; hoje `entidadeIds[]`), incidentes com status "Em Andamento" ou "Concluído" (hoje Ativo ou Inativo) e processos sem `status`.
 
 **Storage:** `anexos/{processoId}/...` e `demandas/{demandaId}/eventos/...`.
 
@@ -196,16 +196,19 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 
 ## 8. Backup e restauração (`configuracoes.js`)
 
-- **Backup:** gera `backup-sasif-AAAA-MM-DD.json` com todas as coleções de `COLLECTIONS_SCHEMA`. **Não inclui** os arquivos anexos (só os endereços), as contas nem as regras do Firebase.
-- **Restauração:** substitui todo o conteúdo do banco pelo do arquivo. **Não usar enquanto o P2 não for concluído.**
+- **Backup:** gera `backup-sasif-AAAA-MM-DD.json` com todas as coleções de `COLLECTIONS_SCHEMA` e, em `_info`, a data, o banco de origem e as quantidades. Sem internet, dá erro. **Não inclui** os arquivos anexos (só os endereços), as contas nem as regras do Firebase.
+- **Restauração:** substitui o conteúdo do banco pelo do arquivo, nesta ordem, que não deve mudar: conferir o arquivo; mostrar o resumo; gerar um backup automático do estado atual; gravar; conferir; apagar o que não consta do arquivo; conferir de novo. Se falhar, basta repetir com o mesmo arquivo ou restaurar o backup automático.
+- **O que a restauração mantém:** os perfis de acesso (`usuarios`), as coleções ausentes do arquivo e o histórico de valores que ele não informar.
+- **Arquivo recusado:** vazio, danificado, com quantidades divergentes de `_info`, sem devedores, processos ou exequentes, ou gerado em outro banco. Os backups anteriores a 22/12/2026 não têm `_info`; neles, a origem e as quantidades não são conferidas.
+- **Limitação:** nada impede que outra pessoa edite dados durante a restauração. A janela pede que todos fechem o SASIF.
 - **No ambiente de teste**, antes de restaurar, o app avisa para nunca usar um backup real.
-- **Modo de teste** (não confundir com o ambiente de teste): grava em coleções com o sufixo `_TESTE`, sem tocar nos dados reais.
+- **Modo de Teste** (não confundir com o ambiente de teste): grava o arquivo inteiro em coleções com o sufixo `_TESTE`, sem tocar nos dados em uso. Permite conferir um backup real no próprio banco real.
 
 ## 9. Ao criar uma coleção nova
 
 São **quatro** providências. Se uma faltar, a falha pode passar despercebida:
 
-1. incluí-la em `COLLECTIONS_SCHEMA` (`configuracoes.js`), para entrar no backup;
+1. incluí-la em `COLLECTIONS_SCHEMA`, para entrar no backup, e em `NOMES_DAS_COLECOES`, para aparecer no resumo da restauração (`configuracoes.js`);
 2. pedir ao usuário que a inclua nas **regras do Firestore** dos dois projetos, sem o que só o administrador terá acesso;
 3. registrá-la na seção 5 deste documento, com os índices que exigir;
 4. incluir exemplos em `teste/dadosFicticios.js`.
@@ -224,8 +227,11 @@ Uma pasta nova no Storage também precisa constar das regras do Storage.
 | Ouvinte único de cliques com `closest("[data-action]")` | Funciona mesmo depois de a tela ser redesenhada e quando o clique cai no ícone dentro do botão |
 | `stopPropagationActions` (`demandasEstruturais.js`) | Evita que o clique no botão acione também a linha |
 | Remover e recolocar o ouvinte (`tarefas.js`) | Evita executar a ação duas vezes |
-| Conversão de datas em todos os níveis no backup | As demandas têm datas dentro de listas |
-| Conferência com `COLLECTIONS_SCHEMA` e digitação de "RESTAURAR" | Protegem uma operação irreversível |
+| Conversão de datas em todos os níveis no backup e na restauração | As demandas têm datas dentro de listas |
+| Datas marcadas antes do `JSON.stringify` (`marcarDatas`) | O Firebase as converte antes, sem a marca, e elas deixariam de ser datas ao restaurar |
+| Leitura com `source: "server"` no backup e na restauração | Sem internet, o Firestore responde "zero itens", sem erro |
+| Limite de espera nas gravações da restauração | Sem internet, a gravação espera para sempre, sem erro |
+| Conferência com `COLLECTIONS_SCHEMA`, backup automático e digitação de "RESTAURAR" | Protegem uma operação irreversível |
 | Divisão de consultas em blocos de 10 e de gravações em lotes de 500 | Limites do Firebase nessa versão |
 | Leitura dos formatos antigos (seção 5) | Pode haver registros antigos no banco |
 | Perfil "usuario" quando a leitura do perfil falha (`main.js`) | O app não libera funções de administrador na dúvida. O acesso aos dados é decidido pelas regras |
@@ -255,7 +261,8 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 - **Service worker "rede primeiro":** mantido em novembro de 2025. A alternativa exigiria mudar a versão do cache a cada publicação.
 - **Encaminhamento cumprido:** só com fundo verde, sem texto riscado, para facilitar a leitura.
 - **Plano Blaze do Firebase:** necessário para o Storage. O plano gratuito bloqueou o acesso aos anexos em novembro de 2025.
-- **Lista de administradores nas regras do Firebase (21/12/2026):** fica fora do banco porque a restauração apaga e regrava a coleção `usuarios`. Se o acesso total dependesse dela, a restauração poderia ser interrompida no meio.
+- **Lista de administradores nas regras do Firebase (21/12/2026):** fica fora do banco para que o acesso total não dependa da coleção `usuarios`, que pode ser perdida ou alterada.
+- **Restauração não altera os perfis (22/12/2026):** voltar aos do arquivo poderia devolver acesso a quem o perdeu ou retirar o do administrador.
 - **Motivo "Outro" descartado (21/12/2026):** em vez dele, haverá um atalho para cadastrar novo motivo, que fica disponível nos demais processos e nos relatórios.
 - **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
 - **Storage não ativado no projeto de teste (22/12/2026):** exigiria o plano pago. Por isso, os anexos são simulados.
