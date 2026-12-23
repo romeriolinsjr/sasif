@@ -1114,19 +1114,50 @@ function handleMotivoAction(event) {
     if (motivo) renderMotivoForm(motivo);
   }
 }
+/**
+ * Cadastra um motivo de suspensão, salvo se já houver outro com o mesmo nome,
+ * sem diferenciar maiúsculas, acentos nem espaços a mais.
+ * @param {string} descricao - O nome do motivo.
+ * @returns {Promise<{id: string, descricao: string, jaExistia: boolean}>}
+ */
+export async function cadastrarMotivo(descricao) {
+  const simplificar = (texto) =>
+    String(texto || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  const existente = state.motivosSuspensaoCache.find(
+    (m) => simplificar(m.descricao) === simplificar(descricao)
+  );
+  if (existente)
+    return {
+      id: existente.id,
+      descricao: existente.descricao,
+      jaExistia: true,
+    };
+  const ref = await db.collection("motivos_suspensao").add({
+    descricao,
+    criadoEm: firebase.firestore.FieldValue.serverTimestamp(),
+  });
+  return { id: ref.id, descricao, jaExistia: false };
+}
 function handleSaveMotivo() {
-  const descricao = document.getElementById("descricao").value;
+  const descricao = document.getElementById("descricao").value.trim();
   if (!descricao) {
     document.getElementById("error-message").textContent =
       "A descrição é obrigatória.";
     return;
   }
-  db.collection("motivos_suspensao")
-    .add({
-      descricao,
-      criadoEm: firebase.firestore.FieldValue.serverTimestamp(),
-    })
-    .then(() => {
+  cadastrarMotivo(descricao)
+    .then((motivo) => {
+      if (motivo.jaExistia) {
+        document.getElementById(
+          "error-message"
+        ).textContent = `O motivo "${motivo.descricao}" já está cadastrado.`;
+        return;
+      }
       navigateTo("motivos");
       setTimeout(() => showToast("Motivo salvo com sucesso!"), 100);
     })

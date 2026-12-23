@@ -288,7 +288,9 @@ function montarDadosFicticios(uids) {
       "autônomo", 10000 * i,
       i === 12
         ? { status: "Suspenso", motivoSuspensaoId: "motivo-embargos" }
-        : {}
+        : i === 11
+          ? { status: "Suspenso" } // Registro antigo, sem motivo
+          : {}
     );
 
   // Comércio: formato antigo ('valorDivida', sem status e sem CDA normalizada)
