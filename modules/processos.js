@@ -431,7 +431,11 @@ export async function renderProcessoForm(devedorId, processo = null) {
             (p) =>
               `<option value="${escaparTexto(p.id)}">${escaparTexto(formatProcessoForDisplay(
                 p.numeroProcesso
-              ))}</option>`
+              ))}${
+                p.status && p.status !== "Ativo"
+                  ? ` (${escaparTexto(p.status)})`
+                  : ""
+              }</option>`
           )
           .join("");
         pilotoContainer.innerHTML = `<div class="form-group"><label for="processo-piloto">Vincular ao Piloto</label><select id="processo-piloto"><option value="">Selecione...</option>${pilotoOptionsHTML}</select></div>`;
@@ -482,7 +486,13 @@ export async function renderProcessoForm(devedorId, processo = null) {
   document
     .getElementById("save-processo-btn")
     .addEventListener("click", () =>
-      handleSaveProcesso(devedorId, isEditing ? processo.id : null)
+      handleSaveProcesso(
+        devedorId,
+        isEditing ? processo.id : null,
+        isEditing && processo.tipoProcesso === "apenso"
+          ? processo.processoPilotoId
+          : null
+      )
     );
   document
     .getElementById("cancel-btn")
@@ -490,9 +500,35 @@ export async function renderProcessoForm(devedorId, processo = null) {
 }
 
 /**
- * Salva um processo (novo ou editado) no banco de dados.
+ * Pergunta se o usuário quer apensar a um piloto suspenso ou extinto.
+ * @param {object} piloto - O piloto, como está no banco.
+ * @returns {boolean} Se o apensamento pode continuar.
  */
-async function handleSaveProcesso(devedorId, processoId = null) {
+function confirmarSituacaoDoPiloto(piloto) {
+  if (!["Suspenso", "Extinto"].includes(piloto.status)) return true;
+  const motivo =
+    piloto.status === "Suspenso" &&
+    state.motivosSuspensaoCache.find((m) => m.id === piloto.motivoSuspensaoId);
+  return confirm(
+    `O piloto ${formatProcessoForDisplay(piloto.numeroProcesso)} está ${
+      piloto.status
+    }${
+      motivo ? ` (${motivo.descricao})` : ""
+    }. Deseja apensar o processo a ele mesmo assim?`
+  );
+}
+
+/**
+ * Salva um processo (novo ou editado) no banco de dados.
+ * @param {string} devedorId - O ID do devedor.
+ * @param {string|null} processoId - O ID do processo, ou null no cadastro.
+ * @param {string|null} pilotoAnteriorId - O piloto do apenso antes da edição.
+ */
+async function handleSaveProcesso(
+  devedorId,
+  processoId = null,
+  pilotoAnteriorId = null
+) {
   const numeroProcessoInput = document.getElementById("numero-processo").value;
   const exequenteId = document.getElementById("exequente").value;
   const tipoProcesso = document.getElementById("tipo-processo").value;
@@ -610,6 +646,12 @@ async function handleSaveProcesso(devedorId, processoId = null) {
         "Não é permitido apensar um processo a um piloto com exequentes diferentes.";
       return;
     }
+    // Só pergunta quando o vínculo é novo.
+    if (
+      processoPilotoId !== pilotoAnteriorId &&
+      !confirmarSituacaoDoPiloto(pilotoSelecionado)
+    )
+      return;
   } else {
     processoData.processoPilotoId = null;
   }

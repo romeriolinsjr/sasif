@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida e status inicial do apenso).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso e aviso de piloto suspenso ou extinto).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -35,7 +35,8 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 
 ### 3.1 Processos (`processos.js`)
 - Número com 20 dígitos e exequente são obrigatórios. Número repetido é recusado no cadastro, mas não na edição.
-- Apenso exige um piloto do **mesmo devedor e do mesmo exequente**, conferido no banco ao salvar. O app não confere se o piloto está suspenso (muda no P13) nem a fase e a classe, que ficam a critério do usuário.
+- Apenso exige um piloto do **mesmo devedor e do mesmo exequente**, conferido no banco ao salvar. O app não confere a fase nem a classe, que ficam a critério do usuário.
+- **Piloto suspenso ou extinto:** ao salvar um vínculo novo pelo formulário, o app informa a situação e pergunta se deve continuar, sem impedir. Não pergunta ao editar um apenso que já está no grupo nem na importação em lote.
 - **O piloto com apensos não muda de tipo.** Para trocar o piloto, promove-se um apenso; para desfazer o grupo, desapensam-se todos.
 - **Apenso sem piloto válido** (inexistente, que deixou de ser piloto ou de outro devedor) e **tipo inválido:** aparecem no topo da lista, em "Processos a corrigir", e ao final do CSV e do PDF, com indicação. A correção é manual, pela edição.
 - **Status:** Ativo, Suspenso, Baixado ou Extinto. Sem status gravado, o app exibe Ativo.
