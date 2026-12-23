@@ -11,16 +11,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ---
 
-## Etapa 2: erros que perdem ou alteram dados
-
-### P20. Troca do anexo de um evento
-**Hoje:** o anexo antigo é apagado antes de o novo estar garantido.
-**Objetivo:** só apagar o antigo depois de o novo ser enviado e gravado.
-**Teste:** no ambiente de teste, um arquivo com "erro" no nome simula a falha de envio.
-**Onde:** `demandasEstruturais.js` (`handleSaveEvento`).
-
----
-
 ## Etapa 3: erros que atrapalham o uso
 
 ### P10. Telas conforme o perfil
