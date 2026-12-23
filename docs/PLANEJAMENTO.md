@@ -143,5 +143,5 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 
 - Audiências de processo editadas antes da correção de 22/12/2026: o horário pode estar adiantado em 3, 6 ou 9 horas e, por isso, cair no dia seguinte.
 - Processos com valor zero nas exportações (P23).
-- Devedores em que a quantidade de processos no resumo é maior que a de linhas na lista (P7).
+- Devedores com a faixa "Processos a corrigir" no topo da lista de processos.
 - Processos com o mesmo número em mais de um devedor (P24).
