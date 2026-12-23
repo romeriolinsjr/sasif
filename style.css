@@ -827,6 +827,8 @@ body {
   border-radius: 8px;
   width: 90%;
   max-width: 500px;
+  max-height: calc(100% - 40px); /* Não passa da altura da tela */
+  overflow-y: auto; /* Rola por dentro quando o conteúdo não cabe */
   box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
 }
 .modal-content.modal-large {
