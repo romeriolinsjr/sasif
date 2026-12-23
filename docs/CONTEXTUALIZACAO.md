@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento e exibição dos textos).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos e telas conforme o perfil).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -117,7 +117,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 | Demandas Estruturais | Lista e detalhes em cinco abas |
 | Tarefas do Mês | Tarefas do usuário, mês a mês |
 | Relatórios | Processos, valor da execução, constrições patrimoniais e incidentes, com PDF |
-| Configurações | Exequentes, motivos de suspensão, incidentes, importação em lote e, só para administrador, gerenciamento de dados |
+| Configurações | Exequentes, motivos de suspensão, incidentes, importação em lote e, só para administrador, gerenciamento de dados. Oculta para o perfil `consulta` |
 
 **Página do processo:** dados, valor e histórico, corresponsáveis, constrições, audiências, incidentes (consulta, edição e exclusão; o cadastro é em Configurações) e anexos.
 
@@ -148,7 +148,7 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 
 **Storage:** `anexos/{processoId}/...` e `demandas/{demandaId}/eventos/...`.
 
-**Índices compostos do Firestore** (necessários no projeto real e no de teste; escopo "Coleção"). Sem um deles, a lista correspondente pode ficar vazia sem aviso na tela:
+**Índices compostos do Firestore** (necessários no projeto real e no de teste; escopo "Coleção"). Sem um deles, a lista correspondente não carrega:
 
 | Coleção | Campos, nesta ordem |
 |---|---|
@@ -171,9 +171,11 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 |---|---|
 | `administrador` | Tudo, inclusive backup e restauração. A conta também precisa constar da lista de administradores nas regras do Firebase |
 | `usuario` | Lê e edita os dados comuns e as próprias tarefas |
-| `consulta` | Só lê (o app ainda mostra os botões de edição; ver P10) |
+| `consulta` | Só lê. Não vê botões de alteração, Tarefas do Mês, o quadro Próximas Tarefas nem Configurações |
 
-- Conta sem perfil não acessa dado algum.
+- Conta sem perfil, ou com perfil escrito de outra forma, não acessa dado algum e vê a tela de **acesso negado**. Sem internet, essa tela não aparece.
+- **O que o perfil `consulta` não vê** fica numa lista única, em `acesso.js`. Ao criar um botão que altere dados, conferir se ela já o cobre.
+- **Mensagens de falha:** ao gravar, usar `mensagemDeFalha`; ao carregar listas, `tratarFalhaDeLeitura` (`acesso.js`). Elas distinguem a falta de permissão das outras falhas.
 - **As regras do Firestore e do Storage são a proteção efetiva.** Esconder um botão melhora o uso, mas não protege.
 
 ## 7. Arquitetura
@@ -188,6 +190,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 |---|---|
 | `ambiente.js` | Decide entre o banco real e o de teste (única regra) |
 | `firebase.js` | Conexão: `auth`, `db`, `storage` |
+| `acesso.js` | O que a tela mostra conforme o perfil e mensagens de falta de permissão |
 | `state.js` | Memória compartilhada: listas carregadas, perfil e escutas |
 | `utils.js` | Formatação, máscaras, datas (`getSafeDate`), textos (`escaparTexto`) e prazos |
 | `ui.js` | Avisos (`showToast`), menu lateral e tela de carregamento |
@@ -256,7 +259,7 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Conferência com `COLLECTIONS_SCHEMA`, backup automático e digitação de "RESTAURAR" | Protegem uma operação irreversível |
 | Divisão de consultas em blocos de 10 e de gravações em lotes de 500 | Limites do Firebase nessa versão |
 | Leitura dos formatos antigos (seção 5) | Pode haver registros antigos no banco |
-| Perfil "usuario" quando a leitura do perfil falha (`main.js`) | O app não libera funções de administrador na dúvida. O acesso aos dados é decidido pelas regras |
+| Perfil "usuario" quando a leitura do perfil falha sem ser por recusa, como na falta de internet (`main.js`) | O app não libera funções de administrador na dúvida. O acesso aos dados é decidido pelas regras |
 | Botão desativado durante o envio de anexo | Evita anexo duplicado |
 | Aviso retirado da página por tempo e sem receber cliques, salvo no "×" (`showToast` e `style.css`) | Avisos invisíveis se acumulavam e cobriam botões, inclusive o "Entrar" |
 | Tela de login esvaziada ao abrir o app (`main.js`) | O login e as janelas usam o mesmo identificador `error-message`; sem isso, os erros das janelas não aparecem |
