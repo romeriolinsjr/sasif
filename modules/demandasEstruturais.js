@@ -13,6 +13,7 @@ import {
   maskProcesso,
   getSafeDate,
   escaparTexto,
+  hrefDoAnexo,
 } from "./utils.js";
 import {
   apagarArquivo,
@@ -160,7 +161,7 @@ function renderDemandasList() {
             const actionsCell = isEditing
               ? `
             <td class="actions-cell">
-              <button class="action-icon icon-delete" title="Excluir" data-action="delete-demanda" data-id="${demanda.id}">
+              <button class="action-icon icon-delete" title="Excluir" data-action="delete-demanda" data-id="${escaparTexto(demanda.id)}">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
               </button>
             </td>`
@@ -168,10 +169,10 @@ function renderDemandasList() {
 
             return `
             <tr class="clickable-row" data-action="view-details" data-id="${
-              demanda.id
-            }" data-devedor-id="${demanda.devedorId}">
+              escaparTexto(demanda.id)
+            }" data-devedor-id="${escaparTexto(demanda.devedorId)}">
               <td class="number-cell">${index + 1}</td>
-              <td>${devedor?.razaoSocial || "..."}</td>
+              <td>${escaparTexto(devedor?.razaoSocial) || "..."}</td>
               ${actionsCell}
             </tr>`;
           })
@@ -190,7 +191,7 @@ function renderCadastroModal() {
     return;
   }
   const options = devedoresElegiveis
-    .map((d) => `<option value="${d.id}">${d.razaoSocial}</option>`)
+    .map((d) => `<option value="${escaparTexto(d.id)}">${escaparTexto(d.razaoSocial)}</option>`)
     .join("");
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
@@ -249,10 +250,10 @@ export function renderDemandaEstruturalDetailPage(demandaId, devedorId) {
     { id: "eixos", name: "Eixos" },
   ];
   contentArea.innerHTML = `<div class="detail-page-header"><h2>${
-    devedor?.razaoSocial || "Carregando..."
-  }</h2><p>CNPJ: ${formatCNPJForDisplay(
+    escaparTexto(devedor?.razaoSocial) || "Carregando..."
+  }</h2><p>CNPJ: ${escaparTexto(formatCNPJForDisplay(
     devedor?.cnpj
-  )}</p></div><div class="detail-tabs">${tabs
+  ))}</p></div><div class="detail-tabs">${tabs
     .map(
       (tab) =>
         `<button class="tab-link ${
@@ -300,7 +301,7 @@ function renderVisaoGeralTab(demanda) {
   const c = document.getElementById("tab-content");
   c.innerHTML = `<div class="description-card"><div class="description-header"><h3>Descrição Geral</h3><button class="action-icon" data-action="edit-descricao-geral" title="Editar"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button></div><div class="description-content ${
     demanda.descricaoGeral ? "" : "empty"
-  }">${demanda.descricaoGeral || "Nenhuma descrição geral."}</div></div>`;
+  }">${escaparTexto(demanda.descricaoGeral) || "Nenhuma descrição geral."}</div></div>`;
 }
 
 function renderAtoresTab(demanda) {
@@ -395,20 +396,20 @@ function renderAtoresList(atores) {
       const { data, motivo } = ator.exclusao;
       const citado = getEncaminhamentosDoAtor(demanda, ator.id).length > 0;
       return `<tr class="ator-excluido"><td class="coluna-ordem" style="width:100px;"></td><td>${
-        ator.nome
-      }<div class="ator-exclusao">Excluído em ${data
+        escaparTexto(ator.nome)
+      }<div class="ator-exclusao">Excluído em ${escaparTexto(data
         .split("-")
         .reverse()
-        .join("/")}${
+        .join("/"))}${
         motivo ? `. Motivo: ${escaparTexto(motivo)}` : ""
       }</div></td><td>${
-        ator.representante || "-"
+        escaparTexto(ator.representante) || "-"
       }</td><td class="actions-cell coluna-acoes"><button class="btn-secondary" data-action="reincluir-ator" data-ator-id="${
-        ator.id
+        escaparTexto(ator.id)
       }">Reincluir</button>${
         citado
           ? ""
-          : `<button class="action-icon icon-delete" title="Apagar de vez" data-action="apagar-ator" data-ator-id="${ator.id}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>`
+          : `<button class="action-icon icon-delete" title="Apagar de vez" data-action="apagar-ator" data-ator-id="${escaparTexto(ator.id)}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>`
       }</td></tr>`;
     })
     .join("");
@@ -417,21 +418,21 @@ function renderAtoresList(atores) {
       const isFirst = index === 0;
       const isLast = index === ativos.length - 1;
       return `<tr><td class="coluna-ordem" style="width:100px;"><div class="order-controls"><button class="order-btn" data-action="move-ator" data-ator-id="${
-        ator.id
+        escaparTexto(ator.id)
       }" data-direction="up" ${
         isFirst ? "disabled" : ""
       }><svg viewBox="0 0 24 24"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg></button><button class="order-btn" data-action="move-ator" data-ator-id="${
-        ator.id
+        escaparTexto(ator.id)
       }" data-direction="down" ${
         isLast ? "disabled" : ""
       }><svg viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6 6z"/></svg></button></div></td><td>${
-        ator.nome
+        escaparTexto(ator.nome)
       }</td><td>${
-        ator.representante || "-"
+        escaparTexto(ator.representante) || "-"
       }</td><td class="actions-cell coluna-acoes"><button class="action-icon icon-edit" title="Editar Ator" data-action="edit-ator" data-ator-id="${
-        ator.id
+        escaparTexto(ator.id)
       }"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir Ator" data-action="delete-ator" data-ator-id="${
-        ator.id
+        escaparTexto(ator.id)
       }"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td></tr>`;
     })
     .join("");
@@ -448,7 +449,7 @@ function renderAtorModal(ator = null) {
   }"></div><div class="form-group"><label for="ator-representante">Representante</label><input type="text" id="ator-representante" value="${
     escaparTexto(ator?.representante || "")
   }"></div><div id="error-message"></div><div class="form-buttons"><button data-action="save-ator" data-ator-id="${
-    ator?.id || ""
+    escaparTexto(ator?.id) || ""
   }" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
   document.body.appendChild(modalOverlay);
 }
@@ -530,10 +531,10 @@ function handleDeleteAtor(atorId) {
   modalOverlay.className = "modal-overlay";
   modalOverlay.innerHTML = `<div class="modal-content"><h3>Excluir Ator: ${escaparTexto(
     ator.nome
-  )}</h3>${explicacao}<p style="margin-bottom: 12px;">"Marcar como excluído" registra que o ator saiu da demanda. Ele continua na lista e nos encaminhamentos antigos, com essa indicação.</p><div class="form-group"><label for="ator-exclusao-data">Data da exclusão</label><input type="date" id="ator-exclusao-data" value="${dataDeHoje}"></div><div class="form-group"><label for="ator-exclusao-motivo">Motivo (Opcional)</label><input type="text" id="ator-exclusao-motivo" placeholder="Ex.: Decisão judicial"></div><div id="error-message"></div><div class="form-buttons"><button data-action="marcar-ator-excluido" data-ator-id="${atorId}" class="btn-primary">Marcar como excluído</button>${
+  )}</h3>${explicacao}<p style="margin-bottom: 12px;">"Marcar como excluído" registra que o ator saiu da demanda. Ele continua na lista e nos encaminhamentos antigos, com essa indicação.</p><div class="form-group"><label for="ator-exclusao-data">Data da exclusão</label><input type="date" id="ator-exclusao-data" value="${dataDeHoje}"></div><div class="form-group"><label for="ator-exclusao-motivo">Motivo (Opcional)</label><input type="text" id="ator-exclusao-motivo" placeholder="Ex.: Decisão judicial"></div><div id="error-message"></div><div class="form-buttons"><button data-action="marcar-ator-excluido" data-ator-id="${escaparTexto(atorId)}" class="btn-primary">Marcar como excluído</button>${
     citados.length > 0
       ? ""
-      : `<button data-action="apagar-ator" data-ator-id="${atorId}" class="btn-secondary">Apagar de vez</button>`
+      : `<button data-action="apagar-ator" data-ator-id="${escaparTexto(atorId)}" class="btn-secondary">Apagar de vez</button>`
   }<button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
   document.body.appendChild(modalOverlay);
 }
@@ -653,10 +654,10 @@ function renderEixosUI(demanda) {
       (eixo) =>
         `<button class="eixo-button ${
           eixo.id === activeDemandaState.activeEixoId ? "active" : ""
-        }" data-action="select-eixo" data-eixo-id="${eixo.id}">${
-          eixo.nome
+        }" data-action="select-eixo" data-eixo-id="${escaparTexto(eixo.id)}">${
+          escaparTexto(eixo.nome)
         }<span class="eixo-delete-btn" data-action="delete-eixo" data-eixo-id="${
-          eixo.id
+          escaparTexto(eixo.id)
         }" data-eixo-nome="${escaparTexto(eixo.nome)}">×</span></button>`
     )
     .join("");
@@ -683,12 +684,12 @@ function renderEixosUI(demanda) {
     finalHTML += `
       <div class="description-card eixo-description-card">
         <div class="description-header">
-          <h3>Descrição do Eixo "${activeEixo.nome}"</h3>
+          <h3>Descrição do Eixo "${escaparTexto(activeEixo.nome)}"</h3>
           ${editButtonHTML}
         </div>
         <div class="description-content ${temDescricao ? "" : "empty"}">${
       temDescricao
-        ? descricaoLimpa
+        ? escaparTexto(descricaoLimpa)
         : isEditingEixos
         ? "Clique no lápis para adicionar uma descrição."
         : "Nenhuma descrição adicionada para este eixo."
@@ -737,31 +738,31 @@ function renderEixosUI(demanda) {
               responsaveisDisplay += ` (${enc.pessoa})`;
             }
             const comentarioHTML = enc.comentarioCumprimento
-              ? `<div class="encaminhamento-comentario">${enc.comentarioCumprimento.replace(
+              ? `<div class="encaminhamento-comentario">${escaparTexto(enc.comentarioCumprimento).replace(
                   /\n/g,
                   "<br>"
                 )}</div>`
               : "";
             const commentCellHTML = isEditingEncaminhamentos
-              ? `<td class="comment-cell"><button class="action-icon icon-comment" title="Adicionar/Editar Comentário" data-action="add-comment-encaminhamento" data-ato-id="${enc.atoOrigem.id}" data-enc-id="${enc.id}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg></button></td>`
+              ? `<td class="comment-cell"><button class="action-icon icon-comment" title="Adicionar/Editar Comentário" data-action="add-comment-encaminhamento" data-ato-id="${escaparTexto(enc.atoOrigem.id)}" data-enc-id="${escaparTexto(enc.id)}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg></button></td>`
               : "";
             const actionsCell = isEditingEncaminhamentos
-              ? `<td class="actions-cell"><button class="action-icon icon-edit" title="Editar" data-action="edit-encaminhamento" data-ato-id="${enc.atoOrigem.id}" data-enc-id="${enc.id}"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-action="delete-encaminhamento" data-ato-id="${enc.atoOrigem.id}" data-enc-id="${enc.id}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td>`
+              ? `<td class="actions-cell"><button class="action-icon icon-edit" title="Editar" data-action="edit-encaminhamento" data-ato-id="${escaparTexto(enc.atoOrigem.id)}" data-enc-id="${escaparTexto(enc.id)}"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-action="delete-encaminhamento" data-ato-id="${escaparTexto(enc.atoOrigem.id)}" data-enc-id="${escaparTexto(enc.id)}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td>`
               : "";
             return `<tr class="${
               enc.status === "cumprido" ? "encaminhamento-cumprido" : ""
             }">
                         <td style="width: 40px;"><input type="checkbox" class="status-checkbox" data-action="toggle-encaminhamento-status" data-ato-id="${
-                          enc.atoOrigem.id
-                        }" data-enc-id="${enc.id}" ${
+                          escaparTexto(enc.atoOrigem.id)
+                        }" data-enc-id="${escaparTexto(enc.id)}" ${
               enc.status === "cumprido" ? "checked" : ""
             }></td>
                         ${commentCellHTML}
-                        <td><strong>${responsaveisDisplay}</strong><br><span style="font-size:13px; color:#555;">${
-              enc.descricao
+                        <td><strong>${escaparTexto(responsaveisDisplay)}</strong><br><span style="font-size:13px; color:#555;">${
+              escaparTexto(enc.descricao)
             }</span>${comentarioHTML}</td>
-                        <td>${enc.prazo}</td>
-                        <td>${origemTexto}</td>
+                        <td>${escaparTexto(enc.prazo)}</td>
+                        <td>${escaparTexto(origemTexto)}</td>
                         ${actionsCell}
                       </tr>`;
           })
@@ -769,7 +770,7 @@ function renderEixosUI(demanda) {
 
         finalHTML += `
             <div class="description-card">
-              <div class="description-header"><h3>Encaminhamentos do Eixo "${activeEixo.nome}"</h3></div>
+              <div class="description-header"><h3>Encaminhamentos do Eixo "${escaparTexto(activeEixo.nome)}"</h3></div>
               <table class="encaminhamentos-table">
                 <thead>
                   <tr>
@@ -796,7 +797,7 @@ function renderEixosUI(demanda) {
 function renderDescricaoModal(title, currentText, onSave) {
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
-  modalOverlay.innerHTML = `<div class="modal-content"><h3 id="modal-title">${title}</h3><div class="form-group"><textarea id="descricao-textarea" rows="10" style="width: 100%;">${escaparTexto(currentText)}</textarea></div><div id="error-message"></div><div class="form-buttons"><button id="save-descricao-btn" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
+  modalOverlay.innerHTML = `<div class="modal-content"><h3 id="modal-title">${escaparTexto(title)}</h3><div class="form-group"><textarea id="descricao-textarea" rows="10" style="width: 100%;">${escaparTexto(currentText)}</textarea></div><div id="error-message"></div><div class="form-buttons"><button id="save-descricao-btn" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
   document.body.appendChild(modalOverlay);
   document
     .getElementById("save-descricao-btn")
@@ -928,27 +929,27 @@ function renderTimeline(eventos) {
         : "Data inválida";
 
       const vinculoHTML = evento.atoProcessualId
-        ? `<button class="action-icon icon-link" title="Ir para o Ato Processual vinculado" data-action="navigate-to-ato" data-ato-id="${evento.atoProcessualId}"><svg viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"></path></svg></button>`
+        ? `<button class="action-icon icon-link" title="Ir para o Ato Processual vinculado" data-action="navigate-to-ato" data-ato-id="${escaparTexto(evento.atoProcessualId)}"><svg viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"></path></svg></button>`
         : "";
 
       const anexoHTML = evento.anexoURL
-        ? `<div class="timeline-event-footer"><a href="${evento.anexoURL}" target="_blank" class="anexo-link" title="Abrir anexo: ${escaparTexto(evento.anexoNome)}"><svg viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v11.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg><span>${evento.anexoNome}</span></a></div>`
+        ? `<div class="timeline-event-footer"><a ${hrefDoAnexo(evento.anexoURL)} target="_blank" class="anexo-link" title="Abrir anexo: ${escaparTexto(evento.anexoNome)}"><svg viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v11.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg><span>${escaparTexto(evento.anexoNome)}</span></a></div>`
         : "";
 
       return `<div class="timeline-event timeline-${position}"><div class="timeline-event-content">
                   <div class="timeline-event-header">
                     <div class="timeline-title-container">
-                      <h4>${evento.titulo}</h4>
+                      <h4>${escaparTexto(evento.titulo)}</h4>
                       ${vinculoHTML}
                     </div>
-                    <span class="timeline-event-tipo">${evento.tipo}</span>
+                    <span class="timeline-event-tipo">${escaparTexto(evento.tipo)}</span>
                   </div>
                   <div class="timeline-event-data">${dataFormatada}</div>
-                  <p class="timeline-event-descricao">${evento.descricao}</p>
+                  <p class="timeline-event-descricao">${escaparTexto(evento.descricao)}</p>
                   ${anexoHTML}
                   <div class="timeline-actions">
-                    <button class="action-icon icon-edit" title="Editar Evento" data-action="edit-evento" data-evento-id="${evento.id}"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
-                    <button class="action-icon icon-delete" title="Excluir Evento" data-action="delete-evento" data-evento-id="${evento.id}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
+                    <button class="action-icon icon-edit" title="Editar Evento" data-action="edit-evento" data-evento-id="${escaparTexto(evento.id)}"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
+                    <button class="action-icon icon-delete" title="Excluir Evento" data-action="delete-evento" data-evento-id="${escaparTexto(evento.id)}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
                   </div>
                 </div></div>`;
     })
@@ -969,7 +970,7 @@ function renderEventoModal(evento = null) {
     : "";
 
   const anexoDisplayHTML = evento?.anexoURL
-    ? `<div class="current-anexo-display" id="current-anexo-display"><span>${evento.anexoNome}</span><button class="action-icon icon-delete" data-action="remove-anexo" title="Remover anexo"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div>`
+    ? `<div class="current-anexo-display" id="current-anexo-display"><span>${escaparTexto(evento.anexoNome)}</span><button class="action-icon icon-delete" data-action="remove-anexo" title="Remover anexo"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div>`
     : "";
 
   const fileUploadHTML = `
@@ -1004,7 +1005,7 @@ function renderEventoModal(evento = null) {
     
     <div id="error-message"></div>
     <div class="form-buttons"><button data-action="save-evento" data-evento-id="${
-      evento?.id || ""
+      escaparTexto(evento?.id) || ""
     }" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
   document.body.appendChild(modalOverlay);
 
@@ -1262,23 +1263,23 @@ function renderAtosTimeline(atos) {
         : "Data inválida";
 
       return `<div class="timeline-event timeline-${position}"><div id="${
-        ato.id
+        escaparTexto(ato.id)
       }" class="timeline-event-content ${
         isEditing ? "edit-mode" : ""
       }"><div class="audiencia-card-header"><h4>${
-        ato.tipo || "Ato Processual"
+        escaparTexto(ato.tipo) || "Ato Processual"
       }</h4><div class="timeline-actions"><button class="action-icon icon-edit" title="Editar Ato" data-action="edit-ato" data-ato-id="${
-        ato.id
+        escaparTexto(ato.id)
       }"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir Ato" data-action="delete-ato" data-ato-id="${
-        ato.id
+        escaparTexto(ato.id)
       }"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div></div><div class="audiencia-card-info"><span><strong>Processo:</strong> ${
-        ato.processoNumero
+        escaparTexto(ato.processoNumero)
       }</span><span><strong>Data:</strong> ${dataFormatada}</span><span><strong>Hora:</strong> ${
-        ato.hora
+        escaparTexto(ato.hora)
       }</span></div><div class="encaminhamentos-header"><h5>Encaminhamentos</h5><button class="action-icon" data-action="add-encaminhamento" data-ato-id="${
-        ato.id
+        escaparTexto(ato.id)
       }" title="Adicionar Encaminhamento"><svg viewBox="0 0 24 24" fill="#4CAF50"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button></div><div id="encaminhamentos-list-${
-        ato.id
+        escaparTexto(ato.id)
       }"></div></div></div>`;
     })
     .join("");
@@ -1337,7 +1338,7 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
       // CORREÇÃO: Cria a célula de comentário condicionalmente
       const commentCellHTML = isEditing
         ? `<td class="comment-cell">
-                <button class="action-icon icon-comment" title="Adicionar/Editar Comentário" data-action="add-comment-encaminhamento" data-ato-id="${atoId}" data-enc-id="${enc.id}">
+                <button class="action-icon icon-comment" title="Adicionar/Editar Comentário" data-action="add-comment-encaminhamento" data-ato-id="${escaparTexto(atoId)}" data-enc-id="${escaparTexto(enc.id)}">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
                 </button>
             </td>`
@@ -1345,13 +1346,13 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
 
       const actionsCell = isEditing
         ? `<td class="actions-cell">
-                    <button class="action-icon icon-edit" title="Editar" data-action="edit-encaminhamento" data-ato-id="${atoId}" data-enc-id="${enc.id}"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
-                    <button class="action-icon icon-delete" title="Excluir" data-action="delete-encaminhamento" data-ato-id="${atoId}" data-enc-id="${enc.id}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
+                    <button class="action-icon icon-edit" title="Editar" data-action="edit-encaminhamento" data-ato-id="${escaparTexto(atoId)}" data-enc-id="${escaparTexto(enc.id)}"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
+                    <button class="action-icon icon-delete" title="Excluir" data-action="delete-encaminhamento" data-ato-id="${escaparTexto(atoId)}" data-enc-id="${escaparTexto(enc.id)}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
                   </td>`
         : "";
 
       const comentarioHTML = enc.comentarioCumprimento
-        ? `<div class="encaminhamento-comentario">${enc.comentarioCumprimento.replace(
+        ? `<div class="encaminhamento-comentario">${escaparTexto(enc.comentarioCumprimento).replace(
             /\n/g,
             "<br>"
           )}</div>`
@@ -1360,14 +1361,14 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
       return `<tr class="${
         enc.status === "cumprido" ? "encaminhamento-cumprido" : ""
       }">
-                      <td style="width: 40px;"><input type="checkbox" class="status-checkbox" data-action="toggle-encaminhamento-status" data-ato-id="${atoId}" data-enc-id="${
-        enc.id
+                      <td style="width: 40px;"><input type="checkbox" class="status-checkbox" data-action="toggle-encaminhamento-status" data-ato-id="${escaparTexto(atoId)}" data-enc-id="${
+        escaparTexto(enc.id)
       }" ${enc.status === "cumprido" ? "checked" : ""}></td>
                       ${commentCellHTML}
-                      <td><strong>${responsaveisDisplay}</strong><br><span style="font-size:13px; color:#555;">${
-        enc.descricao
+                      <td><strong>${escaparTexto(responsaveisDisplay)}</strong><br><span style="font-size:13px; color:#555;">${
+        escaparTexto(enc.descricao)
       }</span>${comentarioHTML}</td>
-                      <td>${enc.prazo}</td>
+                      <td>${escaparTexto(enc.prazo)}</td>
                       ${actionsCell}
                     </tr>`;
     })
@@ -1420,7 +1421,7 @@ function renderAtoModal(ato = null) {
           </div>
           <div class="form-group" style="flex:1;">
               <label for="ato-hora">Hora</label>
-              <input type="time" id="ato-hora" value="${ato?.hora || ""}">
+              <input type="time" id="ato-hora" value="${escaparTexto(ato?.hora) || ""}">
           </div>
       </div>
       <div class="form-group">
@@ -1432,7 +1433,7 @@ function renderAtoModal(ato = null) {
       <div id="error-message"></div>
       <div class="form-buttons">
           <button data-action="save-ato" data-ato-id="${
-            ato?.id || ""
+            escaparTexto(ato?.id) || ""
           }" class="btn-primary">Salvar</button>
           <button data-action="close-modal" class="btn-secondary">Cancelar</button>
       </div>
@@ -1537,8 +1538,8 @@ function renderEncaminhamentoModal(atoId, encaminhamento = null) {
   const atoresOptions = atoresUnicos
     .map((ator) => {
       const isSelected = selectedIds.includes(ator.id);
-      return `<option value="${ator.id}" ${isSelected ? "selected" : ""}>${
-        getNomeDoAtor(ator)
+      return `<option value="${escaparTexto(ator.id)}" ${isSelected ? "selected" : ""}>${
+        escaparTexto(getNomeDoAtor(ator))
       }</option>`;
     })
     .join("");
@@ -1549,8 +1550,8 @@ function renderEncaminhamentoModal(atoId, encaminhamento = null) {
     const eixosOptions = eixosDaDemanda
       .map((eixo) => {
         const isSelected = isEditing && encaminhamento.eixoId === eixo.id;
-        return `<option value="${eixo.id}" ${isSelected ? "selected" : ""}>${
-          eixo.nome
+        return `<option value="${escaparTexto(eixo.id)}" ${isSelected ? "selected" : ""}>${
+          escaparTexto(eixo.nome)
         }</option>`;
       })
       .join("");
@@ -1587,8 +1588,8 @@ function renderEncaminhamentoModal(atoId, encaminhamento = null) {
   
     <div id="error-message"></div>
     <div class="form-buttons">
-      <button data-action="save-encaminhamento" data-ato-id="${atoId}" data-enc-id="${
-    encaminhamento?.id || ""
+      <button data-action="save-encaminhamento" data-ato-id="${escaparTexto(atoId)}" data-enc-id="${
+    escaparTexto(encaminhamento?.id) || ""
   }" class="btn-primary">Salvar</button>
       <button data-action="close-modal" class="btn-secondary">Cancelar</button>
     </div></div>`;
@@ -1735,7 +1736,7 @@ function renderComentarioModal(atoId, encId) {
           </div>
           <div id="error-message"></div>
           <div class="form-buttons">
-            <button data-action="save-comment-encaminhamento" data-ato-id="${atoId}" data-enc-id="${encId}" class="btn-primary">Salvar</button>
+            <button data-action="save-comment-encaminhamento" data-ato-id="${escaparTexto(atoId)}" data-enc-id="${escaparTexto(encId)}" class="btn-primary">Salvar</button>
             <button data-action="close-modal" class="btn-secondary">Cancelar</button>
           </div>
         </div>

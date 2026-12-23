@@ -6,7 +6,7 @@
 import { db, auth } from "./firebase.js";
 import { contentArea, pageTitle } from "./ui.js";
 import * as state from "./state.js";
-import { formatProcessoForDisplay } from "./utils.js";
+import { escaparTexto, formatProcessoForDisplay } from "./utils.js";
 import { buscarApensosDoPiloto } from "./processos.js";
 
 /**
@@ -20,7 +20,7 @@ export function renderImportacaoPage() {
     .sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial))
     .map(
       (devedor) =>
-        `<option value="${devedor.id}">${devedor.razaoSocial}</option>`
+        `<option value="${escaparTexto(devedor.id)}">${escaparTexto(devedor.razaoSocial)}</option>`
     )
     .join("");
 
@@ -356,7 +356,7 @@ async function handleProcessarImportacao() {
   resultsContainer.innerHTML =
     `<div class="import-results-header">Log da Importação:</div>` +
     resultadosLog
-      .map((log) => `<div class="result-line ${log.type}">${log.message}</div>`)
+      .map((log) => `<div class="result-line ${log.type}">${escaparTexto(log.message)}</div>`)
       .join("");
   processarBtn.disabled = false;
   processarBtn.textContent = "Processar e Importar";

@@ -19,6 +19,7 @@ import {
   formatProcessoForDisplay,
   formatCurrency,
   loadImageAsBase64,
+  escaparTexto,
 } from "./utils.js";
 
 /**
@@ -70,11 +71,11 @@ export function renderReportFilters(reportType) {
   let filtersHTML = '<div class="detail-card">';
 
   const exequenteOptions = state.exequentesCache
-    .map((ex) => `<option value="${ex.id}">${ex.nome}</option>`)
+    .map((ex) => `<option value="${escaparTexto(ex.id)}">${escaparTexto(ex.nome)}</option>`)
     .join("");
   const devedorOptions = [...state.devedoresCache]
     .sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial))
-    .map((dev) => `<option value="${dev.id}">${dev.razaoSocial}</option>`)
+    .map((dev) => `<option value="${escaparTexto(dev.id)}">${escaparTexto(dev.razaoSocial)}</option>`)
     .join("");
 
   switch (reportType) {
@@ -147,9 +148,9 @@ export async function populateProcessosFiltro(devedorId) {
       );
       let optionsHTML = '<option value="">Todos</option>';
       processos.forEach((proc) => {
-        optionsHTML += `<option value="${proc.id}">${formatProcessoForDisplay(
+        optionsHTML += `<option value="${escaparTexto(proc.id)}">${escaparTexto(formatProcessoForDisplay(
           proc.numeroProcesso
-        )}</option>`;
+        ))}</option>`;
       });
       processoSelect.innerHTML = optionsHTML;
       processoSelect.disabled = false;
@@ -279,10 +280,10 @@ function renderReportTableBody(processos) {
     );
     const valor = proc.valorAtual?.valor || proc.valorDivida || 0;
     bodyHTML += `<tr><td><a href="#" class="view-processo-link" data-id="${
-      proc.id
-    }">${formatProcessoForDisplay(proc.numeroProcesso)}</a></td><td>${
-      devedor ? devedor.razaoSocial : "N/A"
-    }</td><td>${exequente ? exequente.nome : "N/A"}</td><td>${formatCurrency(
+      escaparTexto(proc.id)
+    }">${escaparTexto(formatProcessoForDisplay(proc.numeroProcesso))}</a></td><td>${
+      devedor ? escaparTexto(devedor.razaoSocial) : "N/A"
+    }</td><td>${exequente ? escaparTexto(exequente.nome) : "N/A"}</td><td>${formatCurrency(
       valor
     )}</td></tr>`;
   });
@@ -511,24 +512,24 @@ function renderRelatorioPenhorasResultados(groupedData, processosMap) {
   for (const exequenteId in groupedData) {
     const exequente = state.exequentesCache.find((e) => e.id === exequenteId);
     tableHTML += `<tr class="group-header"><td colspan="3"><strong>Exequente:</strong> ${
-      exequente ? exequente.nome : "N/I"
+      exequente ? escaparTexto(exequente.nome) : "N/I"
     }</td></tr>`;
     for (const processoId in groupedData[exequenteId]) {
       const processo = processosMap.get(processoId) || {
         numeroProcesso: "Desconhecido",
       };
-      tableHTML += `<tr class="subgroup-header"><td colspan="3"><strong>Processo:</strong> ${formatProcessoForDisplay(
+      tableHTML += `<tr class="subgroup-header"><td colspan="3"><strong>Processo:</strong> ${escaparTexto(formatProcessoForDisplay(
         processo.numeroProcesso
-      )}</td></tr>`;
+      ))}</td></tr>`;
       groupedData[exequenteId][processoId].forEach((penhora) => {
         const dataFormatada = penhora.data
           ? `${penhora.data.split("-")[2]}/${penhora.data.split("-")[1]}/${
               penhora.data.split("-")[0]
             }`
           : "N/I";
-        tableHTML += `<tr><td>${penhora.descricao}</td><td>${formatCurrency(
+        tableHTML += `<tr><td>${escaparTexto(penhora.descricao)}</td><td>${formatCurrency(
           penhora.valor || 0
-        )}</td><td>${dataFormatada}</td></tr>`;
+        )}</td><td>${escaparTexto(dataFormatada)}</td></tr>`;
       });
     }
   }
@@ -696,14 +697,14 @@ function renderRelatorioIncidentesResultados(incidentes) {
         ? incidente.descricao.substring(0, 100) + "..."
         : incidente.descricao;
     tableHTML += `<tr><td><a href="#" class="view-processo-link" data-action="view-incidente-desc" data-id="${
-      incidente.id
-    }">${formatProcessoForDisplay(
+      escaparTexto(incidente.id)
+    }">${escaparTexto(formatProcessoForDisplay(
       incidente.numeroIncidente
-    )}</a></td><td>${formatProcessoForDisplay(
+    ))}</a></td><td>${escaparTexto(formatProcessoForDisplay(
       incidente.numeroProcessoPrincipal
-    )}</td><td title="Clique para ver a descrição completa"><a href="#" class="view-penhora-link" data-action="view-incidente-desc" data-id="${
-      incidente.id
-    }">${descricaoResumida.replace(/\n/g, "<br>")}</a></td></tr>`;
+    ))}</td><td title="Clique para ver a descrição completa"><a href="#" class="view-penhora-link" data-action="view-incidente-desc" data-id="${
+      escaparTexto(incidente.id)
+    }">${escaparTexto(descricaoResumida).replace(/\n/g, "<br>")}</a></td></tr>`;
   });
   tableHTML += `</tbody></table></div>`;
   resultsContainer.innerHTML = tableHTML;

@@ -144,7 +144,7 @@ function renderDiligenciaFormModal(diligencia = null) {
         <div class="form-group"> <label for="diligencia-data-alvo">Data Alvo (Obrigatório)</label> <input type="date" id="diligencia-data-alvo" value="${dataAlvoFormatada}" required> </div>
         <div class="form-group"> <label for="diligencia-processo">Processo Vinculado (Opcional)</label> <input type="text" id="diligencia-processo" placeholder="Formato: 0000000-00.0000.0.00.0000" value="${
           isEditing && diligencia.processoVinculado
-            ? formatProcessoForDisplay(diligencia.processoVinculado)
+            ? escaparTexto(formatProcessoForDisplay(diligencia.processoVinculado))
             : ""
         }"> </div>
         <div class="form-group"> <label for="diligencia-descricao">Descrição Completa (Opcional)</label> <textarea id="diligencia-descricao" rows="4">${
@@ -421,8 +421,8 @@ function renderDiligenciasList(diligencias, date) {
     let linhaClass = "";
 
     if (statusNoMes === "verificacao_pendente") {
-      statusBadge = `<span class="status-badge status-verificacao clickable-status" data-action="cumprir" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}" title="Clique para marcar como verificado">Pendente de Verificação</span>`;
-      acoesBtnDesfazer = `<button class="action-icon" title="Desfazer" data-action="desfazer" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;
+      statusBadge = `<span class="status-badge status-verificacao clickable-status" data-action="cumprir" data-id="${escaparTexto(item.id)}" data-mes-chave="${anoMesSelecionado}" title="Clique para marcar como verificado">Pendente de Verificação</span>`;
+      acoesBtnDesfazer = `<button class="action-icon" title="Desfazer" data-action="desfazer" data-id="${escaparTexto(item.id)}" data-mes-chave="${anoMesSelecionado}"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;
       linhaClass = 'class="tarefa-verificacao"';
     } else if (statusNoMes) {
       // Cumprido (é um timestamp)
@@ -431,15 +431,15 @@ function renderDiligenciasList(diligencias, date) {
         ? dataCumprimentoObj.toLocaleDateString("pt-BR", { timeZone: "UTC" })
         : "Data Inválida";
       statusBadge = `<span class="status-badge status-ativo">Cumprido em ${dataFormatada}</span>`;
-      acoesBtnDesfazer = `<button class="action-icon" title="Desfazer" data-action="desfazer" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;
+      acoesBtnDesfazer = `<button class="action-icon" title="Desfazer" data-action="desfazer" data-id="${escaparTexto(item.id)}" data-mes-chave="${anoMesSelecionado}"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;
       linhaClass = 'style="background-color: #e8f5e9;"';
     } else {
       // Pendente
-      statusBadge = `<span class="status-badge status-suspenso clickable-status" data-action="cumprir" data-id="${item.id}" data-mes-chave="${anoMesSelecionado}" title="Clique para cumprir">Pendente</span>`;
+      statusBadge = `<span class="status-badge status-suspenso clickable-status" data-action="cumprir" data-id="${escaparTexto(item.id)}" data-mes-chave="${anoMesSelecionado}" title="Clique para cumprir">Pendente</span>`;
       acoesBtnDesfazer = `<button class="action-icon" disabled style="opacity: 0.3; cursor: not-allowed;"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;
     }
 
-    tableHTML += `<tr ${linhaClass}><td>${dataAlvoFormatada}</td><td><a href="#" class="view-processo-link" data-action="view-desc" data-id="${item.id}">${item.titulo}</a></td><td>${tipoTarefa}</td><td class="tasks-status-cell">${statusBadge}</td><td class="actions-cell tasks-actions-cell"><div style="display: flex; justify-content: center; align-items: center; gap: 8px;">${acoesBtnDesfazer}<button class="action-icon icon-edit" title="Editar" data-action="edit" data-id="${item.id}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-action="delete" data-id="${item.id}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div></td></tr>`;
+    tableHTML += `<tr ${linhaClass}><td>${dataAlvoFormatada}</td><td><a href="#" class="view-processo-link" data-action="view-desc" data-id="${escaparTexto(item.id)}">${escaparTexto(item.titulo)}</a></td><td>${tipoTarefa}</td><td class="tasks-status-cell">${statusBadge}</td><td class="actions-cell tasks-actions-cell"><div style="display: flex; justify-content: center; align-items: center; gap: 8px;">${acoesBtnDesfazer}<button class="action-icon icon-edit" title="Editar" data-action="edit" data-id="${escaparTexto(item.id)}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-action="delete" data-id="${escaparTexto(item.id)}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div></td></tr>`;
   });
 
   tableHTML += `</tbody></table>`;
@@ -568,11 +568,11 @@ function renderTaskDetailsModal(tarefa) {
 
   let processoHTML = `<div class="detail-item"><span class="detail-label">Processo Vinculado:</span><span class="detail-value">Nenhum</span></div>`;
   if (tarefa.processoVinculado) {
-    processoHTML = `<div class="detail-item"><span class="detail-label">Processo Vinculado:</span><span class="detail-value">${formatProcessoForDisplay(
+    processoHTML = `<div class="detail-item"><span class="detail-label">Processo Vinculado:</span><span class="detail-value">${escaparTexto(formatProcessoForDisplay(
       tarefa.processoVinculado
-    )}</span></div>`;
+    ))}</span></div>`;
   }
-  const descricaoFormatada = (
+  const descricaoFormatada = escaparTexto(
     tarefa.descricao || "Nenhuma descrição cadastrada."
   ).replace(/\n/g, "<br>");
 

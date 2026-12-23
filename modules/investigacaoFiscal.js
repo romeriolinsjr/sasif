@@ -96,10 +96,10 @@ function renderInvestigacaoList(investigacoes) {
       const statusCellHTML = `<td><span class="status-dot ${prazoInfo.statusClass}"></span>${prazoInfo.text}</td>`;
       return `<tr>
           <td><span class="link-like" data-action="view-details" data-id="${
-            item.id
-          }">${numeroFormatado}</span></td>
-          <td class="suscitado-cell">${item.suscitado || "Não informado"}</td>
-          <td>${faseDisplay}</td>
+            escaparTexto(item.id)
+          }">${escaparTexto(numeroFormatado)}</span></td>
+          <td class="suscitado-cell">${escaparTexto(item.suscitado) || "Não informado"}</td>
+          <td>${escaparTexto(faseDisplay)}</td>
           ${statusCellHTML}
         </tr>`;
     })
@@ -133,15 +133,15 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
     contentHTML = buildEditModeContent(investigacao);
     footerHTML = `
       <button data-action="save-unified" data-id="${
-        isNew ? "" : investigacao.id
+        isNew ? "" : escaparTexto(investigacao.id)
       }" class="btn-primary">Salvar</button>
       ${
         !isNew
-          ? `<button data-action="archive-investigacao" data-id="${investigacao.id}" class="btn-secondary">Arquivar</button>`
+          ? `<button data-action="archive-investigacao" data-id="${escaparTexto(investigacao.id)}" class="btn-secondary">Arquivar</button>`
           : ""
       }
       <button data-action="cancel-edit" data-id="${
-        isNew ? "" : investigacao.id
+        isNew ? "" : escaparTexto(investigacao.id)
       }" class="btn-secondary">Cancelar</button>
     `;
   } else {
@@ -149,8 +149,8 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
       <div class="modal-header-actions">
           <h3>Detalhes da Investigação</h3>
           <div class="modal-actions-container">
-              <button class="action-icon icon-edit" title="Editar" data-action="toggle-edit-mode" data-id="${investigacao.id}"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
-              <button class="action-icon icon-delete" title="Excluir" data-action="delete-investigacao" data-id="${investigacao.id}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
+              <button class="action-icon icon-edit" title="Editar" data-action="toggle-edit-mode" data-id="${escaparTexto(investigacao.id)}"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
+              <button class="action-icon icon-delete" title="Excluir" data-action="delete-investigacao" data-id="${escaparTexto(investigacao.id)}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
           </div>
       </div>`;
     contentHTML = buildViewModeContent(investigacao);
@@ -159,7 +159,7 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
 
   modalOverlay.innerHTML = `
     <div class="modal-content modal-large modal-scrollable" data-id="${
-      isNew ? "" : investigacao.id
+      isNew ? "" : escaparTexto(investigacao.id)
     }">
         ${headerHTML}
         <div class="modal-body">${contentHTML}</div>
@@ -204,15 +204,15 @@ function buildViewModeContent(investigacao) {
         <!-- Título para o primeiro bloco -->
         <h4 style="font-size: 1.1em; color: var(--cor-primaria); margin-bottom: 16px; border-bottom: 1px solid var(--cor-borda); padding-bottom: 8px;">Informações Gerais</h4>
         <div class="task-details-container">
-            <div class="detail-item"><span class="detail-label">Nº do Processo</span><span class="detail-value">${formatProcessoForDisplay(
+            <div class="detail-item"><span class="detail-label">Nº do Processo</span><span class="detail-value">${escaparTexto(formatProcessoForDisplay(
               investigacao.numeroProcesso
-            )}</span></div>
+            ))}</span></div>
             <div class="detail-item"><span class="detail-label">Data de Ajuizamento</span><span class="detail-value">${dataAjuizamentoFormatada}</span></div>
             <div class="detail-item"><span class="detail-label">Suscitante</span><span class="detail-value">${
-              investigacao.suscitante || "Não informado"
+              escaparTexto(investigacao.suscitante) || "Não informado"
             }</span></div>
             <div class="detail-item"><span class="detail-label">Suscitado</span><span class="detail-value">${
-              investigacao.suscitado || "Não informado"
+              escaparTexto(investigacao.suscitado) || "Não informado"
             }</span></div>
         </div>
 
@@ -231,7 +231,7 @@ function buildViewModeContent(investigacao) {
 
         ${
           investigacao.descricao
-            ? `<div class="detail-item-full" style="margin-top: 24px;"><span class="detail-label">Descrição</span><div class="detail-description-box">${investigacao.descricao}</div></div>`
+            ? `<div class="detail-item-full" style="margin-top: 24px;"><span class="detail-label">Descrição</span><div class="detail-description-box">${escaparTexto(investigacao.descricao)}</div></div>`
             : ""
         }
         <div class="andamento-secao"><h4 style="margin-top: 24px;">Audiências</h4><div id="if-audiencias-list"></div></div>
@@ -265,7 +265,7 @@ function buildEditModeContent(investigacao) {
         <!-- Título para o primeiro bloco -->
         <h4 style="font-size: 1.1em; color: var(--cor-primaria); margin-bottom: 16px; border-bottom: 1px solid var(--cor-borda); padding-bottom: 8px;">Informações Gerais</h4>
         <div class="form-group"><label for="inv-numero-processo-edit">Nº do Processo</label><input type="text" id="inv-numero-processo-edit" class="form-input" value="${
-          isNew ? "" : formatProcessoForDisplay(investigacao.numeroProcesso)
+          isNew ? "" : escaparTexto(formatProcessoForDisplay(investigacao.numeroProcesso))
         }"></div>
         <div class="form-group"><label for="inv-data-ajuizamento-edit">Data de Ajuizamento</label><input type="date" id="inv-data-ajuizamento-edit" class="form-input" value="${
           isNew
@@ -350,10 +350,10 @@ async function populateAudienciasList(
             { dateStyle: "short", timeStyle: "short" }
           );
           const deleteButtonHTML = isEditing
-            ? `<button class="action-icon icon-delete" data-action="delete-audiencia" data-audiencia-id="${aud.id}" title="Excluir Audiência"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>`
+            ? `<button class="action-icon icon-delete" data-action="delete-audiencia" data-audiencia-id="${escaparTexto(aud.id)}" title="Excluir Audiência"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>`
             : "";
           return `<div class="anexo-item"><span><strong>${dataFormatada}h</strong> - ${
-            aud.local || "Local a definir"
+            escaparTexto(aud.local) || "Local a definir"
           }</span><div class="anexo-actions">${deleteButtonHTML}</div></div>`;
         })
         .join("");
@@ -465,9 +465,9 @@ async function renderArquivadosModal() {
           : "N/D";
         return `<tr>
             <td><span class="link-like" data-action="view-archived-details" data-id="${
-              item.id
-            }">${formatProcessoForDisplay(item.numeroProcesso)}</span></td>
-            <td>${item.suscitado}</td>
+              escaparTexto(item.id)
+            }">${escaparTexto(formatProcessoForDisplay(item.numeroProcesso))}</span></td>
+            <td>${escaparTexto(item.suscitado)}</td>
             <td>${dataAjuizamento}</td>
         </tr>`;
       })
@@ -485,9 +485,9 @@ function renderAgendarAudienciaModal() {
   modalOverlay.innerHTML = `
         <div class="modal-content">
             <h3>Agendar Audiência</h3>
-            <p><strong>Processo:</strong> ${formatProcessoForDisplay(
+            <p><strong>Processo:</strong> ${escaparTexto(formatProcessoForDisplay(
               currentInvestigacao.numeroProcesso
-            )}</p>
+            ))}</p>
             <div class="form-group"><label for="aud-data">Data</label><input type="date" id="aud-data" class="form-input"></div>
             <div class="form-group"><label for="aud-hora">Hora</label><input type="time" id="aud-hora" class="form-input"></div>
             <div class="form-group"><label for="aud-local">Local</label><input type="text" id="aud-local" class="form-input"></div>
