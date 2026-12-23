@@ -13,10 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 4: regras de negócio decididas
 
-### P11. Soma da dívida do devedor
-**Decidido:** excluir da soma os processos **extintos** e manter ativos, suspensos, baixados e apensos.
-**A alinhar:** se os extintos saem também da quantidade exibida ao lado do valor.
-
 ### P12. Status inicial do apenso
 **Decidido:** ao escolher o tipo "Apenso" no formulário, o status muda sozinho para **Baixado**, com possibilidade de alteração.
 

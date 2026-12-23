@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas e mensagens do login).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login e soma da dívida).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -50,7 +50,8 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 - O valor vigente fica em `valorAtual` (`valor` e `data` do cálculo). As atualizações ficam em `historicoValores`. A data do cálculo não é exibida na tela (ver P35).
 - **Botão "Atualizar":** o usuário informa o valor e a data do cálculo. **Edição do processo:** se o valor mudar, grava a data do dia e registra no histórico; se não mudar, não toca no valor nem na data.
 - `valorDivida` é o **formato antigo**: o app lê, mas não grava mais.
-- **Soma do devedor** ("Valor Total (Gerencial)"): inclui todos os processos, até os extintos (muda no P11). Baixados **devem** entrar, porque os apensos são baixados e a dívida continua sendo cobrada no piloto.
+- **Soma do devedor** ("Valor Total (Gerencial)"): os **extintos** não entram no valor nem na quantidade; o quadro informa à parte quantos são. Exequente só com extintos não aparece no quadro. Baixados **devem** entrar, porque os apensos são baixados e a dívida continua sendo cobrada no piloto; continuam somados mesmo que o piloto esteja extinto.
+- **Total da tela Relatórios:** soma tudo o que o filtro trouxe, inclusive extintos, para corresponder às linhas listadas. Por isso, pode ser maior que o da página do devedor.
 
 ### 3.3 Análise dos devedores (`utils.js`, `getAnaliseStatus`)
 
