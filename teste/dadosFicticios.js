@@ -314,6 +314,12 @@ function montarDadosFicticios(uids) {
     criadoEm: emDias(-700),
   });
 
+  // Apenso sem piloto válido: ligado ao piloto de outro devedor
+  processo(
+    "proc-53", "dev-comercio", "exeq-a", numero(53, 2011), "apenso", 20000,
+    apensoDe("proc-1")
+  );
+
   // Construtora: piloto extinto, com apenso que pode ser promovido
   processo(
     "proc-41", "dev-construtora", "exeq-a", N.pilotoExtinto, "piloto", 60000,

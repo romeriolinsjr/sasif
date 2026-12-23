@@ -13,10 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 2: erros que perdem ou alteram dados
 
-### P7. Apenso sem piloto válido
-**Hoje:** some da lista e das exportações, mas entra no total. Ocorre ao mudar o tipo de um piloto que tem apensos ou ao substituir um processo na importação. Também pode haver apensos ligados ao piloto de **outro devedor**, gravados antes da correção de 23/12/2026.
-**Objetivo:** (a) impedir a mudança de tipo do piloto enquanto houver apensos, com orientação ao usuário; e (b) exibir, com aviso, os apensos que já estiverem sem piloto.
-
 ### P8. Exclusões completas
 **Decidido:**
 - **excluir processo** leva junto corresponsáveis, constrições, audiências, anexos (inclusive os arquivos), histórico de valores e incidentes;
@@ -147,5 +143,5 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 
 - Audiências de processo editadas antes da correção de 22/12/2026: o horário pode estar adiantado em 3, 6 ou 9 horas e, por isso, cair no dia seguinte.
 - Processos com valor zero nas exportações (P23).
-- Devedores em que a quantidade de processos no resumo é maior que a de linhas na lista (P7).
+- Devedores com a faixa "Processos a corrigir" no topo da lista de processos.
 - Processos com o mesmo número em mais de um devedor (P24).

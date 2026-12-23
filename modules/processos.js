@@ -22,6 +22,7 @@ import {
   formatDocumentForDisplay,
   getSafeDate,
   escaparTexto,
+  getProblemaDeVinculo,
 } from "./utils.js";
 
 // Importa a função de renderização do formulário de incidentes do módulo de configurações
@@ -167,14 +168,14 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
   });
 
   // --- 3. Lógica de Renderização (sem alterações na estrutura) ---
-  if (itemsParaOrdenar.length === 0 && apensos.length === 0) {
+  if (processos.length === 0) {
     container.innerHTML = `<p class="empty-list-message">Nenhum processo cadastrado.</p>`;
     return;
   }
 
   let tableHTML = `<table class="data-table"><thead><tr><th>Número do Processo</th><th>Exequente</th><th>Tipo</th><th>Status</th><th>Valor</th><th class="actions-cell">Ações</th></tr></thead><tbody>`;
 
-  const renderRow = (proc, isApenso = false) => {
+  const renderRow = (proc, isApenso = false, problema = "") => {
     const temIncidentes = numerosProcessosComIncidentes.has(
       proc.numeroProcesso
     );
@@ -196,10 +197,16 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
     const valorExibido = proc.valorAtual
       ? proc.valorAtual.valor
       : proc.valorDivida || 0;
-    const tipoProcessoTexto = isApenso
+    const tipoProcessoTexto = problema
+      ? `${escaparTexto(proc.tipoProcesso || "Não informado")} (${problema})`
+      : isApenso
       ? "Apenso"
       : proc.tipoProcesso.charAt(0).toUpperCase() + proc.tipoProcesso.slice(1);
-    let rowClass = isApenso ? "apenso-row" : `${proc.tipoProcesso}-row`;
+    let rowClass = problema
+      ? "sem-piloto-row"
+      : isApenso
+      ? "apenso-row"
+      : `${proc.tipoProcesso}-row`;
     let rowDataAttrs = `data-id="${proc.id}"`;
     if (isApenso) rowDataAttrs += ` data-piloto-ref="${proc.processoPilotoId}"`;
     else if (proc.tipoProcesso === "piloto")
@@ -229,6 +236,17 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
             </td>
         </tr>`;
   };
+
+  // Sem isto, estes processos entrariam no total sem aparecer na lista.
+  const comProblema = processos
+    .map((proc) => ({ proc, problema: getProblemaDeVinculo(proc, processos) }))
+    .filter((item) => item.problema);
+  if (comProblema.length > 0) {
+    tableHTML += `<tr class="sem-piloto-aviso"><td colspan="6"><strong>Processos a corrigir (${comProblema.length}).</strong> São apensos sem piloto válido ou processos com tipo inválido. Clique em editar e escolha o piloto ou o tipo correto.</td></tr>`;
+    comProblema.forEach(({ proc, problema }) => {
+      tableHTML += renderRow(proc, false, problema);
+    });
+  }
 
   itemsParaOrdenar.forEach((item) => {
     tableHTML += renderRow(item);
@@ -271,6 +289,20 @@ async function buscarProcessosPor(campo, valor) {
     .where(campo, "==", valor)
     .get({ source: "server" });
   return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+}
+
+/**
+ * Busca no banco os apensos de um piloto. Ignora os autônomos que guardam um
+ * vínculo antigo e os processos de outro devedor.
+ * @param {string} pilotoId - O ID do piloto.
+ * @param {string} devedorId - O ID do devedor do piloto.
+ * @returns {Promise<object[]>} Os apensos encontrados.
+ */
+export async function buscarApensosDoPiloto(pilotoId, devedorId) {
+  const vinculados = await buscarProcessosPor("processoPilotoId", pilotoId);
+  return vinculados.filter(
+    (p) => p.tipoProcesso === "apenso" && p.devedorId === devedorId
+  );
 }
 
 /**
@@ -439,6 +471,28 @@ async function handleSaveProcesso(devedorId, processoId = null) {
     errorMessage.textContent =
       "Número do Processo (válido) e Exequente são obrigatórios.";
     return;
+  }
+
+  // O campo fica vazio quando o tipo gravado é inválido.
+  if (!tipoProcesso) {
+    errorMessage.textContent = "Selecione o tipo do processo.";
+    return;
+  }
+
+  if (processoId && tipoProcesso !== "piloto") {
+    let apensos;
+    try {
+      apensos = await buscarApensosDoPiloto(processoId, devedorId);
+    } catch (error) {
+      console.error("Erro ao conferir os apensos:", error);
+      errorMessage.textContent =
+        "Não foi possível conferir os apensos deste processo. Nada foi salvo. Verifique a internet.";
+      return;
+    }
+    if (apensos.length > 0) {
+      errorMessage.textContent = `Este processo é piloto de ${apensos.length} apenso(s), e o tipo não pode ser alterado. Para trocar o piloto, abra um dos apensos e clique em "Promover a Piloto". Para desfazer o grupo, desapense antes todos os apensos.`;
+      return;
+    }
   }
 
   if (!processoId) {
@@ -619,8 +673,10 @@ export function renderProcessoDetailPage(processoId) {
         devedor ? devedor.razaoSocial : "N/A"
       }</p></div>
                     <div><p><strong>Tipo:</strong> ${
-                      processo.tipoProcesso.charAt(0).toUpperCase() +
-                      processo.tipoProcesso.slice(1)
+                      (processo.tipoProcesso || "Não informado")
+                        .charAt(0)
+                        .toUpperCase() +
+                      (processo.tipoProcesso || "Não informado").slice(1)
                     }</p><div class="valor-divida-container"><p><strong>Valor da Dívida:</strong> ${formatCurrency(
         processo.valorAtual ? processo.valorAtual.valor : processo.valorDivida
       )}</p><div class="valor-divida-actions"><button id="update-valor-btn" class="action-btn btn-edit">Atualizar</button><button id="view-history-btn" class="action-btn btn-secondary">Histórico</button></div></div></div>
@@ -767,11 +823,16 @@ async function handleDeleteProcesso(processoId) {
   )}?`;
   let apensosParaExcluir = [];
   if (processo.tipoProcesso === "piloto") {
-    const apensosSnapshot = await db
-      .collection("processos")
-      .where("processoPilotoId", "==", processo.id)
-      .get();
-    apensosParaExcluir = apensosSnapshot.docs;
+    try {
+      apensosParaExcluir = await buscarApensosDoPiloto(
+        processo.id,
+        processo.devedorId
+      );
+    } catch (error) {
+      console.error("Erro ao buscar os apensos:", error);
+      showToast("Erro de comunicação com o banco de dados.", "error");
+      return;
+    }
     if (apensosParaExcluir.length > 0) {
       confirmMessage = `ATENÇÃO: Você está excluindo um Processo Piloto com ${
         apensosParaExcluir.length
@@ -785,7 +846,9 @@ async function handleDeleteProcesso(processoId) {
 
   try {
     const batch = db.batch();
-    apensosParaExcluir.forEach((apensoDoc) => batch.delete(apensoDoc.ref));
+    apensosParaExcluir.forEach((apenso) =>
+      batch.delete(db.collection("processos").doc(apenso.id))
+    );
     batch.delete(processoRef);
     await batch.commit();
     showToast("Processo(s) excluído(s) com sucesso!");
@@ -831,19 +894,25 @@ async function handlePromoteToPiloto(processoId) {
       motivoSuspensaoId: null,
     });
 
+    const antigoPiloto =
+      processoAlvo.tipoProcesso === "apenso" && processoAlvo.processoPilotoId
+        ? await buscarProcesso(processoAlvo.processoPilotoId)
+        : null;
+    // Se o vínculo não for válido, só o processo escolhido é alterado.
     if (
-      processoAlvo.tipoProcesso === "apenso" &&
-      processoAlvo.processoPilotoId
+      antigoPiloto &&
+      antigoPiloto.tipoProcesso === "piloto" &&
+      antigoPiloto.devedorId === processoAlvo.devedorId
     ) {
-      const antigoPilotoId = processoAlvo.processoPilotoId;
+      const antigoPilotoId = antigoPiloto.id;
       const antigoPilotoRef = db.collection("processos").doc(antigoPilotoId);
       batch.update(antigoPilotoRef, {
         tipoProcesso: "apenso",
         processoPilotoId: processoAlvo.id,
       });
-      const apensosDoGrupo = await buscarProcessosPor(
-        "processoPilotoId",
-        antigoPilotoId
+      const apensosDoGrupo = await buscarApensosDoPiloto(
+        antigoPilotoId,
+        processoAlvo.devedorId
       );
       apensosDoGrupo
         .filter((p) => p.id !== processoAlvo.id)

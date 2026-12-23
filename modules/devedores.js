@@ -21,6 +21,7 @@ import {
   maskCNPJ,
   loadImageAsBase64,
   escaparTexto,
+  getProblemaDeVinculo,
 } from "./utils.js";
 import * as state from "./state.js";
 import { renderProcessoForm, setupProcessosListener } from "./processos.js";
@@ -112,6 +113,12 @@ async function getProcessosDoDevedorParaExportacao(devedorId) {
     if (item.tipoProcesso === "piloto" && apensosMap.has(item.id)) {
       sortedForExport.push(...apensosMap.get(item.id));
     }
+  });
+
+  // 5. Apensos sem piloto válido e tipos desconhecidos vão ao final, com aviso
+  processosData.forEach((proc) => {
+    proc.problemaDeVinculo = getProblemaDeVinculo(proc, processosData);
+    if (proc.problemaDeVinculo) sortedForExport.push(proc);
   });
 
   return sortedForExport;
@@ -810,6 +817,14 @@ function renderProcessosExportModal(devedor) {
 }
 
 /**
+ * Texto do tipo do processo nas exportações, com o aviso, se houver.
+ */
+function getTipoParaExportacao(proc) {
+  const tipo = proc.tipoProcesso || "Não informado";
+  return proc.problemaDeVinculo ? `${tipo} (${proc.problemaDeVinculo})` : tipo;
+}
+
+/**
  * Exporta a lista de processos de um devedor para um arquivo CSV.
  * @param {object} devedor - O objeto do devedor.
  */
@@ -836,7 +851,7 @@ async function exportProcessosToCSV(devedor) {
       const numero = formatProcessoForDisplay(proc.numeroProcesso || "");
       const exequenteNome = proc.exequente?.nome || "Não informado";
       const exequente = `"${exequenteNome.replace(/"/g, '""')}"`;
-      const tipo = proc.tipoProcesso || "Não informado";
+      const tipo = getTipoParaExportacao(proc);
       const status = proc.status || "Não informado";
       const valor = (
         proc.valorDaDivida ||
@@ -844,7 +859,9 @@ async function exportProcessosToCSV(devedor) {
         0
       ).toLocaleString("pt-BR");
       const pilotoVinculado =
-        proc.tipoProcesso === "apenso" && currentPiloto
+        proc.tipoProcesso === "apenso" &&
+        !proc.problemaDeVinculo &&
+        currentPiloto
           ? formatProcessoForDisplay(currentPiloto)
           : "";
 
@@ -934,7 +951,7 @@ async function exportProcessosToPDF(devedor) {
               cellPadding: { left: proc.tipoProcesso === "apenso" ? 9 : 4 },
             },
           },
-          proc.tipoProcesso || "Não informado",
+          getTipoParaExportacao(proc),
           proc.status || "Não informado",
           (proc.valorDaDivida || proc.valorAtual?.valor || 0).toLocaleString(
             "pt-BR",

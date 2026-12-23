@@ -306,3 +306,21 @@ export function loadImageAsBase64(url) {
     xhr.send();
   });
 }
+
+/**
+ * Informa por que um processo não tem lugar na lista do devedor: apenso sem
+ * piloto válido ou tipo desconhecido. Regra única, usada na lista e nas
+ * exportações.
+ * @param {object} processo - O processo a conferir.
+ * @param {object[]} processosDoDevedor - Todos os processos do mesmo devedor.
+ * @returns {string} O problema, ou texto vazio se não houver.
+ */
+export function getProblemaDeVinculo(processo, processosDoDevedor) {
+  const tipo = processo.tipoProcesso;
+  if (tipo === "piloto" || tipo === "autônomo") return "";
+  if (tipo !== "apenso") return "tipo inválido";
+  const temPiloto = processosDoDevedor.some(
+    (p) => p.id === processo.processoPilotoId && p.tipoProcesso === "piloto"
+  );
+  return temPiloto ? "" : "sem piloto válido";
+}

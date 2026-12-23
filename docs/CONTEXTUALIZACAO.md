@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas e consulta dos processos no banco).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco e apensos sem piloto válido).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -36,12 +36,14 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 ### 3.1 Processos (`processos.js`)
 - Número com 20 dígitos e exequente são obrigatórios. Número repetido é recusado no cadastro, mas não na edição.
 - Apenso exige um piloto do **mesmo devedor e do mesmo exequente**, conferido no banco ao salvar. O app não confere se o piloto está suspenso (muda no P13) nem a fase e a classe, que ficam a critério do usuário.
+- **O piloto com apensos não muda de tipo.** Para trocar o piloto, promove-se um apenso; para desfazer o grupo, desapensam-se todos.
+- **Apenso sem piloto válido** (inexistente, que deixou de ser piloto ou de outro devedor) e **tipo inválido:** aparecem no topo da lista, em "Processos a corrigir", e ao final do CSV e do PDF, com indicação. A correção é manual, pela edição.
 - **Status:** Ativo, Suspenso, Baixado ou Extinto. Sem status gravado, o app exibe Ativo.
 - **Status inicial do apenso:** Baixado na importação em lote; Ativo, por padrão, no formulário (muda no P12).
 - **Motivo da suspensão:** só é gravado quando o status é Suspenso; o preenchimento é opcional (muda no P14). Os motivos são cadastrados em Configurações.
 - **Suspender ou reativar o piloto não altera os apensos.** É intencional: eles já estão baixados.
 - **Ordem da lista:** por exequente; em cada um, primeiro o piloto, com os apensos recolhidos, e depois os autônomos. É a ordem desejada.
-- **Promover a piloto** (apenso ou autônomo): o escolhido vira piloto, Ativo e sem motivo de suspensão; o antigo piloto e os demais apensos passam a apensos dele, tudo numa só gravação. O antigo piloto mantém o status que tinha (muda no P15).
+- **Promover a piloto** (apenso ou autônomo): o escolhido vira piloto, Ativo e sem motivo de suspensão; o antigo piloto e os demais apensos passam a apensos dele, tudo numa só gravação. O antigo piloto mantém o status que tinha (muda no P15). Sem piloto válido, só o escolhido é alterado.
 - **Desapensar:** o apenso vira autônomo e mantém o status que tinha (muda no P15).
 
 ### 3.2 Valor da dívida
@@ -86,12 +88,15 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 ### 3.7 Importação em lote (`importacao.js`)
 - Cola-se uma tabela com processo, exequente, tipo, valor e CDAs.
 - O apenso é ligado ao **último piloto que aparece acima dele** na planilha.
-- O tipo "autônomo" precisa estar escrito com acento.
+- O tipo "autônomo" precisa estar escrito com acento; tipo inválido é recusado.
+- O app não confere se o apenso e o piloto têm o mesmo exequente.
 - Se o processo já existe **no mesmo devedor**, o app pergunta se deve substituir ou manter; a resposta vale para toda a lista. Número já cadastrado em outro devedor não é detectado.
+- **Ao substituir:** o apenso passa ao piloto acima dele; se não houver, conserva o que tem. O piloto que deixaria apensos soltos não é substituído.
+- **Ao manter:** se o "piloto" da planilha não for piloto no sistema, os apensos novos abaixo dele não são importados.
 
 ### 3.8 Exclusões
 - **Devedor:** apaga processos e acessórios, mas não a demanda estrutural nem os arquivos no Storage (muda no P8).
-- **Processo:** se for piloto, apaga também os apensos, com alerta. Não apaga os acessórios (muda no P8).
+- **Processo:** se for piloto, apaga também os seus apensos (só os do mesmo devedor), com alerta. Não apaga os acessórios (muda no P8).
 - **Evento de demanda:** apaga também o anexo e o ato vinculado.
 
 ## 4. Telas
@@ -224,6 +229,7 @@ Uma pasta nova no Storage também precisa constar das regras do Storage.
 | Conversão para a hora local ao editar audiência (`renderAudienciaFormModal`) | `toISOString` sozinho dá a hora universal, e cada edição somava 3 horas ao horário |
 | `escaparTexto` nos campos de texto dos formulários (`utils.js`) | Sem ela, as aspas duplas cortam o texto, e salvar grava o texto incompleto. Usar em todo campo novo, só ao montar a tela, nunca ao gravar |
 | Leitura do processo no servidor antes de promover, desapensar, apensar ou salvar audiência (`buscarProcesso`, em `processos.js`) | O processo pode ser aberto por qualquer caminho e alterado por outra pessoa. Uma lista em memória já causou falhas e pilotos de outro devedor |
+| Conferência do tipo e do devedor ao buscar os apensos de um piloto (`buscarApensosDoPiloto`, em `processos.js`) | Há autônomos que guardam um vínculo antigo em `processoPilotoId`, gravado pela importação; sem ela, seriam excluídos com o piloto |
 | `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
 | Desligar as escutas em `navigation.js` (`unsubscribeAllListeners`) e de novo antes de criar outra | Evita escutas duplicadas. Em Demandas e Investigação, desliga também os cliques, que ficam na página inteira e usam nomes de ação iguais |
 | Mesmo desligamento ao abrir a página do devedor (`devedores.js`) | Ela não passa por `navigateTo`; sem isso, a tela podia voltar sozinha para Demandas e apagar o que se digitava |
