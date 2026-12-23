@@ -7,6 +7,7 @@ import { db, auth } from "./firebase.js";
 import { contentArea, pageTitle } from "./ui.js";
 import * as state from "./state.js";
 import { formatProcessoForDisplay } from "./utils.js";
+import { buscarApensosDoPiloto } from "./processos.js";
 
 /**
  * Renderiza a página de Importação em Lote.
@@ -94,7 +95,10 @@ async function handleProcessarImportacao() {
       .where("numeroProcesso", "in", chunk)
       .get();
     processosExistentesSnapshot.forEach((doc) => {
-      processosExistentesMap.set(doc.data().numeroProcesso, doc.id);
+      processosExistentesMap.set(doc.data().numeroProcesso, {
+        id: doc.id,
+        ...doc.data(),
+      });
     });
   }
 
@@ -113,7 +117,7 @@ async function handleProcessarImportacao() {
   processarBtn.textContent = "Processando...";
   const resultadosLog = [];
   const processosParaCriar = [];
-  const processosParaAtualizar = [];
+  let processosParaAtualizar = [];
   let ultimoPilotoId = null;
 
   for (const [index, linha] of linhas.entries()) {
@@ -177,28 +181,73 @@ async function handleProcessarImportacao() {
       // Os campos 'status' e 'processoPilotoId' são definidos abaixo
     };
 
+    const existente = processosExistentesMap.get(numeroProcesso);
+    const manterExistente = existente && importMode === "manter";
+    if (
+      !manterExistente &&
+      !["piloto", "apenso", "autônomo"].includes(tipoProcesso)
+    ) {
+      resultadosLog.push({
+        type: "error",
+        message: `Linha ${
+          index + 1
+        } (${numeroProcessoRaw}): Tipo "${tipoProcessoRaw}" inválido. Pulando.`,
+      });
+      continue;
+    }
+
     // ===== LÓGICA CONDICIONAL DE AÇÃO =====
-    if (processosExistentesMap.has(numeroProcesso)) {
+    if (existente) {
       if (importMode === "substituir") {
-        const idExistente = processosExistentesMap.get(numeroProcesso);
-        processosParaAtualizar.push({ id: idExistente, data: processoData });
-        resultadosLog.push({
+        if (tipoProcesso !== "apenso") {
+          processoData.processoPilotoId = null;
+        } else if (ultimoPilotoId && ultimoPilotoId !== existente.id) {
+          processoData.processoPilotoId = ultimoPilotoId;
+        } else if (existente.tipoProcesso !== "apenso") {
+          // Quem já é apenso conserva o piloto que tem; os demais não têm um.
+          resultadosLog.push({
+            type: "error",
+            message: `Linha ${
+              index + 1
+            } (${numeroProcessoRaw}): Apenso encontrado sem um Piloto anterior. Pulando.`,
+          });
+          continue;
+        }
+        const log = {
           type: "success",
           message: `Linha ${index + 1}: ${formatProcessoForDisplay(
             numeroProcesso
           )} marcado para SUBSTITUIÇÃO.`,
+        };
+        processosParaAtualizar.push({
+          id: existente.id,
+          data: processoData,
+          deixaDeSerPiloto:
+            existente.tipoProcesso === "piloto" && tipoProcesso !== "piloto",
+          linha: index + 1,
+          log,
         });
+        resultadosLog.push(log);
       } else {
+        const naoEhPiloto =
+          tipoProcesso === "piloto" && existente.tipoProcesso !== "piloto";
         resultadosLog.push({
-          type: "info",
+          type: naoEhPiloto ? "error" : "info",
           message: `Linha ${index + 1}: ${formatProcessoForDisplay(
             numeroProcesso
-          )} MANTIDO (ignorado).`,
+          )} MANTIDO (ignorado).${
+            naoEhPiloto
+              ? " No sistema, ele não é piloto: os apensos novos abaixo dele não serão importados."
+              : ""
+          }`,
         });
       }
       // Importante: atualiza o último piloto, mesmo se estiver mantendo
       if (tipoProcesso === "piloto") {
-        ultimoPilotoId = processosExistentesMap.get(numeroProcesso);
+        ultimoPilotoId =
+          manterExistente && existente.tipoProcesso !== "piloto"
+            ? null
+            : existente.id;
       }
       continue;
     }
@@ -221,18 +270,10 @@ async function handleProcessarImportacao() {
       processoData.status = "Baixado";
       processoData.processoPilotoId = ultimoPilotoId;
       processoData.id = db.collection("processos").doc().id;
-    } else if (tipoProcesso === "autônomo") {
+    } else {
       processoData.status = "Ativo";
       ultimoPilotoId = null;
       processoData.id = db.collection("processos").doc().id;
-    } else {
-      resultadosLog.push({
-        type: "error",
-        message: `Linha ${
-          index + 1
-        } (${numeroProcessoRaw}): Tipo "${tipoProcessoRaw}" inválido. Pulando.`,
-      });
-      continue;
     }
     processosParaCriar.push(processoData);
     resultadosLog.push({
@@ -241,6 +282,40 @@ async function handleProcessarImportacao() {
         numeroProcesso
       )} validado para CRIAÇÃO.`,
     });
+  }
+
+  // Um piloto só muda de tipo se nenhum apenso ficar ligado a ele.
+  try {
+    for (const item of processosParaAtualizar.filter(
+      (p) => p.deixaDeSerPiloto
+    )) {
+      const apensos = await buscarApensosDoPiloto(item.id, devedorId);
+      const restantes = apensos.filter((apenso) => {
+        const novo = processosParaAtualizar.find((p) => p.id === apenso.id);
+        return (
+          !novo ||
+          (novo.data.tipoProcesso === "apenso" &&
+            (novo.data.processoPilotoId || item.id) === item.id)
+        );
+      });
+      if (restantes.length > 0) {
+        item.recusado = true;
+        item.log.type = "error";
+        item.log.message = `Linha ${item.linha}: ${formatProcessoForDisplay(
+          item.data.numeroProcesso
+        )} NÃO SUBSTITUÍDO. Ele é piloto de ${
+          restantes.length
+        } apenso(s) que ficariam sem piloto.`;
+      }
+    }
+    processosParaAtualizar = processosParaAtualizar.filter((p) => !p.recusado);
+  } catch (error) {
+    console.error("Erro ao conferir os apensos:", error);
+    resultsContainer.innerHTML =
+      '<div class="result-line error">Erro de comunicação com o banco de dados. Nada foi importado.</div>';
+    processarBtn.disabled = false;
+    processarBtn.textContent = "Processar e Importar";
+    return;
   }
 
   if (processosParaCriar.length > 0 || processosParaAtualizar.length > 0) {
