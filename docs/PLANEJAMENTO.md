@@ -13,10 +13,14 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 3: erros que atrapalham o uso
 
-### P33. Janelas maiores que a tela
-**Hoje:** na janela de encaminhamento das demandas, o botão "Salvar" fica fora da tela quando a área útil do navegador é baixa. A janela tem cerca de 780 pixels de altura e não permite rolagem; com 650 pixels, comum em notebooks, o botão não pode ser clicado. Reduzir o zoom do navegador contorna. Reproduzido em 22/12/2026, também nas janelas de incidente e de evento.
-**Objetivo:** permitir rolagem dentro da janela quando ela não couber na tela. Verificar as demais janelas.
-**Onde:** `style.css` (`.modal-overlay` e `.modal-content`); `demandasEstruturais.js` (`renderEncaminhamentoModal`, `renderEventoModal`); `configuracoes.js` (`renderIncidenteFormModal`).
+### P38. Topo das janelas: "x" e título fixos
+**Hoje:** o botão "Fechar" fica no fim da janela, e o título e os ícones somem quando ela rola. Nas janelas de Processos, Tarefas e incidentes, clicar fora fecha a janela sem aviso, e o que foi digitado se perde; nas de Demandas e Investigação, o clique fora não faz nada.
+**Decidido:**
+- topo fixo em todas as janelas: título à esquerda; à direita, os ícones que houver e, por último e um pouco afastado, o "x". O conteúdo rola por baixo;
+- janela só de leitura: o "x" substitui o botão "Fechar", e o clique fora também fecha;
+- janela de preenchimento: "Salvar" e "Cancelar" continuam no fim, sem serem fixos, e o "x" equivale a "Cancelar". O clique fora não fecha. Se algo tiver sido alterado, "x" e "Cancelar" perguntam antes de descartar.
+
+**Onde:** `style.css` e todas as funções que criam `.modal-overlay` (cerca de 27, em 7 módulos). Preferir uma função única em `ui.js`.
 
 ### P34. Motivo da falha no login
 **Hoje:** o app mostra "E-mail ou senha incorretos." para qualquer falha de login, inclusive falta de conexão, conta desativada ou bloqueio temporário por excesso de tentativas. Constatado em 22/12/2026.

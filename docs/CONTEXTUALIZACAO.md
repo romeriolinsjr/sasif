@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos e telas conforme o perfil).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil e rolagem das janelas).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -120,6 +120,8 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 | Configurações | Exequentes, motivos de suspensão, incidentes, importação em lote e, só para administrador, gerenciamento de dados. Oculta para o perfil `consulta` |
 
 **Página do processo:** dados, valor e histórico, corresponsáveis, constrições, audiências, incidentes (consulta, edição e exclusão; o cadastro é em Configurações) e anexos.
+
+**Janelas:** a que não cabe na tela rola inteira, por dentro, pela regra única de `.modal-content` (`style.css`). Os botões do fim não são fixos (ver P38).
 
 **Busca global** (a partir de três caracteres): razão social e nome fantasia (qualquer trecho), número de processo e de incidente (pelo início) e CDA (número completo). Não procura CNPJ, corresponsável nem Investigação Fiscal.
 
