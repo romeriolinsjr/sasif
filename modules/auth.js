@@ -4,7 +4,7 @@
 // ==================================================================
 
 import { auth } from "./firebase.js"; // Importa a instância de autenticação do Firebase
-import { appContainer, loginContainer, showToast } from "./ui.js";
+import { appContainer, loginContainer } from "./ui.js";
 import { initApp } from "./main.js";
 
 /**
@@ -35,51 +35,102 @@ export function renderLoginForm() {
     .addEventListener("click", handlePasswordResetRequest);
 }
 
+/** Mensagem das falhas que não dependem de o e-mail estar cadastrado. */
+function explicarFalha(error, mensagemGeral, sugestao = "") {
+  switch (error.code) {
+    case "auth/invalid-email":
+      return "Digite um e-mail válido.";
+    case "auth/network-request-failed":
+      return "Sem conexão com a internet. Verifique a rede e tente novamente.";
+    case "auth/too-many-requests":
+      return `Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente${sugestao}.`;
+    default:
+      return `${mensagemGeral} (Código: ${error.code || "desconhecido"})`;
+  }
+}
+
+function mostrarMensagem(texto, cor = "var(--cor-erro)") {
+  // Só na tela de login: as janelas do app usam o mesmo identificador.
+  const errorMessage = loginContainer.querySelector("#error-message");
+  if (!errorMessage) return;
+  errorMessage.textContent = texto;
+  errorMessage.style.color = cor;
+}
+
 /**
  * Realiza o processo de login do usuário.
  */
-export function handleLogin() {
+export async function handleLogin() {
   const email = document.getElementById("email").value;
   const password = document.getElementById("password").value;
-  const errorMessage = document.getElementById("error-message");
+  const loginButton = document.getElementById("login-btn");
   if (!email || !password) {
-    errorMessage.textContent = "Por favor, preencha e-mail e senha.";
+    mostrarMensagem("Por favor, preencha e-mail e senha.");
     return;
   }
-  auth.signInWithEmailAndPassword(email, password).catch((error) => {
-    errorMessage.textContent = "E-mail ou senha incorretos.";
-  });
+  mostrarMensagem("");
+  loginButton.disabled = true;
+  loginButton.textContent = "Entrando...";
+  try {
+    await auth.signInWithEmailAndPassword(email, password);
+  } catch (error) {
+    // Uma só mensagem: o Firebase informa a conta desativada mesmo com a senha
+    // errada, e distinguir os casos revelaria que o e-mail está cadastrado.
+    const naoRevelar = [
+      "auth/wrong-password",
+      "auth/user-not-found",
+      "auth/invalid-login-credentials",
+      "auth/invalid-credential",
+      "auth/user-disabled",
+    ].includes(error.code);
+    if (!naoRevelar) console.error("Erro no login:", error);
+    mostrarMensagem(
+      naoRevelar
+        ? "E-mail ou senha incorretos. Se estiverem certos, a conta pode estar desativada: procure o administrador."
+        : explicarFalha(
+            error,
+            "Não foi possível entrar. Tente novamente.",
+            ", ou redefina a senha"
+          )
+    );
+    loginButton.disabled = false;
+    loginButton.textContent = "Entrar";
+  }
 }
 
 /**
  * Lida com o pedido de redefinição de senha.
  */
-export function handlePasswordResetRequest(event) {
+export async function handlePasswordResetRequest(event) {
   event.preventDefault();
   const email = document.getElementById("email").value;
-  const errorMessage = document.getElementById("error-message");
-
   if (!email) {
-    errorMessage.textContent =
-      "Por favor, digite seu e-mail no campo acima para redefinir a senha.";
+    mostrarMensagem(
+      "Por favor, digite seu e-mail no campo acima para redefinir a senha."
+    );
+    return;
+  }
+  // O Firebase pode tratar o e-mail mal escrito como não cadastrado.
+  if (!document.getElementById("email").checkValidity()) {
+    mostrarMensagem("Digite um e-mail válido.");
     return;
   }
 
-  auth
-    .sendPasswordResetEmail(email)
-    .then(() => {
-      showToast("E-mail de redefinição de senha enviado com sucesso!");
-      errorMessage.textContent =
-        "Verifique sua caixa de entrada para o link de redefinição.";
-      errorMessage.style.color = "var(--cor-sucesso)";
-    })
-    .catch((error) => {
+  mostrarMensagem("");
+  try {
+    await auth.sendPasswordResetEmail(email);
+  } catch (error) {
+    // Conta inexistente ou desativada recebe a mesma resposta das demais.
+    if (!["auth/user-not-found", "auth/user-disabled"].includes(error.code)) {
       console.error("Erro ao enviar e-mail de redefinição:", error);
-      if (error.code === "auth/user-not-found") {
-        errorMessage.textContent = "Nenhum usuário encontrado com este e-mail.";
-      } else {
-        errorMessage.textContent = "Ocorreu um erro ao tentar enviar o e-mail.";
-      }
-      errorMessage.style.color = "var(--cor-erro)";
-    });
+      mostrarMensagem(
+        explicarFalha(error, "Não foi possível enviar o e-mail. Tente novamente.")
+      );
+      return;
+    }
+  }
+  mostrarMensagem(
+    "Se este e-mail estiver cadastrado, você receberá um link para redefinir a senha.",
+    "var(--cor-sucesso)"
+  );
 }
