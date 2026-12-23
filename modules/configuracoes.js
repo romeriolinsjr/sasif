@@ -940,14 +940,14 @@ function renderExequentesList(exequentes) {
   }
   let tableHTML = `<table class="data-table"><thead><tr><th class="number-cell">#</th><th>Nome</th><th>CNPJ</th><th class="actions-cell">Ações</th></tr></thead><tbody>`;
   exequentes.forEach((exequente, index) => {
-    tableHTML += `<tr data-id="${exequente.id}"><td class="number-cell">${
+    tableHTML += `<tr data-id="${escaparTexto(exequente.id)}"><td class="number-cell">${
       index + 1
-    }</td><td>${exequente.nome}</td><td>${formatCNPJForDisplay(
+    }</td><td>${escaparTexto(exequente.nome)}</td><td>${escaparTexto(formatCNPJForDisplay(
       exequente.cnpj
-    )}</td><td class="actions-cell"><button class="action-icon icon-edit" title="Editar" data-id="${
-      exequente.id
+    ))}</td><td class="actions-cell"><button class="action-icon icon-edit" title="Editar" data-id="${
+      escaparTexto(exequente.id)
     }"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-id="${
-      exequente.id
+      escaparTexto(exequente.id)
     }"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td></tr>`;
   });
   tableHTML += `</tbody></table>`;
@@ -966,7 +966,7 @@ function renderExequenteForm(exequente = null) {
   contentArea.innerHTML = `<div class="form-container"><div class="form-group"><label for="nome">Nome (Obrigatório)</label><input type="text" id="nome" value="${
     isEditing ? escaparTexto(exequente.nome) : ""
   }" required></div><div class="form-group"><label for="cnpj">CNPJ</label><input type="text" id="cnpj" value="${
-    isEditing ? formatCNPJForDisplay(exequente.cnpj) : ""
+    isEditing ? escaparTexto(formatCNPJForDisplay(exequente.cnpj)) : ""
   }" ></div><div id="error-message"></div><div class="form-buttons"><button id="save-exequente-btn" class="btn-primary">Salvar</button><button id="cancel-btn">Cancelar</button></div></div>`;
   document
     .getElementById("cnpj")
@@ -1060,7 +1060,7 @@ function renderMotivosList(motivos) {
   }
   let tableHTML = `<table class="data-table"><thead><tr><th>Descrição do Motivo</th><th class="actions-cell">Ações</th></tr></thead><tbody>`;
   motivos.forEach((motivo) => {
-    tableHTML += `<tr data-id="${motivo.id}"><td>${motivo.descricao}</td><td class="actions-cell"><button class="action-icon icon-edit" title="Editar" data-id="${motivo.id}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-id="${motivo.id}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td></tr>`;
+    tableHTML += `<tr data-id="${escaparTexto(motivo.id)}"><td>${escaparTexto(motivo.descricao)}</td><td class="actions-cell"><button class="action-icon icon-edit" title="Editar" data-id="${escaparTexto(motivo.id)}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-id="${escaparTexto(motivo.id)}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td></tr>`;
   });
   tableHTML += `</tbody></table>`;
   container.innerHTML = tableHTML;
@@ -1159,9 +1159,9 @@ export function renderIncidenteFormModal(incidente = null) {
     .sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial))
     .map(
       (d) =>
-        `<option value="${d.id}" ${
+        `<option value="${escaparTexto(d.id)}" ${
           isEditing && incidente.devedorId === d.id ? "selected" : ""
-        }>${d.razaoSocial}</option>`
+        }>${escaparTexto(d.razaoSocial)}</option>`
     )
     .join("");
   const modalOverlay = document.createElement("div");
@@ -1174,12 +1174,12 @@ export function renderIncidenteFormModal(incidente = null) {
             }><option value="">Selecione...</option>${devedorOptions}</select></div>
             <div class="form-group"><label for="incidente-numero">Nº do Incidente (Obrigatório)</label><input type="text" id="incidente-numero" placeholder="Formato: 0000000-00.0000.0.00.0000" value="${
               isEditing
-                ? formatProcessoForDisplay(incidente.numeroIncidente)
+                ? escaparTexto(formatProcessoForDisplay(incidente.numeroIncidente))
                 : ""
             }" required></div>
             <div class="form-group"><label for="incidente-processo-principal">Nº do Processo Principal (Obrigatório)</label><input type="text" id="incidente-processo-principal" placeholder="Formato: 0000000-00.0000.0.00.0000" value="${
               isEditing
-                ? formatProcessoForDisplay(incidente.numeroProcessoPrincipal)
+                ? escaparTexto(formatProcessoForDisplay(incidente.numeroProcessoPrincipal))
                 : ""
             }" required></div>
             <div class="form-group"><label for="incidente-descricao">Descrição (Obrigatório)</label><textarea id="incidente-descricao" rows="4" required>${
@@ -1321,16 +1321,16 @@ function renderTodosIncidentesList(incidentes) {
     }
     // --- FIM DA CORREÇÃO ---
 
-    tableHTML += `<tr data-id="${item.id}" data-descricao="${escaparTexto(
+    tableHTML += `<tr data-id="${escaparTexto(item.id)}" data-descricao="${escaparTexto(
       item.descricao
-    )}"><td><a href="#" class="view-processo-link" data-action="view-details">${formatProcessoForDisplay(
+    )}"><td><a href="#" class="view-processo-link" data-action="view-details">${escaparTexto(formatProcessoForDisplay(
       item.numeroIncidente
-    )}</a></td><td>${formatProcessoForDisplay(
+    ))}</a></td><td>${escaparTexto(formatProcessoForDisplay(
       item.numeroProcessoPrincipal
-    )}</td><td>${
-      devedor ? devedor.razaoSocial : "N/I"
+    ))}</td><td>${
+      devedor ? escaparTexto(devedor.razaoSocial) : "N/I"
     }</td><td><span class="status-badge ${statusClass}">${statusText}</span></td><td class="actions-cell"><button class="action-icon icon-edit" title="Editar"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-id="${
-      item.id
+      escaparTexto(item.id)
     }"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td></tr>`;
   });
   tableHTML += `</tbody></table>`;

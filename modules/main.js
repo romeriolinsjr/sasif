@@ -15,7 +15,11 @@ import {
   setupSidebarListener,
 } from "./ui.js";
 import * as state from "./state.js";
-import { formatCNPJForDisplay, formatProcessoForDisplay } from "./utils.js";
+import {
+  escaparTexto,
+  formatCNPJForDisplay,
+  formatProcessoForDisplay,
+} from "./utils.js";
 import { showDevedorPage } from "./devedores.js";
 
 /**
@@ -196,10 +200,10 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
       const item = document.createElement("div");
       item.className = "search-result-item";
       item.innerHTML = `<span class="search-result-title">${
-        devedor.razaoSocial
-      }</span><span class="search-result-subtitle">${formatCNPJForDisplay(
+        escaparTexto(devedor.razaoSocial)
+      }</span><span class="search-result-subtitle">${escaparTexto(formatCNPJForDisplay(
         devedor.cnpj
-      )}</span>`;
+      ))}</span>`;
       item.addEventListener("click", () => {
         showDevedorPage(devedor.id);
         searchInput.value = "";
@@ -230,14 +234,14 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
       );
       const item = document.createElement("div");
       item.className = "search-result-item";
-      item.innerHTML = `<span class="search-result-title">${formatProcessoForDisplay(
+      item.innerHTML = `<span class="search-result-title">${escaparTexto(formatProcessoForDisplay(
         processo.numeroProcesso || processo.numeroIncidente
-      )} ${
+      ))} ${
         processo.isIncidente
           ? '<span class="status-badge" style="background-color:#6a1b9a; font-size:10px;">Incidente</span>'
           : ""
       }</span><span class="search-result-subtitle">Devedor: ${
-        devedor ? devedor.razaoSocial : "N/A"
+        devedor ? escaparTexto(devedor.razaoSocial) : "N/A"
       }</span>`;
       item.addEventListener("click", async () => {
         searchInput.value = "";

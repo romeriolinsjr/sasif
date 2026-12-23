@@ -24,8 +24,9 @@ export function getSafeDate(firestoreDate) {
 
 /**
  * Prepara um texto do banco para entrar no HTML, em campos, atributos e
- * conteúdo. Sem isso, as aspas duplas cortam o texto do campo, e salvar grava
- * o texto incompleto. Usar só ao montar a tela, nunca ao gravar.
+ * conteúdo, exatamente como foi digitado. Sem isso, as aspas duplas cortam o
+ * texto do campo, e salvar grava o texto incompleto. Usar em todo texto exibido,
+ * só ao montar a tela, nunca ao gravar.
  * @param {*} texto O texto como está no banco.
  * @returns {string} O texto preparado; vazio se não houver texto.
  */
@@ -36,6 +37,18 @@ export function escaparTexto(texto) {
     .replace(/'/g, "&#39;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+/**
+ * Monta o atributo "href" do link de um anexo. Só aceita endereços da internet;
+ * qualquer outro fica sem o atributo, e o link não abre.
+ * @param {string} endereco O endereço gravado no banco.
+ * @returns {string} O atributo pronto; vazio se o endereço não servir.
+ */
+export function hrefDoAnexo(endereco) {
+  return /^https?:\/\//i.test(endereco || "")
+    ? `href="${escaparTexto(endereco)}"`
+    : "";
 }
 
 /**

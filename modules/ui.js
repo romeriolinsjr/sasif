@@ -4,6 +4,7 @@
 // ==================================================================
 
 import { navigateTo } from "./navigation.js";
+import { escaparTexto } from "./utils.js";
 
 // --- Referências aos Elementos DOM Principais ---
 export const appContainer = document.getElementById("app-container");
@@ -134,10 +135,10 @@ export function renderReadOnlyTextModal(title, content) {
 
   modalOverlay.innerHTML = `
         <div class="modal-content">
-            <h3>${title}</h3>
+            <h3>${escaparTexto(title)}</h3>
             <div class="readonly-textarea">${
               content
-                ? content.replace(/\n/g, "<br>")
+                ? escaparTexto(content).replace(/\n/g, "<br>")
                 : "Nenhuma informação cadastrada."
             }</div>
             <div class="form-buttons" style="justify-content: flex-end; margin-top: 20px;">

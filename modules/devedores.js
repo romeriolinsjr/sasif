@@ -197,31 +197,31 @@ function renderDevedoresList(devedores) {
 
   devedores.forEach((devedor, index) => {
     const analise = getAnaliseStatus(devedor);
-    let statusCellHTML = `<td class="clickable-status" data-action="registrar-analise" data-id="${devedor.id}" title="Clique para registrar a análise hoje"><span class="status-dot ${analise.status}"></span>${analise.text}</td>`;
+    let statusCellHTML = `<td class="clickable-status" data-action="registrar-analise" data-id="${escaparTexto(devedor.id)}" title="Clique para registrar a análise hoje"><span class="status-dot ${analise.status}"></span>${analise.text}</td>`;
 
     if (analise.status === "status-ok") {
       statusCellHTML = `<td><span class="status-dot ${analise.status}"></span>${analise.text}</td>`;
     }
 
-    tableHTML += `<tr data-id="${devedor.id}" class="clickable-row">
+    tableHTML += `<tr data-id="${escaparTexto(devedor.id)}" class="clickable-row">
             <td class="number-cell">${index + 1}</td>
-            <td>${devedor.razaoSocial}</td>
-            <td>${formatCNPJForDisplay(devedor.cnpj)}</td>
-            <td class="level-${devedor.nivelPrioridade}">Nível ${
-      devedor.nivelPrioridade
+            <td>${escaparTexto(devedor.razaoSocial)}</td>
+            <td>${escaparTexto(formatCNPJForDisplay(devedor.cnpj))}</td>
+            <td class="level-${escaparTexto(devedor.nivelPrioridade)}">Nível ${
+      escaparTexto(devedor.nivelPrioridade)
     }</td>
             ${statusCellHTML}
             <td class="actions-cell">
                 <button class="action-icon icon-analise" title="Registrar Análise de Hoje" data-id="${
-                  devedor.id
+                  escaparTexto(devedor.id)
                 }" data-action="registrar-analise">
                     <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
                 </button>
                 <button class="action-icon icon-edit" title="Editar Devedor" data-id="${
-                  devedor.id
+                  escaparTexto(devedor.id)
                 }" data-action="edit"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
                 <button class="action-icon icon-delete" title="Excluir Devedor" data-id="${
-                  devedor.id
+                  escaparTexto(devedor.id)
                 }" data-action="delete"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
             </td>
         </tr>`;
@@ -334,9 +334,9 @@ function renderDevedorForm(devedor = null) {
   const observacoes = isEditing ? devedor.observacoes : "";
 
   contentArea.innerHTML = `
-        <div class="form-container" data-id="${isEditing ? devedor.id : ""}">
+        <div class="form-container" data-id="${isEditing ? escaparTexto(devedor.id) : ""}">
             <div class="form-group"><label for="razao-social">Razão Social (Obrigatório)</label><input type="text" id="razao-social" value="${escaparTexto(razaoSocial)}" required></div>
-            <div class="form-group"><label for="cnpj">CNPJ (Obrigatório)</label><input type="text" id="cnpj" value="${cnpj}" required></div>
+            <div class="form-group"><label for="cnpj">CNPJ (Obrigatório)</label><input type="text" id="cnpj" value="${escaparTexto(cnpj)}" required></div>
             <div class="form-group"><label for="nome-fantasia">Nome Fantasia</label><input type="text" id="nome-fantasia" value="${escaparTexto(nomeFantasia)}"></div>
             <div class="form-group"><label for="nivel-prioridade">Nível de Prioridade</label><select id="nivel-prioridade"><option value="1">Nível 1 (30 dias)</option><option value="2">Nível 2 (45 dias)</option><option value="3">Nível 3 (60 dias)</option></select></div>
             <div class="form-group"><label for="observacoes">Observações</label><textarea id="observacoes">${escaparTexto(observacoes)}</textarea></div>
@@ -465,12 +465,12 @@ export async function renderDevedorDetailPage(devedorId) {
 
     contentArea.innerHTML = `
             <div class="detail-header-card">
-                <p><strong>CNPJ:</strong> ${formatCNPJForDisplay(
+                <p><strong>CNPJ:</strong> ${escaparTexto(formatCNPJForDisplay(
                   devedor.cnpj
-                )}</p>
+                ))}</p>
                 ${
                   devedor.nomeFantasia
-                    ? `<p><strong>Nome Fantasia:</strong> ${devedor.nomeFantasia}</p>`
+                    ? `<p><strong>Nome Fantasia:</strong> ${escaparTexto(devedor.nomeFantasia)}</p>`
                     : ""
                 }
                 ${alertaIncidenteHTML}
@@ -478,7 +478,7 @@ export async function renderDevedorDetailPage(devedorId) {
             <div id="resumo-financeiro-container"></div>
             ${
               devedor.observacoes
-                ? `<div class="detail-card"><h3>Observações sobre o Devedor</h3><div class="detail-full-width"><p>${devedor.observacoes.replace(
+                ? `<div class="detail-card"><h3>Observações sobre o Devedor</h3><div class="detail-full-width"><p>${escaparTexto(devedor.observacoes).replace(
                     /\n/g,
                     "<br>"
                   )}</p></div></div>`
@@ -573,17 +573,17 @@ async function renderDevedorIncidentesModal(devedorId) {
 
     let contentHTML = "";
     for (const processoPrincipal in incidentesAgrupados) {
-      contentHTML += `<h4 style="margin-top: 20px; padding-bottom: 5px; border-bottom: 1px solid #eee;">Processo Principal: ${formatProcessoForDisplay(
+      contentHTML += `<h4 style="margin-top: 20px; padding-bottom: 5px; border-bottom: 1px solid #eee;">Processo Principal: ${escaparTexto(formatProcessoForDisplay(
         processoPrincipal
-      )}</h4>`;
+      ))}</h4>`;
       incidentesAgrupados[processoPrincipal].forEach((item) => {
         contentHTML += `
                     <div style="padding: 10px 0; border-bottom: 1px solid #f5f5f5;">
-                        <p style="margin:0; font-weight: 500;"><strong>Incidente:</strong> ${formatProcessoForDisplay(
+                        <p style="margin:0; font-weight: 500;"><strong>Incidente:</strong> ${escaparTexto(formatProcessoForDisplay(
                           item.numeroIncidente
-                        )}</p>
+                        ))}</p>
                         <p style="margin:5px 0 0 0; white-space: pre-wrap;">${
-                          item.descricao
+                          escaparTexto(item.descricao)
                         }</p>
                     </div>`;
       });

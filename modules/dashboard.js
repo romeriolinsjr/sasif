@@ -11,6 +11,7 @@ import {
   getAnaliseStatus,
   formatProcessoForDisplay,
   getSafeDate,
+  escaparTexto,
 } from "./utils.js";
 import { navigateTo } from "./navigation.js";
 
@@ -183,12 +184,12 @@ function renderProximasDiligenciasWidget(diligencias) {
         "pt-BR"
       )}`;
       contentHTML += `<div class="analise-item" ${itemStyle} data-id="${
-        item.id
+        escaparTexto(item.id)
       }"><div class="analise-item-devedor">${
         isAtrasada
           ? '<span class="status-dot status-expired"></span>'
           : '<span class="status-dot status-warning"></span>'
-      } ${item.titulo} ${
+      } ${escaparTexto(item.titulo)} ${
         item.isRecorrente ? "(Recorrente)" : ""
       }</div><div class="analise-item-detalhes"><strong>${vencimentoLabel}</strong></div></div>`;
     });
@@ -242,14 +243,14 @@ function renderInvestigacoesWidget(investigacoes) {
         : item.faseAtual || "Indefinida";
       contentHTML += `
           <div class="analise-item" data-id="${
-            item.id
+            escaparTexto(item.id)
           }" title="Ir para a página de Investigação Fiscal">
-              <div class="analise-item-devedor"><span class="status-dot ${statusClass}" style="margin-right: 10px;"></span>${formatProcessoForDisplay(
+              <div class="analise-item-devedor"><span class="status-dot ${statusClass}" style="margin-right: 10px;"></span>${escaparTexto(formatProcessoForDisplay(
         item.numeroProcesso
-      )}</div>
+      ))}</div>
               <div class="analise-item-detalhes">
-                  <strong>Suscitado:</strong> ${item.suscitado} <br>
-                  <strong>Fase:</strong> ${faseDisplay} <br>
+                  <strong>Suscitado:</strong> ${escaparTexto(item.suscitado)} <br>
+                  <strong>Fase:</strong> ${escaparTexto(faseDisplay)} <br>
                   <strong>Prazo:</strong> ${prazoStatus}
               </div>
           </div>`;
@@ -291,19 +292,19 @@ function renderProximasAudienciasWidget(audiencias) {
       const devedorLabel =
         item.tipo === "investigacaoFiscal"
           ? `<span style="font-weight: normal;">IF: ${
-              item.razaoSocialDevedor || ""
+              escaparTexto(item.razaoSocialDevedor) || ""
             }</span>`
-          : item.razaoSocialDevedor;
+          : escaparTexto(item.razaoSocialDevedor);
       contentHTML += `
           <div class="audiencia-item ${dataObj < umaSemana ? "destaque" : ""}">
               <div class="audiencia-item-processo"><a href="#" class="view-processo-link" data-action="view-processo" data-id="${
-                item.processoId || ""
+                escaparTexto(item.processoId) || ""
               }" data-investigacao-id="${
-        item.investigacaoId || ""
-      }">${formatProcessoForDisplay(item.numeroProcesso)}</a></div>
+        escaparTexto(item.investigacaoId) || ""
+      }">${escaparTexto(formatProcessoForDisplay(item.numeroProcesso))}</a></div>
               <div class="audiencia-item-devedor">${devedorLabel}</div>
               <div class="audiencia-item-detalhes"><strong>Data:</strong> ${dataFormatada}<br><strong>Local:</strong> ${
-        item.local || "A definir"
+        escaparTexto(item.local) || "A definir"
       }</div>
           </div>`;
     });
@@ -353,7 +354,7 @@ function renderAnalisePendenteWidget(devedores) {
       '<p class="empty-list-message">Nenhuma análise pendente. Bom trabalho!</p>';
   } else {
     devedoresParaAnalise.forEach((item) => {
-      contentHTML += `<div class="analise-item" data-id="${item.id}" title="Ir para a lista de Grandes Devedores"><div class="analise-item-devedor"><span class="status-dot ${item.analise.status}" style="margin-right: 10px;"></span>${item.razaoSocial}</div></div>`;
+      contentHTML += `<div class="analise-item" data-id="${escaparTexto(item.id)}" title="Ir para a lista de Grandes Devedores"><div class="analise-item-devedor"><span class="status-dot ${item.analise.status}" style="margin-right: 10px;"></span>${escaparTexto(item.razaoSocial)}</div></div>`;
     });
   }
   container.innerHTML = `
