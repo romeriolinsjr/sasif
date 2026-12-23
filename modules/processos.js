@@ -447,11 +447,36 @@ export async function renderProcessoForm(devedorId, processo = null) {
     }
   }
 
+  // Status que o app trocou por "Baixado"; null se não houve troca automática.
+  let statusAntesDoApenso = null;
+
+  /**
+   * Ao escolher "Apenso", o status passa a "Baixado", salvo se for "Extinto".
+   * Se o usuário desistir do apenso, volta ao que era.
+   */
+  function ajustarStatusAoTipo() {
+    if (tipoProcessoSelect.value === "apenso") {
+      if (["Baixado", "Extinto"].includes(statusSelect.value)) return;
+      statusAntesDoApenso = statusSelect.value;
+      statusSelect.value = "Baixado";
+    } else if (statusAntesDoApenso !== null) {
+      statusSelect.value = statusAntesDoApenso;
+      statusAntesDoApenso = null;
+    }
+    toggleMotivoSelect();
+  }
+
   toggleMotivoSelect();
   togglePilotoSelect();
 
-  statusSelect.addEventListener("change", toggleMotivoSelect);
-  tipoProcessoSelect.addEventListener("change", togglePilotoSelect);
+  statusSelect.addEventListener("change", () => {
+    statusAntesDoApenso = null; // Vale a escolha do usuário.
+    toggleMotivoSelect();
+  });
+  tipoProcessoSelect.addEventListener("change", () => {
+    togglePilotoSelect();
+    ajustarStatusAoTipo();
+  });
   exequenteSelect.addEventListener("change", togglePilotoSelect);
 
   document

@@ -13,9 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 4: regras de negócio decididas
 
-### P12. Status inicial do apenso
-**Decidido:** ao escolher o tipo "Apenso" no formulário, o status muda sozinho para **Baixado**, com possibilidade de alteração.
-
 ### P13. Apensar a piloto suspenso
 **Decidido:** avisar que o piloto está suspenso e perguntar se o usuário deseja continuar. Não impedir.
 
@@ -27,6 +24,8 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 **Decidido:**
 - **desapensar:** o processo passa a autônomo e **Ativo**;
 - **trocar o piloto:** o antigo passa a apenso e **Baixado**, salvo se estiver **Extinto**, caso em que continua Extinto.
+
+**A alinhar:** se a mudança de um apenso já salvo para autônomo, feita pela edição, segue a regra de desapensar. Hoje, o status não muda.
 
 ### P16. Início da tarefa recorrente
 **Decidido:** a tarefa começa no **mês da data alvo**.
