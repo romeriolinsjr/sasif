@@ -156,7 +156,7 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
   }
 
   modalOverlay.innerHTML = `
-    <div class="modal-content modal-large modal-scrollable" data-id="${
+    <div class="modal-content modal-large" data-id="${
       isNew ? "" : escaparTexto(investigacao.id)
     }">
         ${headerHTML}

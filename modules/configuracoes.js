@@ -755,7 +755,7 @@ function abrirJanela({ titulo, paragrafos = [], conteudo = null, botoes }) {
     const overlay = document.createElement("div");
     overlay.className = "modal-overlay";
     overlay.innerHTML = `
-      <div class="modal-content modal-large modal-scrollable">
+      <div class="modal-content modal-large">
         <h3></h3>
         <div class="modal-body"></div>
         <div class="form-buttons" style="justify-content: flex-end; margin-top: 20px;"></div>

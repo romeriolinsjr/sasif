@@ -827,6 +827,8 @@ body {
   border-radius: 8px;
   width: 90%;
   max-width: 500px;
+  max-height: calc(100% - 40px); /* Não passa da altura da tela */
+  overflow-y: auto; /* Rola por dentro quando o conteúdo não cabe */
   box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
 }
 .modal-content.modal-large {
@@ -2190,15 +2192,8 @@ select.form-input[multiple] {
   gap: 8px;
 }
 
-/* --- AJUSTES PARA MODAL COM CONTEÚDO ROLÁVEL --- */
-.modal-content.modal-scrollable {
-  display: flex;
-  flex-direction: column;
-  max-height: 90vh; /* O modal nunca poderá ter mais que 90% da altura da tela */
-}
-
+/* --- PARTE CENTRAL DAS JANELAS COM CABEÇALHO --- */
 .modal-body {
-  overflow-y: auto; /* Apenas esta área do meio se torna rolável */
   padding: 16px 0; /* Espaçamento interno vertical */
 }
 
