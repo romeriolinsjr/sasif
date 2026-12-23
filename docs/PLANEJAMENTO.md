@@ -95,7 +95,12 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 **Fase 3 (objetivo principal): verificação das mudanças por um programa local**
 - O programa verifica no PJe os processos ajuizados, apensados, desapensados, suspensos e extintos, e o SASIF mostra as alterações pendentes na tela da fase 2.
 - **Não iniciar:** depende de autorização.
-- **A alinhar, depois da autorização:** a solução técnica; se a verificação é automática ou por botão; como as alterações pendentes chegam ao SASIF; e como informar o motivo ao aprovar uma suspensão, já que ele é obrigatório.
+- **Regras:** a verificação só avisa quando houver mudança ou quando a consulta falhar. Não deve gerar aviso de "nada novo": processos novos do setor são raros, e avisos vazios acabariam ignorados.
+- **A alinhar, depois da autorização:**
+  - a solução técnica;
+  - se a verificação é automática ou por botão;
+  - como as alterações pendentes chegam ao SASIF;
+  - o motivo da suspensão, que é obrigatório. O PJe 2.x indica o tipo do sobrestamento (parcelamento, art. 40, embargos, recuperação judicial etc.), que pode servir de sugestão, a ser confirmada ou trocada pelo usuário ao aprovar. Será preciso definir a correspondência com os motivos cadastrados no SASIF.
 
 ### P25. Duas pessoas na mesma demanda
 Quem salva por último apaga a alteração da outra pessoa, porque as listas são regravadas inteiras. Tratar antes de abrir o acesso a mais usuários.
