@@ -13,11 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 3: erros que atrapalham o uso
 
-### P34. Motivo da falha no login
-**Hoje:** o app mostra "E-mail ou senha incorretos." para qualquer falha de login, inclusive falta de conexão, conta desativada ou bloqueio temporário por excesso de tentativas. Constatado em 22/12/2026.
-**Objetivo:** mensagem própria para cada caso, sem revelar se o e-mail está cadastrado.
-**Onde:** `auth.js` (`handleLogin`).
-
 ### P21. Redefinição de senha
 **Hoje:** o link recebido por e-mail informa que expirou, mesmo aberto logo após o envio (constatado em 21/12/2026).
 **A verificar com o usuário:** configuração da chave web e dos domínios autorizados no console.
