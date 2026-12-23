@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas e troca do anexo de evento).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento e exibição dos textos).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -236,7 +236,8 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 |---|---|
 | `getSafeDate` antes de usar datas (`utils.js`) | As datas podem vir em formatos diferentes, sobretudo após uma restauração. Sem ela, a tela quebra (erro que já ocorreu) |
 | Conversão para a hora local ao editar audiência (`renderAudienciaFormModal`) | `toISOString` sozinho dá a hora universal, e cada edição somava 3 horas ao horário |
-| `escaparTexto` nos campos de texto dos formulários (`utils.js`) | Sem ela, as aspas duplas cortam o texto, e salvar grava o texto incompleto. Usar em todo campo novo, só ao montar a tela, nunca ao gravar |
+| `escaparTexto` em todo texto do banco ou de planilha exibido na tela, inclusive números e identificadores (`utils.js`) | Sem ela, o texto pode aparecer cortado ou alterado, e, nos formulários, salvar grava o texto incompleto. Usar em todo campo novo, uma única vez, só ao montar a tela, nunca ao gravar nem no CSV e no PDF |
+| `hrefDoAnexo` nos links dos anexos (`utils.js`) | Só aceita endereços da internet. Usar em todo link cujo endereço venha do banco |
 | Leitura do processo no servidor antes de promover, desapensar, apensar ou salvar audiência (`buscarProcesso`, em `processos.js`) | O processo pode ser aberto por qualquer caminho e alterado por outra pessoa. Uma lista em memória já causou falhas e pilotos de outro devedor |
 | Conferência do tipo e do devedor ao buscar os apensos de um piloto (`buscarApensosDoPiloto`, em `processos.js`) | Há autônomos que guardam um vínculo antigo em `processoPilotoId`, gravado pela importação; sem ela, seriam excluídos com o piloto |
 | Exclusão do registro principal por último e consultas no servidor (`exclusoes.js`) | Na ordem inversa, uma falha deixaria sobras que nenhuma tela mostra |
