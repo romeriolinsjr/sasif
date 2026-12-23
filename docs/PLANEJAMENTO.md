@@ -61,11 +61,14 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 **Objetivo principal (fase 3):** um programa local, no computador do usuário, verifica as mudanças, de forma automática ou por um botão, e o SASIF mostra as alterações pendentes para aprovação. As fases 1 e 2 são etapas para chegar lá.
 
+**Primeiro uso das fases 1 e 2:** pôr todos os dados em dia, antes da fase 3, porque o SASIF está há mais de seis meses sem atualização (situação em 23/12/2026).
+
 Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retirada em 23/12/2026 (o código está no histórico do GitHub).
 
 **Regras de todas as fases:**
 - **Nada é gravado sem a aprovação do usuário.**
-- **O que é comparado nas fases 1 e 2:** existência do processo, tipo e piloto. Status, valor e data do cálculo são só informativos. A fase 3 inclui também as suspensões e extinções.
+- **O que é comparado:** existência do processo, tipo, piloto e status (suspensão, extinção e volta a ativo). Valor e data do cálculo são só informativos.
+- **Apenso com status Baixado no SASIF não é divergência**, qualquer que seja a situação dele no PJe, salvo extinção.
 - **Processo que está no SASIF e não foi encontrado no PJe:** só é listado, para conferência manual. Nunca excluir nem alterar por esse motivo, porque ele pode estar apenas arquivado.
 - Os arquivos de exportação e de divergências contêm dados reais e nunca entram no repositório.
 
@@ -78,9 +81,11 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 - Processo com o campo antigo não tem data do cálculo: a coluna fica vazia. As datas anteriores a 22/12/2026 podem estar trocadas (ver P35).
 
 **Fase 2: correção pelo SASIF, a partir de um arquivo**
-- O SASIF, ainda sem conexão com o PJe, abre um arquivo de divergências, mostra a lista e grava só o que o usuário aprovar, item por item ou em grupo, inclusive o cadastro de processos novos.
-- **A tela de aprovação e o formato do arquivo devem servir também à fase 3**, o que inclui prever mudanças de status (suspensão e extinção), mesmo que a fase 2 não as use.
-- **A alinhar:** o formato do arquivo.
+- O SASIF, ainda sem conexão com o PJe, abre um arquivo de divergências, mostra a lista e grava só o que o usuário aprovar, item por item ou em grupo, inclusive o cadastro de processos novos e as mudanças de status (suspensão, extinção e volta a ativo).
+- **A tela de aprovação e o formato do arquivo devem servir também à fase 3.**
+- **A alinhar:**
+  - o formato do arquivo;
+  - o motivo da suspensão, que é obrigatório. O PJe 2.x indica o tipo do sobrestamento (parcelamento, art. 40, embargos, recuperação judicial etc.), que pode servir de sugestão, a ser confirmada ou trocada pelo usuário ao aprovar. Será preciso definir a correspondência com os motivos cadastrados no SASIF.
 - **Requisitos de gravação** (defeitos da versão antiga a evitar e proteções a manter):
   - ler corretamente valor com ponto decimal (`1234.56` era lido como `123456`);
   - aceitar mais de 500 processos de uma vez;
@@ -99,8 +104,7 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 - **A alinhar, depois da autorização:**
   - a solução técnica;
   - se a verificação é automática ou por botão;
-  - como as alterações pendentes chegam ao SASIF;
-  - o motivo da suspensão, que é obrigatório. O PJe 2.x indica o tipo do sobrestamento (parcelamento, art. 40, embargos, recuperação judicial etc.), que pode servir de sugestão, a ser confirmada ou trocada pelo usuário ao aprovar. Será preciso definir a correspondência com os motivos cadastrados no SASIF.
+  - como as alterações pendentes chegam ao SASIF.
 
 ### P25. Duas pessoas na mesma demanda
 Quem salva por último apaga a alteração da outra pessoa, porque as listas são regravadas inteiras. Tratar antes de abrir o acesso a mais usuários.
