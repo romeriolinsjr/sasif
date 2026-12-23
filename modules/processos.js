@@ -66,15 +66,19 @@ function getNumeroProcessoParts(numero) {
  * @param {Array} incidentesDoDevedor - Lista de incidentes para marcar os processos.
  */
 export function renderProcessosList(processos, incidentesDoDevedor = []) {
-  // --- 1. Lógica de Resumo Financeiro (sem alterações) ---
-  const totalProcessos = processos.length;
+  // --- 1. Lógica de Resumo Financeiro ---
+  // Os extintos ficam fora do valor e da quantidade. Os baixados entram: são os
+  // apensos, cuja dívida continua sendo cobrada no piloto.
+  const processosSomados = processos.filter((p) => p.status !== "Extinto");
+  const totalProcessos = processosSomados.length;
+  const totalExtintos = processos.length - totalProcessos;
   const totaisPorExequente = {};
   const contagemPorExequente = {};
   const numerosProcessosComIncidentes = new Set(
     incidentesDoDevedor.map((inc) => inc.numeroProcessoPrincipal)
   );
 
-  processos.forEach((processo) => {
+  processosSomados.forEach((processo) => {
     const valor = processo.valorAtual
       ? processo.valorAtual.valor
       : processo.valorDivida || 0;
@@ -104,13 +108,20 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
     )} <span style="font-weight: 500; color: #555;">(${contagem})</span></p>`;
   }
 
+  const avisoExtintos =
+    totalExtintos > 0
+      ? ` <span style="font-weight: 500; color: #555;">· ${totalExtintos} ${
+          totalExtintos === 1 ? "extinto não somado" : "extintos não somados"
+        }</span>`
+      : "";
+
   const resumoContainer = document.getElementById(
     "resumo-financeiro-container"
   );
   if (resumoContainer) {
     resumoContainer.innerHTML = `<div class="detail-card" style="margin-top: 20px;"><h3>Resumo Financeiro e Processual</h3><div class="detail-grid" style="grid-template-columns: 1fr;"><div><div class="info-tooltip-container" style="margin-bottom: 10px;"><strong>Valor Total (Gerencial):</strong> ${formatCurrency(
       valorTotalGeral
-    )} <span style="font-weight: 700; color: #333;">(${totalProcessos})</span><span class="info-icon">i</span><div class="info-tooltip-text">Este valor é uma referência, resultado da soma dos valores cadastrados para cada processo. O número entre parênteses indica a quantidade total de processos.</div></div><div id="detalhamento-exequente">${detalhamentoHTML}</div></div></div></div>`;
+    )} <span style="font-weight: 700; color: #333;">(${totalProcessos})</span>${avisoExtintos}<span class="info-icon">i</span><div class="info-tooltip-text">Este valor é uma referência, resultado da soma dos valores cadastrados para cada processo. O número entre parênteses indica a quantidade de processos somados. Os processos extintos não entram no valor nem na quantidade.</div></div><div id="detalhamento-exequente">${detalhamentoHTML}</div></div></div></div>`;
   }
 
   const container = document.getElementById("processos-list-container");
