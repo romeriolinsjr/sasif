@@ -124,6 +124,109 @@ export function renderSidebar(activePage) {
 
   updateLastBackupTime();
 }
+// ==================================================================
+// JANELAS
+// ==================================================================
+
+/** Dados de cada janela aberta: como fechar e o conteúdo inicial dos campos. */
+const janelas = new WeakMap();
+
+function lerCampos(overlay) {
+  const campos = overlay.querySelectorAll(
+    "input, select, textarea, [data-conta-como-campo]"
+  );
+  return JSON.stringify(
+    [...campos].map((campo) => {
+      if (campo.type === "checkbox" || campo.type === "radio")
+        return campo.checked;
+      if (campo.multiple && campo.selectedOptions)
+        return [...campo.selectedOptions].map((opcao) => opcao.value);
+      // badInput: data ou número digitado pela metade, que o navegador lê como vazio.
+      return [campo.value ?? null, Boolean(campo.validity?.badInput)];
+    })
+  );
+}
+
+/** Pergunta antes de descartar, se algum campo mudou desde a abertura. */
+export function podeDescartar(overlay) {
+  const inicial = janelas.get(overlay)?.inicial;
+  return (
+    inicial === undefined ||
+    inicial === lerCampos(overlay) ||
+    confirm("Há alterações não salvas. Deseja descartá-las?")
+  );
+}
+
+/** Impede que a janela seja fechada durante um envio de arquivo. */
+export function travarJanela(elemento, travada) {
+  const overlay = elemento.closest(".modal-overlay");
+  if (!overlay) return;
+  overlay
+    .querySelectorAll('[data-janela="fechar"]')
+    .forEach((botao) => (botao.disabled = travada));
+  janelas.get(overlay).travada = travada;
+}
+
+function fecharJanela(overlay) {
+  const { travada, aoFechar } = janelas.get(overlay);
+  if (travada) return;
+  if (aoFechar) aoFechar();
+  else if (podeDescartar(overlay)) overlay.remove();
+}
+
+/**
+ * Abre uma janela, com o topo fixo e o "x". Toda janela deve ser aberta por aqui.
+ * Um botão "Cancelar" só precisa do atributo data-janela="fechar".
+ * @param {HTMLElement} overlay O elemento .modal-overlay, já com o conteúdo.
+ * @param {object} [opcoes]
+ * @param {boolean} [opcoes.soLeitura] Sem dados a preencher: o clique fora também fecha.
+ * @param {Function} [opcoes.aoFechar] Substitui o fechamento comum, sem perguntar.
+ */
+export function exibirJanela(overlay, { soLeitura = false, aoFechar } = {}) {
+  const conteudo = overlay.querySelector(".modal-content");
+  let topo = conteudo.querySelector(".modal-header-actions");
+  if (!topo) {
+    topo = document.createElement("div");
+    topo.className = "modal-header-actions";
+    topo.appendChild(conteudo.querySelector("h3"));
+    conteudo.prepend(topo);
+  }
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.className = "action-icon modal-fechar";
+  botao.dataset.janela = "fechar";
+  botao.title = "Fechar";
+  botao.setAttribute("aria-label", "Fechar");
+  botao.innerHTML = `<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>`;
+  topo.appendChild(botao);
+
+  const dados = { aoFechar, travada: false };
+  janelas.set(overlay, dados);
+  // Espera a função que abriu a janela terminar de preencher os campos.
+  if (!soLeitura) queueMicrotask(() => (dados.inicial = lerCampos(overlay)));
+
+  // Quem seleciona um texto e solta o botão do mouse fora não quer fechar.
+  let apertouFora = false;
+  overlay.addEventListener("mousedown", (e) => {
+    apertouFora = e.target === overlay;
+  });
+  overlay.addEventListener("click", (e) => {
+    const clicouFora = soLeitura && apertouFora && e.target === overlay;
+    if (clicouFora || e.target.closest('[data-janela="fechar"]'))
+      fecharJanela(overlay);
+  });
+  document.body.appendChild(overlay);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.repeat || e.isComposing || e.defaultPrevented)
+    return;
+  if (document.getElementById("loading-overlay")) return;
+  // A última aberta é a que está por cima.
+  const overlay = [...document.querySelectorAll(".modal-overlay")].pop();
+  if (janelas.has(overlay)) fecharJanela(overlay);
+});
+
 /**
  * Renderiza um modal genérico para exibir um texto somente leitura.
  * @param {string} title O título do modal.
@@ -141,22 +244,10 @@ export function renderReadOnlyTextModal(title, content) {
                 ? escaparTexto(content).replace(/\n/g, "<br>")
                 : "Nenhuma informação cadastrada."
             }</div>
-            <div class="form-buttons" style="justify-content: flex-end; margin-top: 20px;">
-                <button id="close-readonly-modal" class="btn-secondary">Fechar</button>
-            </div>
         </div>
     `;
 
-  document.body.appendChild(modalOverlay);
-
-  const closeModal = () => document.body.removeChild(modalOverlay);
-
-  document
-    .getElementById("close-readonly-modal")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
+  exibirJanela(modalOverlay, { soLeitura: true });
 }
 
 /**

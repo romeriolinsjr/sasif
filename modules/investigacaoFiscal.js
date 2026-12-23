@@ -6,7 +6,13 @@
 
 import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db } from "./firebase.js";
-import { contentArea, pageTitle, showToast } from "./ui.js";
+import {
+  contentArea,
+  pageTitle,
+  showToast,
+  exibirJanela,
+  podeDescartar,
+} from "./ui.js";
 import {
   getSafeDate,
   maskProcesso,
@@ -129,7 +135,7 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
       isNew ? "Cadastrar Nova" : "Editando"
     } Investigação</h3></div>`;
     contentHTML = buildEditModeContent(investigacao);
-    footerHTML = `
+    footerHTML = `<div class="form-buttons">
       <button data-action="save-unified" data-id="${
         isNew ? "" : escaparTexto(investigacao.id)
       }" class="btn-primary">Salvar</button>
@@ -141,7 +147,7 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
       <button data-action="cancel-edit" data-id="${
         isNew ? "" : escaparTexto(investigacao.id)
       }" class="btn-secondary">Cancelar</button>
-    `;
+    </div>`;
   } else {
     headerHTML = `
       <div class="modal-header-actions">
@@ -152,7 +158,7 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
           </div>
       </div>`;
     contentHTML = buildViewModeContent(investigacao);
-    footerHTML = `<button data-action="close-modal" class="btn-secondary">Fechar</button>`;
+    footerHTML = "";
   }
 
   modalOverlay.innerHTML = `
@@ -162,10 +168,10 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
         ${headerHTML}
         <div class="modal-body">${contentHTML}</div>
         <div id="error-message" style="padding: 0 16px;"></div>
-        <div class="form-buttons">${footerHTML}</div>
+        ${footerHTML}
     </div>`;
 
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay, { soLeitura: !isEditing });
 
   if (!isNew) {
     const audienciasContainer = modalOverlay.querySelector(
@@ -383,21 +389,23 @@ async function handlePageActions(e) {
         currentInvestigacoesList.find((inv) => inv.id === id) ||
         currentArchivedList.find((inv) => inv.id === id);
       if (investigacao) {
-        document.querySelector(".modal-overlay")?.remove();
+        target.closest(".modal-overlay")?.remove();
         renderUnifiedInvestigacaoModal(investigacao, true);
       }
       break;
     }
     case "cancel-edit": {
+      const janela = target.closest(".modal-overlay");
+      if (!podeDescartar(janela)) break;
       const isNew = !id;
       if (isNew) {
-        document.querySelector(".modal-overlay")?.remove();
+        janela.remove();
       } else {
         const investigacao =
           currentInvestigacoesList.find((inv) => inv.id === id) ||
           currentArchivedList.find((inv) => inv.id === id);
         if (investigacao) {
-          document.querySelector(".modal-overlay")?.remove();
+          janela.remove();
           renderUnifiedInvestigacaoModal(investigacao, false);
         }
       }
@@ -409,17 +417,11 @@ async function handlePageActions(e) {
     case "add-investigacao":
       renderUnifiedInvestigacaoModal(null, true);
       break;
-    case "close-modal":
-      target.closest(".modal-overlay")?.remove();
-      break;
     case "view-arquivados":
       renderArquivadosModal();
       break;
     case "agendar-audiencia":
       renderAgendarAudienciaModal();
-      break;
-    case "close-audiencia-modal":
-      target.closest(".modal-overlay")?.remove();
       break;
     case "save-audiencia":
       handleSaveAudiencia();
@@ -436,11 +438,16 @@ async function handlePageActions(e) {
   }
 }
 
+/** Inclui a lista de arquivados, que pode estar por baixo e ficaria desatualizada. */
+function fecharTodasAsJanelas() {
+  document.querySelectorAll(".modal-overlay").forEach((el) => el.remove());
+}
+
 async function renderArquivadosModal() {
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
-  modalOverlay.innerHTML = `<div class="modal-content modal-large"><h3>Processos Arquivados</h3><div id="arquivados-list"><p class="empty-list-message">Carregando...</p></div><div class="form-buttons"><button data-action="close-modal" class="btn-secondary">Fechar</button></div></div>`;
-  document.body.appendChild(modalOverlay);
+  modalOverlay.innerHTML = `<div class="modal-content modal-large"><h3>Processos Arquivados</h3><div id="arquivados-list"><p class="empty-list-message">Carregando...</p></div></div>`;
+  exibirJanela(modalOverlay, { soLeitura: true });
   try {
     const snapshot = await db
       .collection("investigacoesFiscais")
@@ -491,9 +498,9 @@ function renderAgendarAudienciaModal() {
             <div class="form-group"><label for="aud-local">Local</label><input type="text" id="aud-local" class="form-input"></div>
             <div id="error-message-aud"></div><div class="form-buttons">
                 <button data-action="save-audiencia" class="btn-primary">Salvar</button>
-                <button data-action="close-audiencia-modal" class="btn-secondary">Cancelar</button>
+                <button data-janela="fechar" class="btn-secondary">Cancelar</button>
             </div></div>`;
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay);
 }
 
 async function handleSaveUnifiedModal(id) {
@@ -554,7 +561,7 @@ async function handleSaveUnifiedModal(id) {
       await db.collection("investigacoesFiscais").add(dataToSave);
       showToast("Investigação cadastrada com sucesso!", "success");
     }
-    document.querySelector(".modal-overlay")?.remove();
+    fecharTodasAsJanelas();
   } catch (error) {
     console.error("Erro ao salvar investigação:", error);
     errorMsg.textContent = mensagemDeFalha(error, "Erro ao salvar. Verifique o console.");
@@ -583,10 +590,7 @@ async function handleSaveAudiencia() {
   try {
     await db.collection("audiencias").add(dataToSave);
     showToast("Audiência agendada com sucesso!", "success");
-    document
-      .querySelector('button[data-action="close-audiencia-modal"]')
-      .closest(".modal-overlay")
-      .remove();
+    errorMsg.closest(".modal-overlay")?.remove();
     const audienciasContainer = document.querySelector(
       ".modal-large #if-audiencias-list"
     );
@@ -616,7 +620,7 @@ async function handleDeleteAudiencia(audienciaId) {
 
 async function handleDeleteInvestigacao(id) {
   if (!(await excluirInvestigacaoComVinculos(id))) return;
-  document.querySelector(".modal-overlay")?.remove();
+  fecharTodasAsJanelas();
   showToast("Investigação excluída com sucesso.", "success");
 }
 
@@ -627,7 +631,7 @@ async function handleArquivarProcesso(id) {
       .collection("investigacoesFiscais")
       .doc(id)
       .update({ status: "arquivado", prazoRetorno: null });
-    document.querySelector(".modal-overlay")?.remove();
+    fecharTodasAsJanelas();
     showToast("Processo arquivado com sucesso.", "success");
   } catch (error) {
     console.error("Erro ao arquivar processo: ", error);

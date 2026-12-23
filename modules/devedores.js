@@ -10,6 +10,7 @@ import {
   contentArea,
   pageTitle,
   showToast,
+  exibirJanela,
   renderSidebar,
   showLoadingOverlay,
   hideLoadingOverlay,
@@ -546,19 +547,9 @@ async function renderDevedorIncidentesModal(devedorId) {
         <div class="modal-content modal-large">
             <h3>Incidentes Vinculados ao Devedor</h3>
             <div id="devedor-incidentes-content"><p>Carregando incidentes...</p></div>
-            <div class="form-buttons" style="justify-content: flex-end; margin-top: 20px;">
-                <button id="close-devedor-incidentes-modal" class="btn-secondary">Fechar</button>
-            </div>
         </div>
     `;
-  document.body.appendChild(modalOverlay);
-  const closeModal = () => document.body.removeChild(modalOverlay);
-  document
-    .getElementById("close-devedor-incidentes-modal")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
+  exibirJanela(modalOverlay, { soLeitura: true });
 
   try {
     const snapshot = await db
@@ -625,11 +616,10 @@ function renderExportOptionsModal() {
         <div class="form-buttons">
             <button data-action="export-csv" class="btn-primary">Exportar para CSV</button>
             <button data-action="export-pdf" class="btn-primary">Exportar para PDF</button>
-            <button data-action="close-modal" class="btn-secondary">Cancelar</button>
         </div>
     </div>
   `;
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay, { soLeitura: true });
 
   modalOverlay.addEventListener("click", (e) => {
     const action = e.target.dataset.action;
@@ -638,8 +628,6 @@ function renderExportOptionsModal() {
       modalOverlay.remove();
     } else if (action === "export-pdf") {
       exportDevedoresToPDF();
-      modalOverlay.remove();
-    } else if (action === "close-modal" || e.target === modalOverlay) {
       modalOverlay.remove();
     }
   });
@@ -751,11 +739,10 @@ function renderProcessosExportModal(devedor) {
         <div class="form-buttons">
             <button data-action="export-csv" class="btn-primary">Exportar para CSV</button>
             <button data-action="export-pdf" class="btn-primary">Exportar para PDF</button>
-            <button data-action="close-modal" class="btn-secondary">Cancelar</button>
         </div>
     </div>
   `;
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay, { soLeitura: true });
 
   modalOverlay.addEventListener("click", (e) => {
     const action = e.target.dataset.action;
@@ -764,8 +751,6 @@ function renderProcessosExportModal(devedor) {
       modalOverlay.remove();
     } else if (action === "export-pdf") {
       exportProcessosToPDF(devedor);
-      modalOverlay.remove();
-    } else if (action === "close-modal" || e.target === modalOverlay) {
       modalOverlay.remove();
     }
   });

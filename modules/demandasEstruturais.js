@@ -6,7 +6,13 @@
 
 import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db, storage } from "./firebase.js";
-import { contentArea, pageTitle, showToast } from "./ui.js";
+import {
+  contentArea,
+  pageTitle,
+  showToast,
+  exibirJanela,
+  travarJanela,
+} from "./ui.js";
 import { devedoresCache } from "./state.js";
 import { navigateTo } from "./navigation.js";
 import {
@@ -194,8 +200,8 @@ function renderCadastroModal() {
     .join("");
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
-  modalOverlay.innerHTML = `<div class="modal-content"><h3>Cadastrar Nova Demanda</h3><div class="form-group"><label for="devedor-select">Selecione o Devedor</label><select id="devedor-select"><option value="">-- Escolha --</option>${options}</select></div><div id="error-message"></div><div class="form-buttons"><button data-action="save-demanda" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
-  document.body.appendChild(modalOverlay);
+  modalOverlay.innerHTML = `<div class="modal-content"><h3>Cadastrar Nova Demanda</h3><div class="form-group"><label for="devedor-select">Selecione o Devedor</label><select id="devedor-select"><option value="">-- Escolha --</option>${options}</select></div><div id="error-message"></div><div class="form-buttons"><button data-action="save-demanda" class="btn-primary">Salvar</button><button data-janela="fechar" class="btn-secondary">Cancelar</button></div></div>`;
+  exibirJanela(modalOverlay);
 }
 
 async function handleSaveDemanda() {
@@ -449,8 +455,8 @@ function renderAtorModal(ator = null) {
     escaparTexto(ator?.representante || "")
   }"></div><div id="error-message"></div><div class="form-buttons"><button data-action="save-ator" data-ator-id="${
     escaparTexto(ator?.id) || ""
-  }" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
-  document.body.appendChild(modalOverlay);
+  }" class="btn-primary">Salvar</button><button data-janela="fechar" class="btn-secondary">Cancelar</button></div></div>`;
+  exibirJanela(modalOverlay);
 }
 async function handleSaveAtor(atorId = null) {
   const nome = document.getElementById("ator-nome").value.trim();
@@ -534,8 +540,8 @@ function handleDeleteAtor(atorId) {
     citados.length > 0
       ? ""
       : `<button data-action="apagar-ator" data-ator-id="${escaparTexto(atorId)}" class="btn-secondary">Apagar de vez</button>`
-  }<button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
-  document.body.appendChild(modalOverlay);
+  }<button data-janela="fechar" class="btn-secondary">Cancelar</button></div></div>`;
+  exibirJanela(modalOverlay);
 }
 
 /** Grava a lista de atores e fecha a janela, se houver. */
@@ -796,8 +802,8 @@ function renderEixosUI(demanda) {
 function renderDescricaoModal(title, currentText, onSave) {
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
-  modalOverlay.innerHTML = `<div class="modal-content"><h3 id="modal-title">${escaparTexto(title)}</h3><div class="form-group"><textarea id="descricao-textarea" rows="10" style="width: 100%;">${escaparTexto(currentText)}</textarea></div><div id="error-message"></div><div class="form-buttons"><button id="save-descricao-btn" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
-  document.body.appendChild(modalOverlay);
+  modalOverlay.innerHTML = `<div class="modal-content"><h3 id="modal-title">${escaparTexto(title)}</h3><div class="form-group"><textarea id="descricao-textarea" rows="10" style="width: 100%;">${escaparTexto(currentText)}</textarea></div><div id="error-message"></div><div class="form-buttons"><button id="save-descricao-btn" class="btn-primary">Salvar</button><button data-janela="fechar" class="btn-secondary">Cancelar</button></div></div>`;
+  exibirJanela(modalOverlay);
   document
     .getElementById("save-descricao-btn")
     .addEventListener("click", () => {
@@ -839,8 +845,8 @@ async function handleSaveDescricaoEixo(newText) {
 function renderEixoModal() {
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
-  modalOverlay.innerHTML = `<div class="modal-content"><h3>Adicionar Novo Eixo</h3><div class="form-group"><label for="eixo-name">Nome</label><input type="text" id="eixo-name" required></div><div id="error-message"></div><div class="form-buttons"><button data-action="save-eixo" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
-  document.body.appendChild(modalOverlay);
+  modalOverlay.innerHTML = `<div class="modal-content"><h3>Adicionar Novo Eixo</h3><div class="form-group"><label for="eixo-name">Nome</label><input type="text" id="eixo-name" required></div><div id="error-message"></div><div class="form-buttons"><button data-action="save-eixo" class="btn-primary">Salvar</button><button data-janela="fechar" class="btn-secondary">Cancelar</button></div></div>`;
+  exibirJanela(modalOverlay);
   document.getElementById("eixo-name").focus();
 }
 async function handleSaveEixo() {
@@ -969,7 +975,7 @@ function renderEventoModal(evento = null) {
     : "";
 
   const anexoDisplayHTML = evento?.anexoURL
-    ? `<div class="current-anexo-display" id="current-anexo-display"><span>${escaparTexto(evento.anexoNome)}</span><button class="action-icon icon-delete" data-action="remove-anexo" title="Remover anexo"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div>`
+    ? `<div class="current-anexo-display" id="current-anexo-display" data-conta-como-campo><span>${escaparTexto(evento.anexoNome)}</span><button class="action-icon icon-delete" data-action="remove-anexo" title="Remover anexo"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div>`
     : "";
 
   const fileUploadHTML = `
@@ -1005,8 +1011,8 @@ function renderEventoModal(evento = null) {
     <div id="error-message"></div>
     <div class="form-buttons"><button data-action="save-evento" data-evento-id="${
       escaparTexto(evento?.id) || ""
-    }" class="btn-primary">Salvar</button><button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
-  document.body.appendChild(modalOverlay);
+    }" class="btn-primary">Salvar</button><button data-janela="fechar" class="btn-secondary">Cancelar</button></div></div>`;
+  exibirJanela(modalOverlay);
 
   const fileInput = document.getElementById("evento-anexo-input");
   const fileNameDisplay = document.getElementById("file-name-display");
@@ -1085,6 +1091,7 @@ async function handleSaveEvento(eventoId = null) {
   let caminhoDoNovoAnexo = null;
 
   if (file) {
+    travarJanela(saveBtn, true);
     try {
       // Endereço único: com o mesmo nome, o arquivo novo substituiria o antigo.
       const caminho = `demandas/${demanda.id}/eventos/${
@@ -1103,6 +1110,8 @@ async function handleSaveEvento(eventoId = null) {
       saveBtn.disabled = false;
       saveBtn.textContent = "Salvar";
       return;
+    } finally {
+      travarJanela(saveBtn, false);
     }
   } else if (anexoFoiRemovido) {
     anexoURL = null;
@@ -1434,10 +1443,10 @@ function renderAtoModal(ato = null) {
           <button data-action="save-ato" data-ato-id="${
             escaparTexto(ato?.id) || ""
           }" class="btn-primary">Salvar</button>
-          <button data-action="close-modal" class="btn-secondary">Cancelar</button>
+          <button data-janela="fechar" class="btn-secondary">Cancelar</button>
       </div>
     </div>`;
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay);
 
   const processoInput = document.getElementById("ato-processo");
   if (processoInput) {
@@ -1590,9 +1599,9 @@ function renderEncaminhamentoModal(atoId, encaminhamento = null) {
       <button data-action="save-encaminhamento" data-ato-id="${escaparTexto(atoId)}" data-enc-id="${
     escaparTexto(encaminhamento?.id) || ""
   }" class="btn-primary">Salvar</button>
-      <button data-action="close-modal" class="btn-secondary">Cancelar</button>
+      <button data-janela="fechar" class="btn-secondary">Cancelar</button>
     </div></div>`;
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay);
 }
 
 async function handleSaveEncaminhamento(atoId, encId = null) {
@@ -1736,11 +1745,11 @@ function renderComentarioModal(atoId, encId) {
           <div id="error-message"></div>
           <div class="form-buttons">
             <button data-action="save-comment-encaminhamento" data-ato-id="${escaparTexto(atoId)}" data-enc-id="${escaparTexto(encId)}" class="btn-primary">Salvar</button>
-            <button data-action="close-modal" class="btn-secondary">Cancelar</button>
+            <button data-janela="fechar" class="btn-secondary">Cancelar</button>
           </div>
         </div>
       `;
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay);
   document.getElementById("comentario-textarea").focus();
 }
 
@@ -1788,8 +1797,7 @@ function handlePageActions(event) {
 
   if (
     action !== "view-details" &&
-    action !== "navigate-to-ato" &&
-    action !== "close-modal"
+    action !== "navigate-to-ato"
   ) {
     event.preventDefault();
   }
@@ -1826,9 +1834,6 @@ function handlePageActions(event) {
   }
 
   switch (action) {
-    case "close-modal":
-      document.body.removeChild(document.querySelector(".modal-overlay"));
-      break;
     case "select-tab":
       activeDemandaState.activeTab = target.dataset.tabId;
       renderDemandaEstruturalDetailPage(

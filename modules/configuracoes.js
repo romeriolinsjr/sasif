@@ -10,6 +10,7 @@ import {
   contentArea,
   pageTitle,
   showToast,
+  exibirJanela,
   renderReadOnlyTextModal,
   showLoadingOverlay,
   hideLoadingOverlay,
@@ -748,6 +749,7 @@ function carimboDeHora() {
 /**
  * Abre uma janela e espera a escolha. Os textos entram como texto puro, porque
  * podem vir do arquivo.
+ * O "x" equivale ao primeiro botão, que deve ser o de cancelar ou o único.
  * @returns {Promise<*>} O valor do botão clicado.
  */
 function abrirJanela({ titulo, paragrafos = [], conteudo = null, botoes }) {
@@ -781,7 +783,9 @@ function abrirJanela({ titulo, paragrafos = [], conteudo = null, botoes }) {
       if (preparar) preparar(botao);
       overlay.querySelector(".form-buttons").appendChild(botao);
     });
-    document.body.appendChild(overlay);
+    exibirJanela(overlay, {
+      aoFechar: () => overlay.querySelector(".form-buttons button").click(),
+    });
   });
 }
 
@@ -1233,29 +1237,22 @@ export function renderIncidenteFormModal(incidente = null) {
             <div id="error-message"></div>
             <div class="form-buttons">
                 <button id="save-incidente-btn" class="btn-primary">Salvar</button>
-                <button id="cancel-incidente-btn">Cancelar</button>
+                <button data-janela="fechar">Cancelar</button>
             </div>
         </div>
     `;
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay);
   document
     .getElementById("incidente-numero")
     .addEventListener("input", (e) => maskProcesso(e.target));
   document
     .getElementById("incidente-processo-principal")
     .addEventListener("input", (e) => maskProcesso(e.target));
-  const closeModal = () => document.body.removeChild(modalOverlay);
   document
     .getElementById("save-incidente-btn")
     .addEventListener("click", () =>
       handleSaveIncidente(isEditing ? incidente.id : null)
     );
-  document
-    .getElementById("cancel-incidente-btn")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
 }
 export function handleSaveIncidente(incidenteId = null) {
   const devedorId = document.getElementById("incidente-devedor").value;
