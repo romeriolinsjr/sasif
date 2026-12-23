@@ -2173,23 +2173,44 @@ select.form-input[multiple] {
   text-decoration: underline;
 }
 
-/* --- ESTILOS PARA O CABEÇALHO DO MODAL COM AÇÕES --- */
+/* --- TOPO FIXO DAS JANELAS: TÍTULO, ÍCONES E "X" --- */
 .modal-header-actions {
+  position: sticky;
+  top: -30px; /* O navegador conta a partir da margem interna da janela */
+  z-index: 20; /* Acima do cabeçalho das tabelas */
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  margin: -30px -30px 20px; /* Ocupa a margem interna da janela */
+  padding: 16px 20px 16px 30px;
+  background-color: white;
   border-bottom: 1px solid var(--cor-borda);
-  padding-bottom: 16px;
 }
 
 .modal-header-actions h3 {
+  flex: 1;
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .modal-actions-container {
   display: flex;
   gap: 8px;
+}
+
+.modal-fechar {
+  flex-shrink: 0;
+  margin-left: 16px;
+}
+
+.modal-actions-container + .modal-fechar {
+  margin-left: 32px; /* Afastado de "Excluir", para evitar cliques por engano */
+}
+
+.modal-fechar:disabled,
+.form-buttons button[data-janela="fechar"]:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* --- PARTE CENTRAL DAS JANELAS COM CABEÇALHO --- */

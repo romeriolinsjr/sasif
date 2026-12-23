@@ -9,6 +9,8 @@ import {
   contentArea,
   pageTitle,
   showToast,
+  exibirJanela,
+  travarJanela,
   renderReadOnlyTextModal,
   renderSidebar, // <-- ADICIONE ESTA LINHA
 } from "./ui.js";
@@ -975,20 +977,13 @@ function renderValorUpdateModal(processoId) {
             <div class="form-group"><label for="novo-valor">Novo Valor (R$)</label><input type="number" id="novo-valor" placeholder="0.00" step="0.01" required></div>
             <div class="form-group"><label for="data-calculo">Data do Cálculo (Obrigatório)</label><input type="date" id="data-calculo" required></div>
             <div id="error-message"></div>
-            <div class="form-buttons"><button id="save-new-valor-btn" class="btn-primary">Salvar</button><button id="cancel-valor-btn">Cancelar</button></div>
+            <div class="form-buttons"><button id="save-new-valor-btn" class="btn-primary">Salvar</button><button data-janela="fechar">Cancelar</button></div>
         </div>
     `;
-  document.body.appendChild(modalOverlay);
-  const closeModal = () => document.body.removeChild(modalOverlay);
+  exibirJanela(modalOverlay);
   document
     .getElementById("save-new-valor-btn")
     .addEventListener("click", () => handleSaveValorUpdate(processoId));
-  document
-    .getElementById("cancel-valor-btn")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
 }
 
 async function handleSaveValorUpdate(processoId) {
@@ -1032,17 +1027,9 @@ async function renderValorHistoryModal(processoId) {
         <div class="modal-content modal-large">
             <h3>Histórico de Valores da Dívida</h3>
             <div id="history-list-container"><p>Carregando histórico...</p></div>
-            <div class="form-buttons" style="justify-content: flex-end; margin-top: 20px;"><button id="close-history-modal" class="btn-secondary">Fechar</button></div>
         </div>
     `;
-  document.body.appendChild(modalOverlay);
-  const closeModal = () => document.body.removeChild(modalOverlay);
-  document
-    .getElementById("close-history-modal")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
+  exibirJanela(modalOverlay, { soLeitura: true });
 
   try {
     const snapshot = await db
@@ -1169,10 +1156,10 @@ function renderCorresponsavelFormModal(processoId, corresponsavel = null) {
               isEditing ? escaparTexto(formatDocumentForDisplay(corresponsavel.cpfCnpj)) : ""
             }" placeholder="Digite o CPF"></div>
             <div id="error-message"></div>
-            <div class="form-buttons"><button id="save-corresponsavel-btn" class="btn-primary">Salvar</button><button id="cancel-corresponsavel-btn">Cancelar</button></div>
+            <div class="form-buttons"><button id="save-corresponsavel-btn" class="btn-primary">Salvar</button><button data-janela="fechar">Cancelar</button></div>
         </div>
     `;
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay);
   const tipoPessoaSelect = document.getElementById("tipo-pessoa");
   const documentoInput = document.getElementById("corresponsavel-documento");
   tipoPessoaSelect.value = tipoPessoa;
@@ -1189,18 +1176,11 @@ function renderCorresponsavelFormModal(processoId, corresponsavel = null) {
   if (isEditing)
     documentoInput.value = formatDocumentForDisplay(corresponsavel.cpfCnpj);
   else updateDocumentField();
-  const closeModal = () => document.body.removeChild(modalOverlay);
   document
     .getElementById("save-corresponsavel-btn")
     .addEventListener("click", () =>
       handleSaveCorresponsavel(processoId, isEditing ? corresponsavel.id : null)
     );
-  document
-    .getElementById("cancel-corresponsavel-btn")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
 }
 function handleCorresponsavelAction(event) {
   const button = event.target.closest(".action-icon");
@@ -1338,32 +1318,20 @@ function renderPenhoraFormModal(
         isEditing ? escaparTexto(penhora.data) : ""
       }"></div><div id="error-message"></div>`;
   let formButtonsHTML = isReadOnly
-    ? `<button id="close-penhora-btn" class="btn-primary">Fechar</button>`
-    : `<button id="save-penhora-btn" class="btn-primary">Salvar</button><button id="cancel-penhora-btn">Cancelar</button>`;
+    ? ""
+    : `<div class="form-buttons"><button id="save-penhora-btn" class="btn-primary">Salvar</button><button data-janela="fechar">Cancelar</button></div>`;
   modalOverlay.innerHTML = `<div class="modal-content modal-large"><h3>${
     isReadOnly
       ? "Detalhes da Penhora"
       : (isEditing ? "Editar" : "Adicionar") + " Penhora"
-  }</h3>${formContentHTML}<div class="form-buttons">${formButtonsHTML}</div></div>`;
-  document.body.appendChild(modalOverlay);
-  const closeModal = () => document.body.removeChild(modalOverlay);
-  if (isReadOnly)
-    document
-      .getElementById("close-penhora-btn")
-      .addEventListener("click", closeModal);
-  else {
+  }</h3>${formContentHTML}${formButtonsHTML}</div>`;
+  exibirJanela(modalOverlay, { soLeitura: isReadOnly });
+  if (!isReadOnly)
     document
       .getElementById("save-penhora-btn")
       .addEventListener("click", () =>
         handleSavePenhora(processoId, isEditing ? penhora.id : null)
       );
-    document
-      .getElementById("cancel-penhora-btn")
-      .addEventListener("click", closeModal);
-  }
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
 }
 function handlePenhoraAction(event) {
   event.preventDefault();
@@ -1517,22 +1485,15 @@ function renderAudienciaFormModal(processoId, audiencia = null) {
               isEditing ? escaparTexto(audiencia.observacoes) : ""
             }</textarea></div>
             <div id="error-message"></div>
-            <div class="form-buttons"><button id="save-audiencia-btn" class="btn-primary">Salvar</button><button id="cancel-audiencia-btn">Cancelar</button></div>
+            <div class="form-buttons"><button id="save-audiencia-btn" class="btn-primary">Salvar</button><button data-janela="fechar">Cancelar</button></div>
         </div>
     `;
-  document.body.appendChild(modalOverlay);
-  const closeModal = () => document.body.removeChild(modalOverlay);
+  exibirJanela(modalOverlay);
   document
     .getElementById("save-audiencia-btn")
     .addEventListener("click", () =>
       handleSaveAudiencia(processoId, isEditing ? audiencia.id : null)
     );
-  document
-    .getElementById("cancel-audiencia-btn")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
 }
 function handleAudienciaAction(event, audiencias) {
   const button = event.target.closest(".action-icon");
@@ -1721,17 +1682,10 @@ function renderAnexoFormModal(processoId) {
             <div class="form-group"><label for="anexo-nome">Nome do Arquivo (Obrigatório)</label><input type="text" id="anexo-nome" placeholder="Ex: Petição da União, Decisão, etc." required></div>
             <div class="form-group"><label for="anexo-file">Selecionar Arquivo (PDF)</label><input type="file" id="anexo-file" accept=".pdf" required></div>
             <div id="error-message"></div>
-            <div class="form-buttons"><button id="save-anexo-btn" class="btn-primary">Salvar Anexo</button><button id="cancel-anexo-btn">Cancelar</button></div>
+            <div class="form-buttons"><button id="save-anexo-btn" class="btn-primary">Salvar Anexo</button><button data-janela="fechar">Cancelar</button></div>
         </div>
     `;
-  document.body.appendChild(modalOverlay);
-  const closeModal = () => document.body.removeChild(modalOverlay);
-  document
-    .getElementById("cancel-anexo-btn")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
+  exibirJanela(modalOverlay);
   document
     .getElementById("save-anexo-btn")
     .addEventListener("click", () => handleSaveAnexo(processoId));
@@ -1747,10 +1701,12 @@ async function handleSaveAnexo(processoId) {
   }
   saveButton.disabled = true;
   saveButton.textContent = "Enviando...";
+  travarJanela(saveButton, true);
   try {
     const storagePath = `anexos/${processoId}/${Date.now()}-${file.name}`;
     const uploadTask = await storage.ref(storagePath).put(file);
     const downloadURL = await uploadTask.ref.getDownloadURL();
+    travarJanela(saveButton, false);
     await db.collection("anexos").add({
       processoId,
       nomeArquivo,
@@ -1769,6 +1725,7 @@ async function handleSaveAnexo(processoId) {
       mensagemDeFalha(error, "Ocorreu um erro durante o upload. Tente novamente.");
     saveButton.disabled = false;
     saveButton.textContent = "Salvar Anexo";
+    travarJanela(saveButton, false);
   }
 }
 function renderAnexosListModal(anexos) {
@@ -1787,15 +1744,8 @@ function renderAnexosListModal(anexos) {
     });
     anexosHTML += `</ul>`;
   }
-  modalOverlay.innerHTML = `<div class="modal-content modal-large"><h3>Anexos do Processo</h3>${anexosHTML}<div class="form-buttons" style="justify-content: flex-end; margin-top: 20px;"><button id="close-anexos-modal" class="btn-secondary">Fechar</button></div></div>`;
-  document.body.appendChild(modalOverlay);
-  const closeModal = () => document.body.removeChild(modalOverlay);
-  document
-    .getElementById("close-anexos-modal")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
+  modalOverlay.innerHTML = `<div class="modal-content modal-large"><h3>Anexos do Processo</h3>${anexosHTML}</div>`;
+  exibirJanela(modalOverlay, { soLeitura: true });
   modalOverlay.querySelector(".anexos-list")?.addEventListener("click", (e) => {
     const deleteButton = e.target.closest(".icon-delete");
     if (deleteButton)

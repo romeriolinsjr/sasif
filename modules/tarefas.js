@@ -5,7 +5,7 @@
 
 import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db, auth } from "./firebase.js";
-import { contentArea, pageTitle, showToast } from "./ui.js";
+import { contentArea, pageTitle, showToast, exibirJanela } from "./ui.js";
 import * as state from "./state.js";
 import {
   formatProcessoForDisplay,
@@ -152,15 +152,14 @@ function renderDiligenciaFormModal(diligencia = null) {
           isEditing ? escaparTexto(diligencia.descricao) : ""
         }</textarea> </div>
         <div id="error-message"></div>
-        <div class="form-buttons"> <button id="save-diligencia-btn" class="btn-primary">Salvar</button> <button id="cancel-diligencia-btn">Cancelar</button> </div>
+        <div class="form-buttons"> <button id="save-diligencia-btn" class="btn-primary">Salvar</button> <button data-janela="fechar">Cancelar</button> </div>
     </div>`;
 
-  document.body.appendChild(modalOverlay);
+  exibirJanela(modalOverlay);
   document
     .getElementById("diligencia-processo")
     .addEventListener("input", (e) => maskProcesso(e.target));
 
-  const closeModal = () => document.body.removeChild(modalOverlay);
   document
     .getElementById("save-diligencia-btn")
     .addEventListener("click", () =>
@@ -169,12 +168,6 @@ function renderDiligenciaFormModal(diligencia = null) {
         isEditing ? diligencia : null
       )
     );
-  document
-    .getElementById("cancel-diligencia-btn")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
 }
 
 /**
@@ -582,19 +575,8 @@ function renderTaskDetailsModal(tarefa) {
                     <div class="detail-description-box">${descricaoFormatada}</div>
                 </div>
             </div>
-            <div class="form-buttons" style="justify-content: flex-end; margin-top: 20px;">
-                <button id="close-task-details-modal" class="btn-secondary">Fechar</button>
-            </div>
         </div>
     `;
 
-  document.body.appendChild(modalOverlay);
-
-  const closeModal = () => document.body.removeChild(modalOverlay);
-  document
-    .getElementById("close-task-details-modal")
-    .addEventListener("click", closeModal);
-  modalOverlay.addEventListener("click", (e) => {
-    if (e.target === modalOverlay) closeModal();
-  });
+  exibirJanela(modalOverlay, { soLeitura: true });
 }
