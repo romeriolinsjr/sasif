@@ -3,6 +3,7 @@
 // Responsabilidade: Lógica da página "Tarefas do Mês".
 // ==================================================================
 
+import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db, auth } from "./firebase.js";
 import { contentArea, pageTitle, showToast } from "./ui.js";
 import * as state from "./state.js";
@@ -261,7 +262,7 @@ async function handleSaveDiligencia(
         showToast("Tarefa recorrente atualizada com sucesso!");
         document.body.removeChild(document.querySelector(".modal-overlay"));
       } catch (error) {
-        errorMessage.textContent = "Ocorreu um erro ao atualizar a tarefa.";
+        errorMessage.textContent = mensagemDeFalha(error, "Ocorreu um erro ao atualizar a tarefa.");
       }
     }
     return;
@@ -290,7 +291,7 @@ async function handleSaveDiligencia(
       })
       .catch(
         (error) =>
-          (errorMessage.textContent = "Ocorreu um erro ao salvar a tarefa.")
+          (errorMessage.textContent = mensagemDeFalha(error, "Ocorreu um erro ao salvar a tarefa."))
       );
   } else {
     // Criando
@@ -307,7 +308,7 @@ async function handleSaveDiligencia(
       })
       .catch(
         (error) =>
-          (errorMessage.textContent = "Ocorreu um erro ao salvar a tarefa.")
+          (errorMessage.textContent = mensagemDeFalha(error, "Ocorreu um erro ao salvar a tarefa."))
       );
   }
 }
@@ -333,12 +334,7 @@ function setupDiligenciasListener(date) {
         state.setDiligenciasCache(diligencias);
         renderDiligenciasList(diligencias, date);
       },
-      (error) => {
-        console.error("Erro detalhado do Firebase:", error);
-        const container = document.getElementById("diligencias-list-container");
-        if (container)
-          container.innerHTML = `<p class="empty-list-message">Ocorreu um erro ao carregar as tarefas.</p>`;
-      }
+      (error) => tratarFalhaDeLeitura(error, "diligencias-list-container")
     );
   state.setDiligenciasListenerUnsubscribe(unsubscribe);
 }
@@ -511,7 +507,7 @@ function handleCumprirDiligencia(diligenciaId, anoMesChave) {
     .doc(diligenciaId)
     .update(updateData)
     .then(() => showToast(toastMessage))
-    .catch(() => showToast("Ocorreu um erro.", "error"));
+    .catch((error) => showToast(mensagemDeFalha(error, "Ocorreu um erro."), "error"));
 }
 
 function handleDesfazerDiligencia(diligenciaId, anoMesChave) {
@@ -541,7 +537,7 @@ function handleDesfazerDiligencia(diligenciaId, anoMesChave) {
     .doc(diligenciaId)
     .update(updateData)
     .then(() => showToast("Ação desfeita."))
-    .catch(() => showToast("Ocorreu um erro.", "error"));
+    .catch((error) => showToast(mensagemDeFalha(error, "Ocorreu um erro."), "error"));
 }
 
 function handleDeleteDiligencia(diligenciaId) {
@@ -554,7 +550,7 @@ function handleDeleteDiligencia(diligenciaId) {
       .doc(diligenciaId)
       .delete()
       .then(() => showToast("Tarefa excluída com sucesso."))
-      .catch(() => showToast("Ocorreu um erro ao excluir.", "error"));
+      .catch((error) => showToast(mensagemDeFalha(error, "Ocorreu um erro ao excluir."), "error"));
   }
 }
 

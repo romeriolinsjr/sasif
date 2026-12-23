@@ -3,6 +3,7 @@
 // Responsabilidade: Gerenciamento completo da entidade "Processos" e suas sub-entidades.
 // ==================================================================
 
+import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db, storage, auth } from "./firebase.js";
 import {
   contentArea,
@@ -605,7 +606,7 @@ async function handleSaveProcesso(devedorId, processoId = null) {
     );
   } catch (err) {
     console.error("Erro ao salvar processo: ", err);
-    errorMessage.textContent = "Ocorreu um erro ao salvar.";
+    errorMessage.textContent = mensagemDeFalha(err, "Ocorreu um erro ao salvar.");
   }
 }
 
@@ -742,7 +743,7 @@ export function renderProcessoDetailPage(processoId) {
         .addEventListener("click", () => handleEditProcesso(processo.id));
     })
     .catch((error) => {
-      console.error("Erro ao buscar detalhes do processo:", error);
+      tratarFalhaDeLeitura(error);
       showToast("Erro ao carregar o processo.", "error");
     });
 }
@@ -918,7 +919,7 @@ async function handlePromoteToPiloto(processoId) {
     renderDevedorDetailPage(processoAlvo.devedorId);
   } catch (error) {
     console.error("Erro ao promover processo a piloto: ", error);
-    showToast("Ocorreu um erro crítico durante a promoção.", "error");
+    showToast(mensagemDeFalha(error, "Ocorreu um erro crítico durante a promoção."), "error");
   }
 }
 
@@ -957,7 +958,7 @@ async function handleUnattachProcesso(processoId) {
       renderDevedorDetailPage(processo.devedorId);
     })
     .catch((error) =>
-      showToast("Ocorreu um erro ao desapensar o processo.", "error")
+      showToast(mensagemDeFalha(error, "Ocorreu um erro ao desapensar o processo."), "error")
     );
 }
 
@@ -1020,7 +1021,7 @@ async function handleSaveValorUpdate(processoId) {
     document.body.removeChild(document.querySelector(".modal-overlay"));
     renderProcessoDetailPage(processoId);
   } catch (error) {
-    errorMessage.textContent = "Ocorreu um erro ao salvar a atualização.";
+    errorMessage.textContent = mensagemDeFalha(error, "Ocorreu um erro ao salvar a atualização.");
   }
 }
 
@@ -1102,17 +1103,7 @@ export async function setupProcessosListener(devedorId) {
         }));
         renderProcessosList(processos, incidentesDoDevedor);
       },
-      (error) => {
-        console.error("Erro ao buscar processos: ", error);
-        if (
-          error.code === "failed-precondition" &&
-          document.getElementById("processos-list-container")
-        ) {
-          document.getElementById(
-            "processos-list-container"
-          ).innerHTML = `<p class="empty-list-message">Erro: O índice necessário para esta consulta não existe. Verifique o console.</p>`;
-        }
-      }
+      (error) => tratarFalhaDeLeitura(error, "processos-list-container")
     );
   state.setProcessosListenerUnsubscribe(unsubscribe);
 }
@@ -1131,7 +1122,7 @@ function setupCorresponsaveisListener(processoId) {
         ...doc.data(),
       }));
       renderCorresponsaveisList(corresponsaveis, processoId);
-    });
+    }, (error) => tratarFalhaDeLeitura(error, "corresponsaveis-list-container"));
   state.setCorresponsaveisListenerUnsubscribe(unsubscribe);
 }
 function renderCorresponsaveisList(corresponsaveis, processoId) {
@@ -1264,9 +1255,9 @@ function handleSaveCorresponsavel(processoId, corresponsavelId = null) {
       document.body.removeChild(document.querySelector(".modal-overlay"));
     })
     .catch(
-      () =>
+      (error) =>
         (document.getElementById("error-message").textContent =
-          "Ocorreu um erro ao salvar.")
+          mensagemDeFalha(error, "Ocorreu um erro ao salvar."))
     );
 }
 function handleDeleteCorresponsavel(corresponsavelId) {
@@ -1275,7 +1266,7 @@ function handleDeleteCorresponsavel(corresponsavelId) {
       .doc(corresponsavelId)
       .delete()
       .then(() => showToast("Corresponsável excluído com sucesso."))
-      .catch(() => showToast("Erro ao excluir o corresponsável.", "error"));
+      .catch((error) => showToast(mensagemDeFalha(error, "Erro ao excluir o corresponsável."), "error"));
   }
 }
 
@@ -1292,7 +1283,7 @@ function setupPenhorasListener(processoId) {
         ...doc.data(),
       }));
       renderPenhorasList(penhoras, processoId);
-    });
+    }, (error) => tratarFalhaDeLeitura(error, "penhoras-list-container"));
   state.setPenhorasListenerUnsubscribe(unsubscribe);
 }
 function renderPenhorasList(penhoras, processoId) {
@@ -1435,9 +1426,9 @@ function handleSavePenhora(processoId, penhoraId = null) {
       document.body.removeChild(document.querySelector(".modal-overlay"));
     })
     .catch(
-      () =>
+      (error) =>
         (document.getElementById("error-message").textContent =
-          "Ocorreu um erro ao salvar.")
+          mensagemDeFalha(error, "Ocorreu um erro ao salvar."))
     );
 }
 function handleDeletePenhora(penhoraId) {
@@ -1446,7 +1437,7 @@ function handleDeletePenhora(penhoraId) {
       .doc(penhoraId)
       .delete()
       .then(() => showToast("Penhora excluída com sucesso."))
-      .catch(() => showToast("Erro ao excluir a penhora.", "error"));
+      .catch((error) => showToast(mensagemDeFalha(error, "Erro ao excluir a penhora."), "error"));
   }
 }
 
@@ -1464,7 +1455,7 @@ function setupAudienciasListener(processoId) {
         ...doc.data(),
       }));
       renderAudienciasList(audiencias, processoId);
-    });
+    }, (error) => tratarFalhaDeLeitura(error, "audiencias-list-container"));
   state.setAudienciasListenerUnsubscribe(unsubscribe);
 }
 function renderAudienciasList(audiencias, processoId) {
@@ -1621,8 +1612,8 @@ async function handleSaveAudiencia(processoId, audienciaId = null) {
       );
       document.body.removeChild(document.querySelector(".modal-overlay"));
     })
-    .catch(() => {
-      errorMessage.textContent = "Ocorreu um erro ao salvar.";
+    .catch((error) => {
+      errorMessage.textContent = mensagemDeFalha(error, "Ocorreu um erro ao salvar.");
       saveButton.disabled = false;
     });
 }
@@ -1632,7 +1623,7 @@ function handleDeleteAudiencia(audienciaId) {
       .doc(audienciaId)
       .delete()
       .then(() => showToast("Audiência cancelada com sucesso."))
-      .catch(() => showToast("Erro ao cancelar a audiência.", "error"));
+      .catch((error) => showToast(mensagemDeFalha(error, "Erro ao cancelar a audiência."), "error"));
   }
 }
 
@@ -1649,7 +1640,7 @@ function setupIncidentesDoProcessoListener(numeroProcessoPrincipal) {
         ...doc.data(),
       }));
       renderIncidentesDoProcessoList(incidentes);
-    });
+    }, (error) => tratarFalhaDeLeitura(error, "incidentes-list-container"));
   state.setIncidentesListenerUnsubscribe(unsubscribe);
 }
 function renderIncidentesDoProcessoList(incidentes) {
@@ -1697,7 +1688,7 @@ function setupAnexosListener(processoId) {
         ...doc.data(),
       }));
       renderAnexosUI(anexos, processoId);
-    });
+    }, (error) => tratarFalhaDeLeitura(error, "anexos-list-container"));
   state.setAnexosListenerUnsubscribe(unsubscribe);
 }
 function renderAnexosUI(anexos, processoId) {
@@ -1775,7 +1766,7 @@ async function handleSaveAnexo(processoId) {
     document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (error) {
     errorMessage.textContent =
-      "Ocorreu um erro durante o upload. Tente novamente.";
+      mensagemDeFalha(error, "Ocorreu um erro durante o upload. Tente novamente.");
     saveButton.disabled = false;
     saveButton.textContent = "Salvar Anexo";
   }
@@ -1821,6 +1812,6 @@ async function handleDeleteAnexo(anexoId, storagePath) {
     const modal = document.querySelector(".modal-overlay");
     if (modal) modal.remove();
   } catch (error) {
-    showToast("Ocorreu um erro ao excluir o anexo.", "error");
+    showToast(mensagemDeFalha(error, "Ocorreu um erro ao excluir o anexo."), "error");
   }
 }

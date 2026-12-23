@@ -16,6 +16,13 @@ import {
 } from "./ui.js";
 import * as state from "./state.js";
 import {
+  ajustarTelaAoPerfil,
+  foiRecusado,
+  mostrarAcessoNegado,
+  perfilValido,
+  tratarFalhaDeLeitura,
+} from "./acesso.js";
+import {
   escaparTexto,
   formatCNPJForDisplay,
   formatProcessoForDisplay,
@@ -62,6 +69,10 @@ function setupListeners() {
       if (document.title.includes("Dashboard")) {
         navigateTo("dashboard");
       }
+    }, (error) => {
+      // Sem os devedores, nada mais funciona.
+      if (foiRecusado(error)) mostrarAcessoNegado();
+      else tratarFalhaDeLeitura(error, "devedores-list-container");
     });
 
   // Listener para Exequentes
@@ -76,7 +87,7 @@ function setupListeners() {
       if (document.title.includes("Exequentes")) {
         navigateTo("exequentes");
       }
-    });
+    }, (error) => tratarFalhaDeLeitura(error, "exequentes-list-container"));
 
   // Listener para Motivos de Suspensão
   db.collection("motivos_suspensao")
@@ -90,7 +101,7 @@ function setupListeners() {
       if (document.title.includes("Motivos de Suspensão")) {
         navigateTo("motivos");
       }
-    });
+    }, (error) => tratarFalhaDeLeitura(error, "motivos-list-container"));
 }
 
 /**
@@ -296,20 +307,18 @@ document.addEventListener("DOMContentLoaded", () => {
         if (userDoc.exists) {
           // Se o perfil existe no Firestore, armazena no estado global.
           state.setCurrentUserProfile({ uid: user.uid, ...userDoc.data() });
-        } else {
-          // Se não existe, cria um perfil padrão de 'usuario' para garantir que o app funcione.
-          console.warn(
-            `Perfil não encontrado para o usuário ${user.uid}. Atribuindo perfil padrão.`
-          );
-          state.setCurrentUserProfile({
-            uid: user.uid,
-            email: user.email,
-            perfil: "usuario",
-          });
+        }
+        if (!perfilValido(state.currentUserProfile?.perfil)) {
+          mostrarAcessoNegado();
+          return;
         }
       } catch (error) {
         console.error("Erro ao buscar perfil do usuário:", error);
-        // Em caso de erro, atribui um perfil de usuário padrão para não quebrar a aplicação.
+        if (foiRecusado(error)) {
+          mostrarAcessoNegado();
+          return;
+        }
+        // Em outros erros (ex.: falta de internet), atribui um perfil de usuário padrão para não quebrar a aplicação.
         state.setCurrentUserProfile({
           uid: user.uid,
           email: user.email,
@@ -317,6 +326,8 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
       // --- FIM DA NOVA LÓGICA DE PERFIL ---
+
+      ajustarTelaAoPerfil();
 
       // Mostra o app e inicializa o restante.
       appContainer.classList.remove("hidden");

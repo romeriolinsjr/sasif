@@ -13,12 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 3: erros que atrapalham o uso
 
-### P10. Telas conforme o perfil
-**Objetivo:**
-- conta sem perfil ou sem permissão vê um aviso de **acesso negado**, e não "Nenhum grande devedor cadastrado ainda";
-- o perfil `consulta` não vê botões de criar, editar ou excluir;
-- toda gravação recusada mostra mensagem. Hoje, ao salvar devedor, exequente ou motivo, nada aparece.
-
 ### P33. Janelas maiores que a tela
 **Hoje:** na janela de encaminhamento das demandas, o botão "Salvar" fica fora da tela quando a área útil do navegador é baixa. A janela tem cerca de 780 pixels de altura e não permite rolagem; com 650 pixels, comum em notebooks, o botão não pode ser clicado. Reduzir o zoom do navegador contorna. Reproduzido em 22/12/2026, também nas janelas de incidente e de evento.
 **Objetivo:** permitir rolagem dentro da janela quando ela não couber na tela. Verificar as demais janelas.

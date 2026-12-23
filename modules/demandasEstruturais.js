@@ -4,6 +4,7 @@
 // (Versão com funcionalidade de comentários nos encaminhamentos - CORRIGIDA)
 // ==================================================================
 
+import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db, storage } from "./firebase.js";
 import { contentArea, pageTitle, showToast } from "./ui.js";
 import { devedoresCache } from "./state.js";
@@ -104,9 +105,7 @@ function setupDemandasListener() {
           renderDemandasList();
         }
       },
-      (error) => {
-        console.error("Erro:", error);
-      }
+      (error) => tratarFalhaDeLeitura(error, "demandas-list-container")
     );
 }
 
@@ -219,7 +218,7 @@ async function handleSaveDemanda() {
     showToast("Demanda cadastrada!");
     document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (error) {
-    document.getElementById("error-message").textContent = "Erro.";
+    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro.");
   }
 }
 
@@ -487,7 +486,7 @@ async function handleSaveAtor(atorId = null) {
     showToast(`Ator ${atorId ? "atualizado" : "salvo"}!`);
     document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (error) {
-    document.getElementById("error-message").textContent = "Erro ao salvar.";
+    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro ao salvar.");
   }
 }
 
@@ -550,7 +549,7 @@ async function salvarAtores(atores, mensagem) {
     document.querySelector(".modal-overlay")?.remove();
   } catch (error) {
     console.error("Erro ao salvar os atores:", error);
-    showToast("Ocorreu um erro. Nada foi alterado.", "error");
+    showToast(mensagemDeFalha(error, "Ocorreu um erro. Nada foi alterado."), "error");
   }
 }
 
@@ -631,7 +630,7 @@ async function handleMoveAtor(atorId, direction) {
       .doc(activeDemandaState.demandaId)
       .update({ atores });
   } catch (error) {
-    showToast("Erro ao reordenar.", "error");
+    showToast(mensagemDeFalha(error, "Erro ao reordenar."), "error");
   }
 }
 
@@ -814,7 +813,7 @@ async function handleSaveDescricaoGeral(newText) {
     showToast("Descrição salva!");
     document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (error) {
-    document.getElementById("error-message").textContent = "Erro.";
+    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro.");
   }
 }
 async function handleSaveDescricaoEixo(newText) {
@@ -834,7 +833,7 @@ async function handleSaveDescricaoEixo(newText) {
     showToast("Descrição salva!");
     document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (error) {
-    document.getElementById("error-message").textContent = "Erro.";
+    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro.");
   }
 }
 function renderEixoModal() {
@@ -866,7 +865,7 @@ async function handleSaveEixo() {
     showToast("Eixo adicionado!");
     document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (error) {
-    document.getElementById("error-message").textContent = "Erro.";
+    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro.");
   }
 }
 async function handleDeleteEixo(eixoId, eixoNome) {
@@ -902,7 +901,7 @@ async function handleDeleteEixo(eixoId, eixoNome) {
       .update(alteracoes);
     showToast("Eixo excluído!");
   } catch (error) {
-    showToast("Erro.", "error");
+    showToast(mensagemDeFalha(error, "Erro."), "error");
   }
 }
 function renderTimeline(eventos) {
@@ -1100,7 +1099,7 @@ async function handleSaveEvento(eventoId = null) {
       console.error("Erro ao enviar o anexo do evento:", error);
       await apagarAnexoNaoUsado(caminhoDoNovoAnexo);
       errorMsg.textContent =
-        "Não foi possível enviar o arquivo. Nada foi alterado. Tente novamente.";
+        mensagemDeFalha(error, "Não foi possível enviar o arquivo. Nada foi alterado. Tente novamente.");
       saveBtn.disabled = false;
       saveBtn.textContent = "Salvar";
       return;
@@ -1156,7 +1155,7 @@ async function handleSaveEvento(eventoId = null) {
   } catch (error) {
     console.error("Erro ao salvar evento:", error);
     await apagarAnexoNaoUsado(caminhoDoNovoAnexo);
-    errorMsg.textContent = "Ocorreu um erro ao salvar.";
+    errorMsg.textContent = mensagemDeFalha(error, "Ocorreu um erro ao salvar.");
     saveBtn.disabled = false;
     saveBtn.textContent = "Salvar";
     return;
@@ -1214,7 +1213,7 @@ async function handleDeleteEvento(eventoId) {
     } catch (error) {
       console.error("Erro ao excluir o anexo do evento:", error);
       showToast(
-        "Não foi possível excluir o anexo. O evento não foi excluído. Verifique a internet e tente de novo.",
+        mensagemDeFalha(error, "Não foi possível excluir o anexo. O evento não foi excluído. Verifique a internet e tente de novo."),
         "error"
       );
       return;
@@ -1239,7 +1238,7 @@ async function handleDeleteEvento(eventoId) {
       atosDeAudiencia: atosAtualizados,
     })
     .then(() => showToast("Evento excluído com sucesso."))
-    .catch(() => showToast("Erro ao excluir o evento.", "error"));
+    .catch((error) => showToast(mensagemDeFalha(error, "Erro ao excluir o evento."), "error"));
 }
 
 function renderAtosTimeline(atos) {
@@ -1490,7 +1489,7 @@ async function handleSaveAto(atoId = null) {
     showToast(`Ato ${atoId ? "atualizado" : "salvo"}!`);
     document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (e) {
-    document.getElementById("error-message").textContent = "Erro ao salvar.";
+    document.getElementById("error-message").textContent = mensagemDeFalha(e, "Erro ao salvar.");
   }
 }
 
@@ -1509,7 +1508,7 @@ async function handleDeleteAto(atoId) {
       .update({ atosDeAudiencia: atosAtualizados });
     showToast("Ato excluído!");
   } catch (e) {
-    showToast("Erro.", "error");
+    showToast(mensagemDeFalha(e, "Erro."), "error");
   }
 }
 
@@ -1660,7 +1659,7 @@ async function handleSaveEncaminhamento(atoId, encId = null) {
     showToast(`Encaminhamento ${encId ? "atualizado" : "salvo"}!`);
     document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (e) {
-    document.getElementById("error-message").textContent = "Erro ao salvar.";
+    document.getElementById("error-message").textContent = mensagemDeFalha(e, "Erro ao salvar.");
   }
 }
 
@@ -1682,7 +1681,7 @@ async function handleDeleteEncaminhamento(atoId, encId) {
       .update({ atosDeAudiencia: atos });
     showToast("Encaminhamento excluído!");
   } catch (e) {
-    showToast("Erro.", "error");
+    showToast(mensagemDeFalha(e, "Erro."), "error");
   }
 }
 
@@ -1710,7 +1709,7 @@ async function handleToggleEncaminhamentoStatus(atoId, encId) {
       .doc(demanda.id)
       .update({ atosDeAudiencia: atos });
   } catch (e) {
-    showToast("Erro ao atualizar status.", "error");
+    showToast(mensagemDeFalha(e, "Erro ao atualizar status."), "error");
   }
 }
 
@@ -1773,7 +1772,7 @@ async function handleSaveComentario(atoId, encId) {
     document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (e) {
     document.getElementById("error-message").textContent =
-      "Erro ao salvar o comentário.";
+      mensagemDeFalha(e, "Erro ao salvar o comentário.");
     console.error("Erro ao salvar comentário:", e);
   }
 }

@@ -4,6 +4,7 @@
 // (Versão com Layout de 2 Colunas no Modal - 02/08/2025)
 // ==================================================================
 
+import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db } from "./firebase.js";
 import { contentArea, pageTitle, showToast } from "./ui.js";
 import {
@@ -49,10 +50,7 @@ function setupInvestigacaoListener() {
       }));
       renderInvestigacaoList(currentInvestigacoesList);
     },
-    (error) => {
-      console.error("Erro ao buscar investigações: ", error);
-      showToast("Erro ao carregar os dados.", "error");
-    }
+    (error) => tratarFalhaDeLeitura(error, "investigacao-list-container")
   );
 }
 
@@ -559,7 +557,7 @@ async function handleSaveUnifiedModal(id) {
     document.querySelector(".modal-overlay")?.remove();
   } catch (error) {
     console.error("Erro ao salvar investigação:", error);
-    errorMsg.textContent = "Erro ao salvar. Verifique o console.";
+    errorMsg.textContent = mensagemDeFalha(error, "Erro ao salvar. Verifique o console.");
   }
 }
 
@@ -596,7 +594,7 @@ async function handleSaveAudiencia() {
       populateAudienciasList(audienciasContainer, currentInvestigacao.id, true);
   } catch (error) {
     console.error("Erro ao salvar audiência:", error);
-    errorMsg.textContent = "Erro ao salvar.";
+    errorMsg.textContent = mensagemDeFalha(error, "Erro ao salvar.");
   }
 }
 
@@ -612,7 +610,7 @@ async function handleDeleteAudiencia(audienciaId) {
       populateAudienciasList(audienciasContainer, currentInvestigacao.id, true);
   } catch (error) {
     console.error("Erro ao excluir audiência:", error);
-    showToast("Ocorreu um erro.", "error");
+    showToast(mensagemDeFalha(error, "Ocorreu um erro."), "error");
   }
 }
 
@@ -633,6 +631,6 @@ async function handleArquivarProcesso(id) {
     showToast("Processo arquivado com sucesso.", "success");
   } catch (error) {
     console.error("Erro ao arquivar processo: ", error);
-    showToast("Ocorreu um erro.", "error");
+    showToast(mensagemDeFalha(error, "Ocorreu um erro."), "error");
   }
 }

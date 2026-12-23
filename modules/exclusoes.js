@@ -4,6 +4,7 @@
 // Regra única, usada por processos, devedores, investigações e demandas.
 // ==================================================================
 
+import { mensagemDeFalha } from "./acesso.js";
 import { db, storage } from "./firebase.js";
 import {
   showLoadingOverlay,
@@ -168,7 +169,11 @@ export async function excluirComVinculos(levantar) {
   } catch (error) {
     console.error("Erro na exclusão:", error);
     alert(
-      "A exclusão não foi concluída. Parte dos dados vinculados pode já ter sido apagada.\n\nVerifique a internet e repita a exclusão."
+      mensagemDeFalha(
+        error,
+        "A exclusão não foi concluída. Parte dos dados vinculados pode já ter sido apagada.\n\nVerifique a internet e repita a exclusão.",
+        "A exclusão não foi concluída: sua conta não tem permissão para excluir estes dados. Parte dos dados vinculados pode já ter sido apagada."
+      )
     );
     return false;
   } finally {
