@@ -4,6 +4,7 @@
 // (Versão com container de rolagem nos widgets - 07/08/2025)
 // ==================================================================
 
+import { tratarFalhaDeLeitura } from "./acesso.js";
 import { auth, db } from "./firebase.js";
 import { contentArea, pageTitle } from "./ui.js";
 import * as state from "./state.js";
@@ -43,7 +44,7 @@ export function setupDashboardWidgets() {
       renderProximasDiligenciasWidget(diligencias);
     })
     .catch((error) => {
-      console.error("Erro ao buscar tarefas para o dashboard:", error);
+      tratarFalhaDeLeitura(error, "diligencias-widget-container");
     });
   db.collection("audiencias")
     .get()
@@ -57,7 +58,7 @@ export function setupDashboardWidgets() {
       renderProximasAudienciasWidget(audienciasFuturas);
     })
     .catch((error) => {
-      console.error("Erro ao buscar audiências para o dashboard:", error);
+      tratarFalhaDeLeitura(error, "audiencias-widget-container");
     });
   db.collection("investigacoesFiscais")
     .where("status", "==", "ativo")
@@ -79,7 +80,7 @@ export function setupDashboardWidgets() {
       renderInvestigacoesWidget(investigacoesFiltradas.slice(0, 10));
     })
     .catch((error) => {
-      console.error("Erro ao buscar investigações para o dashboard:", error);
+      tratarFalhaDeLeitura(error, "investigacoes-widget-container");
     });
   renderAnalisePendenteWidget(state.devedoresCache);
 }

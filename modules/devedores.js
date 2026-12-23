@@ -4,6 +4,7 @@
 // (Versão com exportação de processos por devedor - FINAL E CORRIGIDA)
 // ==================================================================
 
+import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db, auth } from "./firebase.js";
 import {
   contentArea,
@@ -310,7 +311,7 @@ function handleRegistrarAnalise(devedorId) {
     })
     .catch((err) => {
       console.error("Erro ao registrar análise: ", err);
-      showToast("Erro ao registrar análise.", "error");
+      showToast(mensagemDeFalha(err, "Erro ao registrar análise."), "error");
     });
 }
 
@@ -403,6 +404,13 @@ function handleSaveDevedor() {
     .then(() => {
       navigateTo("grandesDevedores");
       setTimeout(() => showToast("Grande Devedor salvo com sucesso!"), 100);
+    })
+    .catch((error) => {
+      console.error("Erro ao salvar:", error);
+      document.getElementById("error-message").textContent = mensagemDeFalha(
+        error,
+        "Não foi possível salvar. Verifique a internet e tente de novo."
+      );
     });
 }
 
@@ -421,6 +429,13 @@ function handleUpdateDevedor(devedorId) {
     .then(() => {
       navigateTo("grandesDevedores");
       setTimeout(() => showToast("Devedor atualizado com sucesso!"), 100);
+    })
+    .catch((error) => {
+      console.error("Erro ao salvar:", error);
+      document.getElementById("error-message").textContent = mensagemDeFalha(
+        error,
+        "Não foi possível salvar. Verifique a internet e tente de novo."
+      );
     });
 }
 
@@ -515,7 +530,7 @@ export async function renderDevedorDetailPage(devedorId) {
 
     setupProcessosListener(devedorId);
   } catch (error) {
-    console.error("Erro ao carregar página do devedor:", error);
+    tratarFalhaDeLeitura(error);
     showToast("Ocorreu um erro ao carregar os dados.", "error");
   }
 }

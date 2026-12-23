@@ -3,6 +3,7 @@
 // Responsabilidade: Lógica da página de "Importação em Lote".
 // ==================================================================
 
+import { mensagemDeFalha } from "./acesso.js";
 import { db, auth } from "./firebase.js";
 import { contentArea, pageTitle } from "./ui.js";
 import * as state from "./state.js";
@@ -343,7 +344,10 @@ async function handleProcessarImportacao() {
       console.error("Erro na importação em lote:", error);
       resultadosLog.push({
         type: "error",
-        message: `\nERRO CRÍTICO: A importação falhou. Nenhuma alteração foi salva.`,
+        message: `\nERRO CRÍTICO: A importação falhou. Nenhuma alteração foi salva. ${mensagemDeFalha(
+          error,
+          ""
+        )}`,
       });
     }
   } else {

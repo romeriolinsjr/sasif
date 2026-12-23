@@ -3,6 +3,7 @@
 // Responsabilidade: Gerenciamento de Configurações, Backup e Restauração.
 // ==================================================================
 
+import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db } from "./firebase.js";
 import { EM_PRODUCAO } from "./ambiente.js";
 import {
@@ -1007,6 +1008,13 @@ function handleSaveExequente() {
     .then(() => {
       navigateTo("exequentes");
       setTimeout(() => showToast("Exequente salvo com sucesso!"), 100);
+    })
+    .catch((error) => {
+      console.error("Erro ao salvar:", error);
+      document.getElementById("error-message").textContent = mensagemDeFalha(
+        error,
+        "Não foi possível salvar. Verifique a internet e tente de novo."
+      );
     });
 }
 function handleUpdateExequente(exequenteId) {
@@ -1026,6 +1034,13 @@ function handleUpdateExequente(exequenteId) {
     .then(() => {
       navigateTo("exequentes");
       setTimeout(() => showToast("Exequente atualizado com sucesso!"), 100);
+    })
+    .catch((error) => {
+      console.error("Erro ao salvar:", error);
+      document.getElementById("error-message").textContent = mensagemDeFalha(
+        error,
+        "Não foi possível salvar. Verifique a internet e tente de novo."
+      );
     });
 }
 async function handleDeleteExequente(exequenteId) {
@@ -1036,7 +1051,7 @@ async function handleDeleteExequente(exequenteId) {
       .doc(exequenteId)
       .delete()
       .then(() => showToast("Exequente excluído com sucesso."))
-      .catch(() => showToast("Ocorreu um erro ao excluir.", "error"));
+      .catch((error) => showToast(mensagemDeFalha(error, "Ocorreu um erro ao excluir."), "error"));
   }
 }
 export function renderMotivosPage() {
@@ -1110,6 +1125,13 @@ function handleSaveMotivo() {
     .then(() => {
       navigateTo("motivos");
       setTimeout(() => showToast("Motivo salvo com sucesso!"), 100);
+    })
+    .catch((error) => {
+      console.error("Erro ao salvar:", error);
+      document.getElementById("error-message").textContent = mensagemDeFalha(
+        error,
+        "Não foi possível salvar. Verifique a internet e tente de novo."
+      );
     });
 }
 function handleUpdateMotivo(motivoId) {
@@ -1128,6 +1150,13 @@ function handleUpdateMotivo(motivoId) {
     .then(() => {
       navigateTo("motivos");
       setTimeout(() => showToast("Motivo atualizado com sucesso!"), 100);
+    })
+    .catch((error) => {
+      console.error("Erro ao salvar:", error);
+      document.getElementById("error-message").textContent = mensagemDeFalha(
+        error,
+        "Não foi possível salvar. Verifique a internet e tente de novo."
+      );
     });
 }
 async function handleDeleteMotivo(motivoId) {
@@ -1138,7 +1167,7 @@ async function handleDeleteMotivo(motivoId) {
       .doc(motivoId)
       .delete()
       .then(() => showToast("Motivo excluído com sucesso."))
-      .catch(() => showToast("Ocorreu um erro ao excluir.", "error"));
+      .catch((error) => showToast(mensagemDeFalha(error, "Ocorreu um erro ao excluir."), "error"));
   }
 }
 export function renderIncidentesPage() {
@@ -1280,8 +1309,8 @@ export function handleSaveIncidente(incidenteId = null) {
       document.body.removeChild(document.querySelector(".modal-overlay"));
     })
     .catch(
-      () =>
-        (errorMessage.textContent = "Ocorreu um erro ao salvar o incidente.")
+      (error) =>
+        (errorMessage.textContent = mensagemDeFalha(error, "Ocorreu um erro ao salvar o incidente."))
     );
 }
 function setupTodosIncidentesListener() {
@@ -1296,7 +1325,7 @@ function setupTodosIncidentesListener() {
         ...doc.data(),
       }));
       renderTodosIncidentesList(incidentes);
-    });
+    }, (error) => tratarFalhaDeLeitura(error, "todos-incidentes-list-container"));
   state.setIncidentesListenerUnsubscribe(unsubscribe);
 }
 function renderTodosIncidentesList(incidentes) {
@@ -1372,8 +1401,8 @@ function handleDeleteIncidente(incidenteId) {
       .doc(incidenteId)
       .delete()
       .then(() => showToast("Incidente excluído com sucesso."))
-      .catch(() =>
-        showToast("Ocorreu um erro ao excluir o incidente.", "error")
+      .catch((error) =>
+        showToast(mensagemDeFalha(error, "Ocorreu um erro ao excluir o incidente."), "error")
       );
   }
 }
