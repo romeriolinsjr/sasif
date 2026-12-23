@@ -30,7 +30,7 @@ const OCULTAR_NA_CONSULTA = [
   '[data-action^="delete-"]',
   '[data-action^="toggle-edit"]',
   // Telas sem uso para quem só lê
-  '[data-action="goto-importacao"]',
+  '#main-nav li:has([data-page="configuracoes"])',
   '#main-nav li:has([data-page="diligencias"])',
   "#diligencias-widget-container",
 ];
