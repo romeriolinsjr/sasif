@@ -1062,30 +1062,54 @@ async function handleSaveEvento(eventoId = null) {
   const fileInput = document.getElementById("evento-anexo-input");
   const file = fileInput.files[0];
   const anexoDisplay = document.getElementById("current-anexo-display");
-  const anexoFoiRemovido = eventoExistente?.anexoURL && !anexoDisplay;
+  const anexoAntigoURL = eventoExistente?.anexoURL || null;
+  const anexoFoiRemovido = anexoAntigoURL && !anexoDisplay;
 
-  try {
-    let anexoURL = eventoExistente?.anexoURL || null;
-    let anexoNome = eventoExistente?.anexoNome || null;
+  // Pergunta antes de mexer em qualquer arquivo.
+  if (
+    !geraEncaminhamentos &&
+    tinhaAtoVinculado &&
+    !confirm(
+      "Desmarcar esta opção excluirá o Ato Processual correspondente e todos os seus encaminhamentos na outra aba. Deseja continuar?"
+    )
+  ) {
+    document.getElementById("evento-gera-encaminhamentos").checked = true;
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Salvar";
+    return;
+  }
 
-    if (file) {
-      if (eventoExistente?.anexoURL) {
-        await storage.refFromURL(eventoExistente.anexoURL).delete();
-      }
-      const anexoRef = storage.ref(
-        `demandas/${demanda.id}/eventos/${
-          eventoId || `_${Math.random().toString(36).substr(2, 9)}`
-        }/${file.name}`
-      );
+  // O anexo antigo só é apagado depois de o evento ser gravado sem ele.
+  let anexoURL = anexoAntigoURL;
+  let anexoNome = eventoExistente?.anexoNome || null;
+  let caminhoDoNovoAnexo = null;
+
+  if (file) {
+    try {
+      // Endereço único: com o mesmo nome, o arquivo novo substituiria o antigo.
+      const caminho = `demandas/${demanda.id}/eventos/${
+        eventoId || `_${Math.random().toString(36).substr(2, 9)}`
+      }/${Date.now()}-${file.name}`;
+      const anexoRef = storage.ref(caminho);
       await anexoRef.put(file);
+      caminhoDoNovoAnexo = caminho;
       anexoURL = await anexoRef.getDownloadURL();
       anexoNome = file.name;
-    } else if (anexoFoiRemovido) {
-      await storage.refFromURL(eventoExistente.anexoURL).delete();
-      anexoURL = null;
-      anexoNome = null;
+    } catch (error) {
+      console.error("Erro ao enviar o anexo do evento:", error);
+      await apagarAnexoNaoUsado(caminhoDoNovoAnexo);
+      errorMsg.textContent =
+        "Não foi possível enviar o arquivo. Nada foi alterado. Tente novamente.";
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Salvar";
+      return;
     }
+  } else if (anexoFoiRemovido) {
+    anexoURL = null;
+    anexoNome = null;
+  }
 
+  try {
     const dataFinalEvento = {
       id: eventoId || `_${Math.random().toString(36).substr(2, 9)}`,
       titulo: titulo,
@@ -1113,18 +1137,8 @@ async function handleSaveEvento(eventoId = null) {
       atos.push(novoAto);
       dataFinalEvento.atoProcessualId = novoAto.id;
     } else if (!geraEncaminhamentos && tinhaAtoVinculado) {
-      if (
-        confirm(
-          "Desmarcar esta opção excluirá o Ato Processual correspondente e todos os seus encaminhamentos na outra aba. Deseja continuar?"
-        )
-      ) {
-        atos = atos.filter((a) => a.id !== tinhaAtoVinculado);
-        dataFinalEvento.atoProcessualId = null;
-      } else {
-        document.body.removeChild(document.querySelector(".modal-overlay"));
-        renderEventoModal(eventoExistente);
-        return;
-      }
+      atos = atos.filter((a) => a.id !== tinhaAtoVinculado);
+      dataFinalEvento.atoProcessualId = null;
     }
 
     if (eventoId) {
@@ -1138,13 +1152,39 @@ async function handleSaveEvento(eventoId = null) {
       atosDeAudiencia: atos,
     });
 
-    showToast(`Evento ${eventoId ? "atualizado" : "salvo"}!`);
-    document.body.removeChild(document.querySelector(".modal-overlay"));
   } catch (error) {
     console.error("Erro ao salvar evento:", error);
+    await apagarAnexoNaoUsado(caminhoDoNovoAnexo);
     errorMsg.textContent = "Ocorreu um erro ao salvar.";
     saveBtn.disabled = false;
     saveBtn.textContent = "Salvar";
+    return;
+  }
+
+  // Daqui em diante o evento está gravado: o anexo novo não pode ser apagado.
+  showToast(`Evento ${eventoId ? "atualizado" : "salvo"}!`);
+  errorMsg.closest(".modal-overlay")?.remove();
+
+  if (anexoAntigoURL && anexoURL !== anexoAntigoURL) {
+    try {
+      await apagarArquivo(anexoAntigoURL);
+    } catch (error) {
+      console.error("Erro ao apagar o anexo antigo do evento:", error);
+      showToast(
+        "O evento foi salvo, mas o arquivo antigo não pôde ser apagado do armazenamento.",
+        "warning"
+      );
+    }
+  }
+}
+
+/** Apaga o arquivo enviado que nenhum evento chegou a usar. */
+async function apagarAnexoNaoUsado(caminho) {
+  if (!caminho) return;
+  try {
+    await apagarArquivo(caminho);
+  } catch (error) {
+    console.error("Erro ao apagar o anexo não usado:", error);
   }
 }
 async function handleDeleteEvento(eventoId) {

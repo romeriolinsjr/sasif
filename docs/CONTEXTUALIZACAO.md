@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido e exclusões completas).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas e troca do anexo de evento).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -83,6 +83,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - Uma por grande devedor, que precisa já estar cadastrado. Tudo fica num único documento.
 - Abas: Visão Geral, Atores, Histórico, Encaminhamentos e Eixos.
 - Um evento do Histórico pode gerar um ato vinculado em Encaminhamentos (`atoProcessualId` e `historicoEventId`).
+- Cada evento aceita **um** anexo. Na troca, o antigo só é apagado depois de o novo ser enviado e gravado.
 - **Ator que saiu da demanda** (ex.: decisão judicial) é marcado como excluído (`exclusao`, com data e motivo) e pode ser reincluído. Continua na lista e nos encaminhamentos antigos, mas não pode ser escolhido em novos. Só o ator que nenhum encaminhamento cita pode ser apagado.
 - Cada encaminhamento tem responsáveis, prazo em texto livre (muda no P19), eixo, situação (pendente ou cumprido) e comentário.
 
@@ -239,6 +240,7 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Leitura do processo no servidor antes de promover, desapensar, apensar ou salvar audiência (`buscarProcesso`, em `processos.js`) | O processo pode ser aberto por qualquer caminho e alterado por outra pessoa. Uma lista em memória já causou falhas e pilotos de outro devedor |
 | Conferência do tipo e do devedor ao buscar os apensos de um piloto (`buscarApensosDoPiloto`, em `processos.js`) | Há autônomos que guardam um vínculo antigo em `processoPilotoId`, gravado pela importação; sem ela, seriam excluídos com o piloto |
 | Exclusão do registro principal por último e consultas no servidor (`exclusoes.js`) | Na ordem inversa, uma falha deixaria sobras que nenhuma tela mostra |
+| Hora do envio no endereço do anexo do evento (`handleSaveEvento`) | Com o mesmo nome, o arquivo novo substituiria o antigo, e a exclusão do antigo apagaria o novo |
 | `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
 | Desligar as escutas em `navigation.js` (`unsubscribeAllListeners`) e de novo antes de criar outra | Evita escutas duplicadas. Em Demandas e Investigação, desliga também os cliques, que ficam na página inteira e usam nomes de ação iguais |
 | Mesmo desligamento ao abrir a página do devedor (`devedores.js`) | Ela não passa por `navigateTo`; sem isso, a tela podia voltar sozinha para Demandas e apagar o que se digitava |
