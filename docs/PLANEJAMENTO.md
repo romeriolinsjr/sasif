@@ -13,10 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 4: regras de negócio decididas
 
-### P14. Motivo da suspensão
-**Decidido:** preenchimento obrigatório quando o status for Suspenso, com atalho **"Cadastrar novo motivo"** no próprio formulário.
-**Atenção:** processos antigos sem motivo continuam sendo exibidos; a exigência vale ao salvar.
-
 ### P15. Status ao desapensar e ao trocar o piloto
 **Decidido:**
 - **desapensar:** o processo passa a autônomo e **Ativo**;

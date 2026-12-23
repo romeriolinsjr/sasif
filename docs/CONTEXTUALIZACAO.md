@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso e aviso de piloto suspenso ou extinto).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto e motivo da suspensão obrigatório).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -41,7 +41,8 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 - **Apenso sem piloto válido** (inexistente, que deixou de ser piloto ou de outro devedor) e **tipo inválido:** aparecem no topo da lista, em "Processos a corrigir", e ao final do CSV e do PDF, com indicação. A correção é manual, pela edição.
 - **Status:** Ativo, Suspenso, Baixado ou Extinto. Sem status gravado, o app exibe Ativo.
 - **Status inicial do apenso:** Baixado, na importação em lote e no formulário. No formulário, a troca ocorre ao escolher o tipo "Apenso", salvo se o status for Extinto, e o usuário pode alterá-la. Se desistir do apenso antes de salvar, o status volta ao que era. Abrir um apenso para edição não muda o status.
-- **Motivo da suspensão:** só é gravado quando o status é Suspenso; o preenchimento é opcional (muda no P14). Os motivos são cadastrados em Configurações.
+- **Motivo da suspensão:** obrigatório quando o status é Suspenso; nos demais, não é gravado. Processos antigos suspensos sem motivo são exibidos normalmente, mas qualquer edição pelo formulário exige informá-lo.
+- **Cadastro de motivo:** em Configurações ou pelo botão "Cadastrar novo motivo" do formulário do processo, ambos por `cadastrarMotivo` (`configuracoes.js`). Nome repetido, sem diferenciar maiúsculas, acentos nem espaços a mais, não gera outro cadastro. A edição de um motivo não faz essa conferência.
 - **Suspender ou reativar o piloto não altera os apensos.** É intencional: eles já estão baixados.
 - **Ordem da lista:** por exequente; em cada um, primeiro o piloto, com os apensos recolhidos, e depois os autônomos. É a ordem desejada.
 - **Promover a piloto** (apenso ou autônomo): o escolhido vira piloto, Ativo e sem motivo de suspensão; o antigo piloto e os demais apensos passam a apensos dele, tudo numa só gravação. O antigo piloto mantém o status que tinha (muda no P15). Sem piloto válido, só o escolhido é alterado.
@@ -301,7 +302,7 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 - **Plano Blaze do Firebase:** necessário para o Storage. O plano gratuito bloqueou o acesso aos anexos em novembro de 2025.
 - **Lista de administradores nas regras do Firebase (21/12/2026):** fica fora do banco para que o acesso total não dependa da coleção `usuarios`, que pode ser perdida ou alterada.
 - **Restauração não altera os perfis (22/12/2026):** voltar aos do arquivo poderia devolver acesso a quem o perdeu ou retirar o do administrador.
-- **Motivo "Outro" descartado (21/12/2026):** em vez dele, haverá um atalho para cadastrar novo motivo, que fica disponível nos demais processos e nos relatórios.
+- **Motivo "Outro" descartado (21/12/2026):** em vez dele, há um atalho para cadastrar novo motivo, que fica disponível nos demais processos e nos relatórios.
 - **Ator excluído é marcado, e não apagado (23/12/2026):** impedir a exclusão não atenderia à saída por decisão judicial, e apagar o ator tiraria o nome dos encaminhamentos antigos.
 - **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
 - **Storage não ativado no projeto de teste (22/12/2026):** exigiria o plano pago. Por isso, os anexos são simulados.
