@@ -11,14 +11,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ---
 
-## Etapa 3: erros que atrapalham o uso
-
-### P21. Redefinição de senha
-**Hoje:** o link recebido por e-mail informa que expirou, mesmo aberto logo após o envio (constatado em 21/12/2026).
-**A verificar com o usuário:** configuração da chave web e dos domínios autorizados no console.
-
----
-
 ## Etapa 4: regras de negócio decididas
 
 ### P11. Soma da dívida do devedor

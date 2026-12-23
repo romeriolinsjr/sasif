@@ -183,6 +183,7 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 - Conta sem perfil, ou com perfil escrito de outra forma, não acessa dado algum e vê a tela de **acesso negado**. Sem internet, essa tela não aparece.
 - **O que o perfil `consulta` não vê** fica numa lista única, em `acesso.js`. Ao criar um botão que altere dados, conferir se ela já o cobre.
 - **Mensagens do login e de "Esqueci minha senha"** (`auth.js`): nunca indicam se o e-mail está cadastrado. Senha errada, e-mail desconhecido e conta desativada recebem a mesma mensagem, porque o Firebase informa a conta desativada mesmo com a senha errada. Falta de conexão, excesso de tentativas e e-mail mal escrito têm mensagem própria; as outras falhas mostram o código do erro.
+- **Link de redefinição de senha:** abre uma página do Firebase (`sasif-app.firebaseapp.com`), que usa a chave web do projeto. Esse endereço precisa constar da lista de sites da chave, no Google Cloud (APIs e serviços → Credenciais). Sem ele, a página informa que o link expirou, mesmo recém-enviado (ocorreu até 23/12/2026).
 - **Mensagens de falha:** ao gravar, usar `mensagemDeFalha`; ao carregar listas, `tratarFalhaDeLeitura` (`acesso.js`). Elas distinguem a falta de permissão das outras falhas.
 - **As regras do Firestore e do Storage são a proteção efetiva.** Esconder um botão melhora o uso, mas não protege.
 
