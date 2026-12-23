@@ -25,6 +25,7 @@ import {
 } from "./utils.js";
 import * as state from "./state.js";
 import { renderProcessoForm, setupProcessosListener } from "./processos.js";
+import { excluirDevedorComVinculos } from "./exclusoes.js";
 
 // FUNÇÃO AUXILIAR ROBUSTA PARA BUSCAR E PREPARAR OS DADOS DOS PROCESSOS PARA EXPORTAÇÃO (COM ORDENAÇÃO E FILTRO CORRIGIDOS)
 async function getProcessosDoDevedorParaExportacao(devedorId) {
@@ -283,76 +284,15 @@ function handleEditDevedor(devedorId) {
  * @param {string} devedorId O ID do devedor a ser deletado.
  */
 async function handleDeleteDevedor(devedorId) {
-  const devedorRef = db.collection("grandes_devedores").doc(devedorId);
-
-  if (
-    !confirm(
-      "ATENÇÃO!\n\nVocê tem certeza que deseja excluir este Grande Devedor? Todos os processos, anexos e dados vinculados a ele serão excluídos PERMANENTEMENTE. Esta ação não pode ser desfeita."
-    )
-  ) {
-    return;
-  }
-
-  showLoadingOverlay("Excluindo devedor e todos os dados...");
-
-  try {
-    const batch = db.batch();
-
-    const processosSnapshot = await db
-      .collection("processos")
-      .where("devedorId", "==", devedorId)
-      .get();
-    if (!processosSnapshot.empty) {
-      const subCollectionsPromises = [];
-
-      processosSnapshot.forEach((processoDoc) => {
-        const processoId = processoDoc.id;
-        batch.delete(processoDoc.ref);
-
-        const collectionsToDelete = [
-          "corresponsaveis",
-          "penhoras",
-          "audiencias",
-          "anexos",
-        ];
-        collectionsToDelete.forEach((collName) => {
-          subCollectionsPromises.push(
-            db.collection(collName).where("processoId", "==", processoId).get()
-          );
-        });
-        subCollectionsPromises.push(
-          processoDoc.ref.collection("historicoValores").get()
-        );
-      });
-
-      const allSubCollections = await Promise.all(subCollectionsPromises);
-      allSubCollections.forEach((snapshot) => {
-        snapshot.forEach((doc) => batch.delete(doc.ref));
-      });
-    }
-
-    const incidentesSnapshot = await db
-      .collection("incidentesProcessuais")
-      .where("devedorId", "==", devedorId)
-      .get();
-    incidentesSnapshot.forEach((doc) => batch.delete(doc.ref));
-
-    batch.delete(devedorRef);
-
-    await batch.commit();
-
+  const devedor = state.devedoresCache.find((d) => d.id === devedorId);
+  const excluido = await excluirDevedorComVinculos(
+    devedorId,
+    devedor?.razaoSocial || "selecionado"
+  );
+  if (excluido)
     showToast(
       "Devedor e todos os dados associados foram excluídos com sucesso!"
     );
-  } catch (error) {
-    console.error("Erro na exclusão em cascata: ", error);
-    showToast(
-      "Ocorreu um erro crítico durante a exclusão. Os dados não foram alterados.",
-      "error"
-    );
-  } finally {
-    hideLoadingOverlay();
-  }
 }
 
 /**

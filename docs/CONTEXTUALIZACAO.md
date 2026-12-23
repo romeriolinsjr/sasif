@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco e apensos sem piloto válido).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido e exclusões completas).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -83,6 +83,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - Uma por grande devedor, que precisa já estar cadastrado. Tudo fica num único documento.
 - Abas: Visão Geral, Atores, Histórico, Encaminhamentos e Eixos.
 - Um evento do Histórico pode gerar um ato vinculado em Encaminhamentos (`atoProcessualId` e `historicoEventId`).
+- **Ator que saiu da demanda** (ex.: decisão judicial) é marcado como excluído (`exclusao`, com data e motivo) e pode ser reincluído. Continua na lista e nos encaminhamentos antigos, mas não pode ser escolhido em novos. Só o ator que nenhum encaminhamento cita pode ser apagado.
 - Cada encaminhamento tem responsáveis, prazo em texto livre (muda no P19), eixo, situação (pendente ou cumprido) e comentário.
 
 ### 3.7 Importação em lote (`importacao.js`)
@@ -94,10 +95,16 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **Ao substituir:** o apenso passa ao piloto acima dele; se não houver, conserva o que tem. O piloto que deixaria apensos soltos não é substituído.
 - **Ao manter:** se o "piloto" da planilha não for piloto no sistema, os apensos novos abaixo dele não são importados.
 
-### 3.8 Exclusões
-- **Devedor:** apaga processos e acessórios, mas não a demanda estrutural nem os arquivos no Storage (muda no P8).
-- **Processo:** se for piloto, apaga também os seus apensos (só os do mesmo devedor), com alerta. Não apaga os acessórios (muda no P8).
-- **Evento de demanda:** apaga também o anexo e o ato vinculado.
+### 3.8 Exclusões (`exclusoes.js`)
+- A confirmação mostra as quantidades. A ordem não deve mudar: arquivos, registros vinculados e, por último, o principal. Se algo falhar, o principal continua na tela, e basta repetir.
+- **Processo:** leva corresponsáveis, constrições, audiências, anexos, incidentes e histórico de valores. Se for piloto, leva também os seus apensos (só os do mesmo devedor).
+- **Devedor:** impedida enquanto houver demanda estrutural. Leva os processos, com tudo o que está ligado a eles.
+- **Investigação:** leva as audiências. **Demanda:** leva os arquivos dos eventos, mas não o devedor.
+- **Evento de demanda:** apaga também o anexo e o ato vinculado. Se o arquivo não puder ser apagado, o evento é mantido.
+- **Exequente ou motivo em uso:** impedida, com a quantidade de processos.
+- **Eixo:** permitida; os encaminhamentos ficam sem eixo.
+- Arquivo que já não existe no Storage não impede a exclusão.
+- As exclusões anteriores a 23/12/2026 deixaram sobras no banco (ver P37).
 
 ## 4. Telas
 
@@ -133,7 +140,7 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 | `motivos_suspensao` | `descricao` |
 | `diligenciasMensais` | Ver 3.4 |
 | `investigacoesFiscais` | `numeroProcesso`, `suscitante`, `suscitado`, `descricao`, `dataAjuizamento`, `prazoRetorno`, `fasesStatus`, `faseAtual`, `isSuspended`, `status` |
-| `demandasEstruturais` | `devedorId`, `descricaoGeral`, `eixos[]`, `atores[]`, `eventos[]`, `atosDeAudiencia[].encaminhamentos[]` |
+| `demandasEstruturais` | `devedorId`, `descricaoGeral`, `eixos[]`, `atores[]` (com `exclusao`, se houver: `data` em **texto** AAAA-MM-DD e `motivo`), `eventos[]`, `atosDeAudiencia[].encaminhamentos[]` |
 | `usuarios` | O documento tem como nome o UID da conta; campo `perfil` |
 
 **Formatos antigos ainda lidos:** datas como objeto com `seconds` e `nanoseconds` (backups anteriores a 22/12/2026 e dados restaurados deles), `valorDivida` (processos), `entidadeId` (encaminhamentos; hoje `entidadeIds[]`), incidentes com status "Em Andamento" ou "Concluído" (hoje Ativo ou Inativo) e processos sem `status`.
@@ -192,6 +199,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `tarefas.js` | Tarefas do Mês |
 | `relatorios.js` | Relatórios e PDFs |
 | `configuracoes.js` | Exequentes, motivos, incidentes, backup e restauração |
+| `exclusoes.js` | Exclusão de um registro com tudo o que está ligado a ele |
 | `importacao.js` | Importação em lote |
 | `investigacaoFiscal.js` | Investigação Fiscal |
 | `demandasEstruturais.js` | Demandas Estruturais |
@@ -219,7 +227,7 @@ São **quatro** providências. Se uma faltar, a falha pode passar despercebida:
 3. registrá-la na seção 5 deste documento, com os índices que exigir;
 4. incluir exemplos em `teste/dadosFicticios.js`.
 
-Uma pasta nova no Storage também precisa constar das regras do Storage.
+Se a coleção for ligada a processo, devedor ou investigação, incluí-la também em `exclusoes.js`. Um módulo novo precisa constar da lista de `service-worker.js`. Uma pasta nova no Storage também precisa constar das regras do Storage.
 
 ## 10. Proteções que não devem ser removidas
 
@@ -230,6 +238,7 @@ Uma pasta nova no Storage também precisa constar das regras do Storage.
 | `escaparTexto` nos campos de texto dos formulários (`utils.js`) | Sem ela, as aspas duplas cortam o texto, e salvar grava o texto incompleto. Usar em todo campo novo, só ao montar a tela, nunca ao gravar |
 | Leitura do processo no servidor antes de promover, desapensar, apensar ou salvar audiência (`buscarProcesso`, em `processos.js`) | O processo pode ser aberto por qualquer caminho e alterado por outra pessoa. Uma lista em memória já causou falhas e pilotos de outro devedor |
 | Conferência do tipo e do devedor ao buscar os apensos de um piloto (`buscarApensosDoPiloto`, em `processos.js`) | Há autônomos que guardam um vínculo antigo em `processoPilotoId`, gravado pela importação; sem ela, seriam excluídos com o piloto |
+| Exclusão do registro principal por último e consultas no servidor (`exclusoes.js`) | Na ordem inversa, uma falha deixaria sobras que nenhuma tela mostra |
 | `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
 | Desligar as escutas em `navigation.js` (`unsubscribeAllListeners`) e de novo antes de criar outra | Evita escutas duplicadas. Em Demandas e Investigação, desliga também os cliques, que ficam na página inteira e usam nomes de ação iguais |
 | Mesmo desligamento ao abrir a página do devedor (`devedores.js`) | Ela não passa por `navigateTo`; sem isso, a tela podia voltar sozinha para Demandas e apagar o que se digitava |
@@ -274,6 +283,7 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 - **Lista de administradores nas regras do Firebase (21/12/2026):** fica fora do banco para que o acesso total não dependa da coleção `usuarios`, que pode ser perdida ou alterada.
 - **Restauração não altera os perfis (22/12/2026):** voltar aos do arquivo poderia devolver acesso a quem o perdeu ou retirar o do administrador.
 - **Motivo "Outro" descartado (21/12/2026):** em vez dele, haverá um atalho para cadastrar novo motivo, que fica disponível nos demais processos e nos relatórios.
+- **Ator excluído é marcado, e não apagado (23/12/2026):** impedir a exclusão não atenderia à saída por decisão judicial, e apagar o ator tiraria o nome dos encaminhamentos antigos.
 - **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
 - **Storage não ativado no projeto de teste (22/12/2026):** exigiria o plano pago. Por isso, os anexos são simulados.
 
@@ -285,6 +295,6 @@ Projeto próprio no Firebase (`sasif-teste`), só com dados fictícios e três c
 - **No VS Code:** Live Server na porta **5510** (`.vscode/settings.json`).
 - **Faixa laranja "AMBIENTE DE TESTE"** em todas as telas, com o nome do projeto conectado. No endereço publicado, ela não existe.
 - **Recriar Dados Fictícios** (Configurações → Gerenciamento de Dados, só administrador): apaga tudo, menos `usuarios`, e grava o conjunto padrão, com datas relativas ao dia da recriação e tarefas para cada conta.
-- **Anexos simulados:** nenhum arquivo é enviado nem guardado; o link abre uma página de aviso. Arquivo com "erro" no nome simula falha de envio. O envio verdadeiro e as regras do Storage **não** são testados aqui. O simulador imita só as funções do Storage que o app usa; se outra for usada, incluí-la em `teste/storageSimulado.js`.
+- **Anexos simulados:** nenhum arquivo é enviado nem guardado; o link abre uma página de aviso. Arquivo com "erro" no nome simula falha de envio; com "preso", falha de exclusão; e com "sumido", arquivo que já não existe. O envio verdadeiro e as regras do Storage **não** são testados aqui. O simulador imita só as funções do Storage que o app usa; se outra for usada, incluí-la em `teste/storageSimulado.js`.
 - **Service worker:** não é registrado; se houver um do SASIF no endereço local, é removido com as cópias.
 - **É proibido restaurar um backup real neste ambiente.** As regras do Firestore são as mesmas do projeto real, salvo o identificador do administrador.

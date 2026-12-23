@@ -13,14 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 2: erros que perdem ou alteram dados
 
-### P8. Exclusões completas
-**Decidido:**
-- **excluir processo** leva junto corresponsáveis, constrições, audiências, anexos (inclusive os arquivos), histórico de valores e incidentes;
-- **excluir devedor** com demanda estrutural é **impedido** até a demanda ser tratada. Sem demanda, a exclusão alcança também os arquivos anexos.
-
-**Também corrigir:** (a) excluir devedor com mais de 500 registros vinculados falha; e (b) audiências de investigação excluída continuam no Dashboard.
-**A alinhar:** exequente ou motivo em uso (sugestão: impedir a exclusão e informar quantos processos o usam); ator ou eixo citado em encaminhamentos; arquivos dos eventos ao excluir uma demanda.
-
 ### P20. Troca do anexo de um evento
 **Hoje:** o anexo antigo é apagado antes de o novo estar garantido.
 **Objetivo:** só apagar o antigo depois de o novo ser enviado e gravado.
@@ -124,6 +116,12 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 **Hoje:** a lista de responsáveis do encaminhamento mostra só um dos atores de mesmo nome. Se ambos forem responsáveis, editar o encaminhamento remove um deles.
 **A alinhar:** impedir nomes repetidos no cadastro de atores ou mostrar todos na lista.
 **Onde:** `demandasEstruturais.js` (`renderEncaminhamentoModal`).
+
+### P37. Limpeza das sobras de exclusões antigas
+**Hoje:** as exclusões feitas antes de 23/12/2026 deixaram no banco registros sem dono, que não aparecem nas telas, salvo as audiências, que continuam no Dashboard. Também podem ter ficado arquivos no Storage.
+**Objetivo:** ferramenta em Configurações, só para administrador, que liste as sobras (corresponsáveis, constrições, audiências, anexos com os arquivos, incidentes e histórico de valores de processos inexistentes; audiências de investigações inexistentes; e demandas de devedores inexistentes) e as apague depois da conferência do usuário.
+**A alinhar:** apagar tudo de uma vez ou por tipo; e o que fazer com arquivos do Storage sem registro no banco, que exigem outra forma de busca.
+**Cuidado:** recomendar um backup antes e nunca apagar se a leitura do banco falhar.
 
 ---
 

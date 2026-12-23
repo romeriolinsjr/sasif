@@ -13,6 +13,7 @@ import {
   getPrazoStatus,
   escaparTexto,
 } from "./utils.js";
+import { excluirInvestigacaoComVinculos } from "./exclusoes.js";
 
 let investigacaoListenerUnsubscribe = null;
 let currentInvestigacao = null;
@@ -616,20 +617,9 @@ async function handleDeleteAudiencia(audienciaId) {
 }
 
 async function handleDeleteInvestigacao(id) {
-  if (
-    !confirm(
-      "Tem certeza que deseja excluir este processo de investigação? Esta ação é irreversível."
-    )
-  )
-    return;
-  try {
-    await db.collection("investigacoesFiscais").doc(id).delete();
-    document.querySelector(".modal-overlay")?.remove();
-    showToast("Investigação excluída com sucesso.", "success");
-  } catch (error) {
-    console.error("Erro ao excluir investigação: ", error);
-    showToast("Ocorreu um erro.", "error");
-  }
+  if (!(await excluirInvestigacaoComVinculos(id))) return;
+  document.querySelector(".modal-overlay")?.remove();
+  showToast("Investigação excluída com sucesso.", "success");
 }
 
 async function handleArquivarProcesso(id) {
