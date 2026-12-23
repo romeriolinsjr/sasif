@@ -1,12 +1,12 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto e motivo da suspensão obrigatório).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório e retirada da importação em lote).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
 ## 1. O que é o SASIF
 
-Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no controle dos processos do Setor de Inteligência Fiscal (SIF) da 6ª Vara Federal da JFRN, especializada em execuções fiscais e ações correlatas. Ele complementa o PJe com controles que o PJe não oferece. Os dados são digitados à mão ou importados de planilha; não há integração com o PJe.
+Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no controle dos processos do Setor de Inteligência Fiscal (SIF) da 6ª Vara Federal da JFRN, especializada em execuções fiscais e ações correlatas. Ele complementa o PJe com controles que o PJe não oferece. Os dados são digitados à mão; não há integração com o PJe.
 
 **Uso:** desenvolvido para cerca de 5 (cinco) pessoas. O banco de processos é **comum** a todos os usuários; só as Tarefas do Mês são **pessoais**.
 
@@ -36,11 +36,11 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 ### 3.1 Processos (`processos.js`)
 - Número com 20 dígitos e exequente são obrigatórios. Número repetido é recusado no cadastro, mas não na edição.
 - Apenso exige um piloto do **mesmo devedor e do mesmo exequente**, conferido no banco ao salvar. O app não confere a fase nem a classe, que ficam a critério do usuário.
-- **Piloto suspenso ou extinto:** ao salvar um vínculo novo pelo formulário, o app informa a situação e pergunta se deve continuar, sem impedir. Não pergunta ao editar um apenso que já está no grupo nem na importação em lote.
+- **Piloto suspenso ou extinto:** ao salvar um vínculo novo pelo formulário, o app informa a situação e pergunta se deve continuar, sem impedir. Não pergunta ao editar um apenso que já está no grupo.
 - **O piloto com apensos não muda de tipo.** Para trocar o piloto, promove-se um apenso; para desfazer o grupo, desapensam-se todos.
 - **Apenso sem piloto válido** (inexistente, que deixou de ser piloto ou de outro devedor) e **tipo inválido:** aparecem no topo da lista, em "Processos a corrigir", e ao final do CSV e do PDF, com indicação. A correção é manual, pela edição.
 - **Status:** Ativo, Suspenso, Baixado ou Extinto. Sem status gravado, o app exibe Ativo.
-- **Status inicial do apenso:** Baixado, na importação em lote e no formulário. No formulário, a troca ocorre ao escolher o tipo "Apenso", salvo se o status for Extinto, e o usuário pode alterá-la. Se desistir do apenso antes de salvar, o status volta ao que era. Abrir um apenso para edição não muda o status.
+- **Status inicial do apenso:** Baixado. A troca ocorre no formulário, ao escolher o tipo "Apenso", salvo se o status for Extinto, e o usuário pode alterá-la. Se desistir do apenso antes de salvar, o status volta ao que era. Abrir um apenso para edição não muda o status.
 - **Motivo da suspensão:** obrigatório quando o status é Suspenso; nos demais, não é gravado. Processos antigos suspensos sem motivo são exibidos normalmente, mas qualquer edição pelo formulário exige informá-lo.
 - **Cadastro de motivo:** em Configurações ou pelo botão "Cadastrar novo motivo" do formulário do processo, ambos por `cadastrarMotivo` (`configuracoes.js`). Nome repetido, sem diferenciar maiúsculas, acentos nem espaços a mais, não gera outro cadastro. A edição de um motivo não faz essa conferência.
 - **Suspender ou reativar o piloto não altera os apensos.** É intencional: eles já estão baixados.
@@ -90,14 +90,9 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **Ator que saiu da demanda** (ex.: decisão judicial) é marcado como excluído (`exclusao`, com data e motivo) e pode ser reincluído. Continua na lista e nos encaminhamentos antigos, mas não pode ser escolhido em novos. Só o ator que nenhum encaminhamento cita pode ser apagado.
 - Cada encaminhamento tem responsáveis, prazo em texto livre (muda no P19), eixo, situação (pendente ou cumprido) e comentário.
 
-### 3.7 Importação em lote (`importacao.js`)
-- Cola-se uma tabela com processo, exequente, tipo, valor e CDAs.
-- O apenso é ligado ao **último piloto que aparece acima dele** na planilha.
-- O tipo "autônomo" precisa estar escrito com acento; tipo inválido é recusado.
-- O app não confere se o apenso e o piloto têm o mesmo exequente.
-- Se o processo já existe **no mesmo devedor**, o app pergunta se deve substituir ou manter; a resposta vale para toda a lista. Número já cadastrado em outro devedor não é detectado.
-- **Ao substituir:** o apenso passa ao piloto acima dele; se não houver, conserva o que tem. O piloto que deixaria apensos soltos não é substituído.
-- **Ao manter:** se o "piloto" da planilha não for piloto no sistema, os apensos novos abaixo dele não são importados.
+### 3.7 Importação em lote (retirada)
+- Retirada em 23/12/2026, porque servia a planilhas do PJe 1.x. O card continua em Configurações, inativo, com a indicação "Em reformulação". O que a substituirá está no P24.
+- Os processos novos são cadastrados um a um. Os já importados são lidos como os demais, mas podem não ter `cdasNormalizadas` (ver P23) e guardar um vínculo antigo em `processoPilotoId` (ver seção 10).
 
 ### 3.8 Exclusões (`exclusoes.js`)
 - A confirmação mostra as quantidades. A ordem não deve mudar: arquivos, registros vinculados e, por último, o principal. Se algo falhar, o principal continua na tela, e basta repetir.
@@ -120,7 +115,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 | Demandas Estruturais | Lista e detalhes em cinco abas |
 | Tarefas do Mês | Tarefas do usuário, mês a mês |
 | Relatórios | Processos, valor da execução, constrições patrimoniais e incidentes, com PDF |
-| Configurações | Exequentes, motivos de suspensão, incidentes, importação em lote e, só para administrador, gerenciamento de dados. Oculta para o perfil `consulta` |
+| Configurações | Exequentes, motivos de suspensão, incidentes e, só para administrador, gerenciamento de dados. Oculta para o perfil `consulta` |
 
 **Página do processo:** dados, valor e histórico, corresponsáveis, constrições, audiências, incidentes (consulta, edição e exclusão; o cadastro é em Configurações) e anexos.
 
@@ -216,7 +211,6 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `relatorios.js` | Relatórios e PDFs |
 | `configuracoes.js` | Exequentes, motivos, incidentes, backup e restauração |
 | `exclusoes.js` | Exclusão de um registro com tudo o que está ligado a ele |
-| `importacao.js` | Importação em lote |
 | `investigacaoFiscal.js` | Investigação Fiscal |
 | `demandasEstruturais.js` | Demandas Estruturais |
 
@@ -254,7 +248,7 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | `escaparTexto` em todo texto do banco ou de planilha exibido na tela, inclusive números e identificadores (`utils.js`) | Sem ela, o texto pode aparecer cortado ou alterado, e, nos formulários, salvar grava o texto incompleto. Usar em todo campo novo, uma única vez, só ao montar a tela, nunca ao gravar nem no CSV e no PDF |
 | `hrefDoAnexo` nos links dos anexos (`utils.js`) | Só aceita endereços da internet. Usar em todo link cujo endereço venha do banco |
 | Leitura do processo no servidor antes de promover, desapensar, apensar ou salvar audiência (`buscarProcesso`, em `processos.js`) | O processo pode ser aberto por qualquer caminho e alterado por outra pessoa. Uma lista em memória já causou falhas e pilotos de outro devedor |
-| Conferência do tipo e do devedor ao buscar os apensos de um piloto (`buscarApensosDoPiloto`, em `processos.js`) | Há autônomos que guardam um vínculo antigo em `processoPilotoId`, gravado pela importação; sem ela, seriam excluídos com o piloto |
+| Conferência do tipo e do devedor ao buscar os apensos de um piloto (`buscarApensosDoPiloto`, em `processos.js`) | Há autônomos que guardam um vínculo antigo em `processoPilotoId`, gravado pela antiga importação em lote; sem ela, seriam excluídos com o piloto |
 | Exclusão do registro principal por último e consultas no servidor (`exclusoes.js`) | Na ordem inversa, uma falha deixaria sobras que nenhuma tela mostra |
 | Hora do envio no endereço do anexo do evento (`handleSaveEvento`) | Com o mesmo nome, o arquivo novo substituiria o antigo, e a exclusão do antigo apagaria o novo |
 | `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
@@ -304,6 +298,7 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 - **Restauração não altera os perfis (22/12/2026):** voltar aos do arquivo poderia devolver acesso a quem o perdeu ou retirar o do administrador.
 - **Motivo "Outro" descartado (21/12/2026):** em vez dele, há um atalho para cadastrar novo motivo, que fica disponível nos demais processos e nos relatórios.
 - **Ator excluído é marcado, e não apagado (23/12/2026):** impedir a exclusão não atenderia à saída por decisão judicial, e apagar o ator tiraria o nome dos encaminhamentos antigos.
+- **Importação em lote retirada, e não adaptada (23/12/2026):** o objetivo passou a ser saber o que mudou no PJe, com aprovação do usuário antes de gravar. O código antigo está no histórico do GitHub.
 - **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
 - **Storage não ativado no projeto de teste (22/12/2026):** exigiria o plano pago. Por isso, os anexos são simulados.
 

@@ -315,7 +315,7 @@ async function buscarProcessosPor(campo, valor) {
  * @param {string} devedorId - O ID do devedor do piloto.
  * @returns {Promise<object[]>} Os apensos encontrados.
  */
-export async function buscarApensosDoPiloto(pilotoId, devedorId) {
+async function buscarApensosDoPiloto(pilotoId, devedorId) {
   const vinculados = await buscarProcessosPor("processoPilotoId", pilotoId);
   return vinculados.filter(
     (p) => p.tipoProcesso === "apenso" && p.devedorId === devedorId

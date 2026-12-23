@@ -54,7 +54,7 @@ export function renderConfiguracoesPage() {
         <div class="setting-card" data-action="goto-exequentes"><h3>Gerenciar Exequentes</h3><p>Adicione, edite ou remova os entes exequentes.</p></div>
         <div class="setting-card" data-action="goto-motivos"><h3>Gerenciar Motivos de Suspensão</h3><p>Customize os motivos utilizados para suspender processos.</p></div>
         <div class="setting-card" data-action="goto-incidentes"><h3>Gerenciar Incidentes Processuais</h3><p>Cadastre e acompanhe processos incidentais.</p></div>
-        <div class="setting-card" data-action="goto-importacao"><h3>Importação em Lote</h3><p>Importe múltiplos processos de uma só vez.</p></div>
+        <div class="setting-card card-inativo"><h3>Importação em Lote</h3><p><strong>Em reformulação</strong></p><p>Será substituída por uma exportação geral dos processos, para conferência com o PJe.</p></div>
         ${adminCardHTML}
     </div>`;
 
@@ -73,9 +73,6 @@ export function renderConfiguracoesPage() {
           break;
         case "goto-incidentes":
           navigateTo("incidentes");
-          break;
-        case "goto-importacao":
-          navigateTo("importacao");
           break;
         case "goto-gerenciamento-dados":
           renderGerenciamentoDadosPage();
