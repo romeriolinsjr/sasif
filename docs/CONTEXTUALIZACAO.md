@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil e rolagem, topo e fechamento das janelas).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas e mensagens do login).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -182,6 +182,7 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 
 - Conta sem perfil, ou com perfil escrito de outra forma, não acessa dado algum e vê a tela de **acesso negado**. Sem internet, essa tela não aparece.
 - **O que o perfil `consulta` não vê** fica numa lista única, em `acesso.js`. Ao criar um botão que altere dados, conferir se ela já o cobre.
+- **Mensagens do login e de "Esqueci minha senha"** (`auth.js`): nunca indicam se o e-mail está cadastrado. Senha errada, e-mail desconhecido e conta desativada recebem a mesma mensagem, porque o Firebase informa a conta desativada mesmo com a senha errada. Falta de conexão, excesso de tentativas e e-mail mal escrito têm mensagem própria; as outras falhas mostram o código do erro.
 - **Mensagens de falha:** ao gravar, usar `mensagemDeFalha`; ao carregar listas, `tratarFalhaDeLeitura` (`acesso.js`). Elas distinguem a falta de permissão das outras falhas.
 - **As regras do Firestore e do Storage são a proteção efetiva.** Esconder um botão melhora o uso, mas não protege.
 
