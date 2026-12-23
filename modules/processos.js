@@ -246,12 +246,52 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
     .addEventListener("click", handleProcessoAction);
 }
 /**
+ * Busca um processo no banco. Lê do servidor para decidir com a situação
+ * atual, qualquer que seja o caminho de abertura da página.
+ * @param {string} processoId - O ID do processo.
+ * @returns {Promise<object|null>} O processo, ou null se não existir.
+ */
+async function buscarProcesso(processoId) {
+  const doc = await db
+    .collection("processos")
+    .doc(processoId)
+    .get({ source: "server" });
+  return doc.exists ? { id: doc.id, ...doc.data() } : null;
+}
+
+/**
+ * Busca no banco os processos em que o campo tem o valor informado.
+ * @param {string} campo - O nome do campo.
+ * @param {string} valor - O valor procurado.
+ * @returns {Promise<object[]>} Os processos encontrados.
+ */
+async function buscarProcessosPor(campo, valor) {
+  const snapshot = await db
+    .collection("processos")
+    .where(campo, "==", valor)
+    .get({ source: "server" });
+  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+}
+
+/**
  * Renderiza o formulário para criar ou editar um processo.
  * @param {string} devedorId - ID do devedor ao qual o processo pertence.
  * @param {object|null} processo - O objeto do processo para edição, ou null para criação.
  */
-export function renderProcessoForm(devedorId, processo = null) {
+export async function renderProcessoForm(devedorId, processo = null) {
   const isEditing = processo !== null;
+  const paginaDeOrigem = contentArea.firstElementChild;
+  let processosDoDevedor;
+  try {
+    processosDoDevedor = await buscarProcessosPor("devedorId", devedorId);
+  } catch (error) {
+    console.error("Erro ao buscar os processos do devedor:", error);
+    showToast("Erro ao carregar o formulário. Verifique a internet.", "error");
+    return;
+  }
+  // O usuário pode ter trocado de página durante a busca.
+  if (contentArea.firstElementChild !== paginaDeOrigem) return;
+
   pageTitle.textContent = isEditing ? "Editar Processo" : "Novo Processo";
   document.title = `SASIF | ${pageTitle.textContent}`;
 
@@ -331,7 +371,7 @@ export function renderProcessoForm(devedorId, processo = null) {
   function togglePilotoSelect() {
     const exequenteIdSelecionado = exequenteSelect.value;
     if (tipoProcessoSelect.value === "apenso") {
-      const pilotosDisponiveis = state.processosCache.filter(
+      const pilotosDisponiveis = processosDoDevedor.filter(
         (p) =>
           p.tipoProcesso === "piloto" &&
           p.exequenteId === exequenteIdSelecionado &&
@@ -451,10 +491,26 @@ async function handleSaveProcesso(devedorId, processoId = null) {
       return;
     }
     processoData.processoPilotoId = processoPilotoId;
-    const pilotoSelecionado = state.processosCache.find(
-      (p) => p.id === processoPilotoId
-    );
-    if (pilotoSelecionado && pilotoSelecionado.exequenteId !== exequenteId) {
+    let pilotoSelecionado;
+    try {
+      pilotoSelecionado = await buscarProcesso(processoPilotoId);
+    } catch (error) {
+      console.error("Erro ao conferir o piloto:", error);
+      errorMessage.textContent =
+        "Não foi possível conferir o processo piloto. Nada foi salvo. Verifique a internet.";
+      return;
+    }
+    if (!pilotoSelecionado || pilotoSelecionado.tipoProcesso !== "piloto") {
+      errorMessage.textContent =
+        "O processo escolhido não é mais um piloto. Abra o formulário de novo e escolha outro.";
+      return;
+    }
+    if (pilotoSelecionado.devedorId !== devedorId) {
+      errorMessage.textContent =
+        "Não é permitido apensar um processo a um piloto de outro devedor.";
+      return;
+    }
+    if (pilotoSelecionado.exequenteId !== exequenteId) {
       errorMessage.textContent =
         "Não é permitido apensar um processo a um piloto com exequentes diferentes.";
       return;
@@ -744,8 +800,18 @@ async function handleDeleteProcesso(processoId) {
  * Promove um processo apenso ou autônomo a piloto.
  */
 async function handlePromoteToPiloto(processoId) {
-  const processoAlvo = state.processosCache.find((p) => p.id === processoId);
+  let processoAlvo;
+  try {
+    processoAlvo = await buscarProcesso(processoId);
+  } catch (error) {
+    console.error("Erro ao buscar o processo:", error);
+    return showToast("Erro de comunicação com o banco de dados.", "error");
+  }
   if (!processoAlvo) return showToast("Processo alvo não encontrado.", "error");
+  if (processoAlvo.tipoProcesso === "piloto") {
+    showToast("Este processo já é um piloto.", "warning");
+    return renderProcessoDetailPage(processoId);
+  }
   if (
     !confirm(
       `Tem certeza que deseja promover o processo ${formatProcessoForDisplay(
@@ -775,11 +841,12 @@ async function handlePromoteToPiloto(processoId) {
         tipoProcesso: "apenso",
         processoPilotoId: processoAlvo.id,
       });
-      state.processosCache
-        .filter(
-          (p) =>
-            p.processoPilotoId === antigoPilotoId && p.id !== processoAlvo.id
-        )
+      const apensosDoGrupo = await buscarProcessosPor(
+        "processoPilotoId",
+        antigoPilotoId
+      );
+      apensosDoGrupo
+        .filter((p) => p.id !== processoAlvo.id)
         .forEach((irmao) => {
           batch.update(db.collection("processos").doc(irmao.id), {
             processoPilotoId: processoAlvo.id,
@@ -798,9 +865,19 @@ async function handlePromoteToPiloto(processoId) {
 /**
  * Desapensa um processo, tornando-o autônomo.
  */
-function handleUnattachProcesso(processoId) {
-  const processo = state.processosCache.find((p) => p.id === processoId);
+async function handleUnattachProcesso(processoId) {
+  let processo;
+  try {
+    processo = await buscarProcesso(processoId);
+  } catch (error) {
+    console.error("Erro ao buscar o processo:", error);
+    return showToast("Erro de comunicação com o banco de dados.", "error");
+  }
   if (!processo) return showToast("Processo não encontrado.", "error");
+  if (processo.tipoProcesso !== "apenso") {
+    showToast("Este processo não é mais um apenso.", "warning");
+    return renderProcessoDetailPage(processoId);
+  }
   if (
     !confirm(
       `Tem certeza que deseja desapensar o processo ${formatProcessoForDisplay(
@@ -963,7 +1040,6 @@ export async function setupProcessosListener(devedorId) {
           id: doc.id,
           ...doc.data(),
         }));
-        state.setProcessosCache(processos);
         renderProcessosList(processos, incidentesDoDevedor);
       },
       (error) => {
@@ -1420,7 +1496,7 @@ function handleAudienciaAction(event, audiencias) {
   else if (button.classList.contains("icon-delete"))
     handleDeleteAudiencia(audienciaId);
 }
-function handleSaveAudiencia(processoId, audienciaId = null) {
+async function handleSaveAudiencia(processoId, audienciaId = null) {
   const dataHoraInput = document.getElementById("audiencia-data-hora").value;
   const errorMessage = document.getElementById("error-message");
   if (!dataHoraInput) {
@@ -1436,17 +1512,32 @@ function handleSaveAudiencia(processoId, audienciaId = null) {
     errorMessage.textContent = "Por favor, insira uma data e hora válidas.";
     return;
   }
-  const processo = state.processosCache.find((p) => p.id === processoId);
+  const local = document.getElementById("audiencia-local").value.trim();
+  const observacoes = document.getElementById("audiencia-obs").value.trim();
+  // Desativado durante a busca, para um segundo clique não duplicar a audiência.
+  const saveButton = document.getElementById("save-audiencia-btn");
+  saveButton.disabled = true;
+  let processo;
+  try {
+    processo = await buscarProcesso(processoId);
+  } catch (error) {
+    console.error("Erro ao buscar o processo:", error);
+    errorMessage.textContent =
+      "Não foi possível falar com o banco de dados. Nada foi salvo. Verifique a internet.";
+    saveButton.disabled = false;
+    return;
+  }
   if (!processo) {
     errorMessage.textContent = "Erro: Processo associado não encontrado.";
+    saveButton.disabled = false;
     return;
   }
   const devedor = state.devedoresCache.find((d) => d.id === processo.devedorId);
   const audienciaData = {
     processoId,
     dataHora: dataDaAudiencia,
-    local: document.getElementById("audiencia-local").value.trim(),
-    observacoes: document.getElementById("audiencia-obs").value.trim(),
+    local,
+    observacoes,
     numeroProcesso: processo.numeroProcesso,
     razaoSocialDevedor: devedor ? devedor.razaoSocial : "Não encontrado",
     devedorId: devedor ? devedor.id : null,
@@ -1470,7 +1561,10 @@ function handleSaveAudiencia(processoId, audienciaId = null) {
       );
       document.body.removeChild(document.querySelector(".modal-overlay"));
     })
-    .catch(() => (errorMessage.textContent = "Ocorreu um erro ao salvar."));
+    .catch(() => {
+      errorMessage.textContent = "Ocorreu um erro ao salvar.";
+      saveButton.disabled = false;
+    });
 }
 function handleDeleteAudiencia(audienciaId) {
   if (confirm("Tem certeza que deseja cancelar esta audiência?")) {
