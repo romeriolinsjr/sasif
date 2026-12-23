@@ -56,12 +56,30 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 - Clicar, na busca, em incidente cujo processo não existe gera erro sem mensagem.
 - Incidentes antigos aparecem com status diferente na página do processo.
 
-### P24. Importação em lote
-- Valor com ponto decimal (`1234.56`) é lido como `123456`.
-- Mais de 500 processos de uma vez falha.
-- Aceitar "autonomo" sem acento.
-- A opção "substituir" troca a data do cálculo pela data atual, mesmo sem mudar o valor, e não registra a mudança de valor no histórico. Objetivo: mesma regra da edição do processo.
-- Número já cadastrado em outro devedor não é detectado, e a importação cria uma duplicata, o que o cadastro manual recusa. Objetivo: não importar esses processos e listá-los ao final, com o devedor em que já estão cadastrados.
+### P24. Conferência com o PJe 2.x
+**Decidido:** substituir a antiga Importação em Lote, feita para planilhas do PJe 1.x e retirada em 23/12/2026 (o código está no histórico do GitHub), por uma conferência entre os processos do PJe e os do SASIF.
+- **A comparação é feita fora do SASIF**, a partir da lista exportada por ele. O SASIF não terá conexão com o PJe nem tela de comparação. O método já foi testado e funcionou.
+- **O que o SASIF precisa oferecer:** uma exportação única, com os processos de todos os devedores: devedor, número, exequente, tipo, status, valor, data do cálculo e piloto.
+- **O que é comparado:** existência do processo, tipo e piloto. Status, valor e data do cálculo são só informativos.
+- **Processo que está no SASIF e não foi encontrado no PJe:** só é listado, para conferência manual. Nunca excluir nem alterar por esse motivo, porque ele pode estar apenas arquivado.
+- **Correção:** feita pelo usuário, nas telas normais do SASIF.
+
+**Depende do P23**, na parte do CSV: processos com o campo antigo saem com valor zero. Corrigir antes ou junto.
+
+**Cuidados na exportação:**
+- o piloto deve vir do vínculo gravado, e não da posição na lista; apenso sem piloto válido e tipo inválido saem com indicação;
+- processo com o campo antigo não tem data do cálculo: a coluna fica vazia. As datas anteriores a 22/12/2026 podem estar trocadas (ver P35);
+- o arquivo contém dados reais e nunca entra no repositório.
+
+**Só se, no futuro, houver correção ou cadastro em grupo** (defeitos da versão antiga a evitar e proteções a manter):
+- ler corretamente valor com ponto decimal (`1234.56` era lido como `123456`);
+- aceitar mais de 500 processos de uma vez;
+- aceitar "autonomo" sem acento, mas gravar "autônomo";
+- só mudar o valor e a data do cálculo se o valor mudar, com registro no histórico, como na edição do processo;
+- detectar número já cadastrado em outro devedor, não o cadastrar de novo e listá-lo com o devedor em que está;
+- gravar `cdasNormalizadas`, para que o processo seja encontrado pela CDA;
+- conferir se o apenso e o piloto têm o mesmo exequente;
+- não deixar apensos sem piloto nem mudar o tipo de piloto que tenha apensos.
 
 ### P25. Duas pessoas na mesma demanda
 Quem salva por último apaga a alteração da outra pessoa, porque as listas são regravadas inteiras. Tratar antes de abrir o acesso a mais usuários.

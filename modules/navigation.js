@@ -6,7 +6,6 @@
 import { renderDashboard } from "./dashboard.js";
 import { renderGrandesDevedoresPage } from "./devedores.js";
 import { renderProcessoDetailPage } from "./processos.js";
-import { renderImportacaoPage } from "./importacao.js";
 import { renderDiligenciasPage } from "./tarefas.js";
 import { renderRelatoriosPage } from "./relatorios.js";
 // Adicione esta linha junto com os outros imports de páginas
@@ -107,9 +106,6 @@ export function navigateTo(page, params = {}) {
       break;
     case "relatorios":
       renderRelatoriosPage();
-      break;
-    case "importacao":
-      renderImportacaoPage();
       break;
     case "configuracoes":
       renderConfiguracoesPage();
