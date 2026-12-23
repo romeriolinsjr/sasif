@@ -1,6 +1,6 @@
 # SASIF: planejamento
 
-*Iniciado em 21/12/2026. Atualizado em 22/12/2026.*
+*Iniciado em 21/12/2026. Atualizado em 23/12/2026.*
 
 **Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade.
 
@@ -13,13 +13,8 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 2: erros que perdem ou alteram dados
 
-### P6. Processo aberto fora da lista do devedor
-**Hoje:** aberto pela busca, pelo Dashboard ou por um relatório, o processo funciona pela metade: agendar audiência, promover e desapensar falham, e a lista de pilotos pode trazer os de **outro devedor**.
-**Causa:** uso de `processosCache`, que pode estar vazio ou com dados do último devedor visitado.
-**Objetivo:** mesmo comportamento, qualquer que seja o caminho, e recusa de piloto de outro devedor ao salvar.
-
 ### P7. Apenso sem piloto válido
-**Hoje:** some da lista e das exportações, mas entra no total. Ocorre ao mudar o tipo de um piloto que tem apensos ou ao substituir um processo na importação.
+**Hoje:** some da lista e das exportações, mas entra no total. Ocorre ao mudar o tipo de um piloto que tem apensos ou ao substituir um processo na importação. Também pode haver apensos ligados ao piloto de **outro devedor**, gravados antes da correção de 23/12/2026.
 **Objetivo:** (a) impedir a mudança de tipo do piloto enquanto houver apensos, com orientação ao usuário; e (b) exibir, com aviso, os apensos que já estiverem sem piloto.
 
 ### P8. Exclusões completas

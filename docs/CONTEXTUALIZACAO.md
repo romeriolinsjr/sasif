@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 22/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo e textos com aspas).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas e consulta dos processos no banco).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -35,7 +35,7 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 
 ### 3.1 Processos (`processos.js`)
 - Número com 20 dígitos e exequente são obrigatórios. Número repetido é recusado no cadastro, mas não na edição.
-- Apenso exige um piloto do **mesmo exequente**. O app não confere se o piloto está suspenso (muda no P13) nem a fase e a classe, que ficam a critério do usuário.
+- Apenso exige um piloto do **mesmo devedor e do mesmo exequente**, conferido no banco ao salvar. O app não confere se o piloto está suspenso (muda no P13) nem a fase e a classe, que ficam a critério do usuário.
 - **Status:** Ativo, Suspenso, Baixado ou Extinto. Sem status gravado, o app exibe Ativo.
 - **Status inicial do apenso:** Baixado na importação em lote; Ativo, por padrão, no formulário (muda no P12).
 - **Motivo da suspensão:** só é gravado quando o status é Suspenso; o preenchimento é opcional (muda no P14). Os motivos são cadastrados em Configurações.
@@ -223,6 +223,7 @@ Uma pasta nova no Storage também precisa constar das regras do Storage.
 | `getSafeDate` antes de usar datas (`utils.js`) | As datas podem vir em formatos diferentes, sobretudo após uma restauração. Sem ela, a tela quebra (erro que já ocorreu) |
 | Conversão para a hora local ao editar audiência (`renderAudienciaFormModal`) | `toISOString` sozinho dá a hora universal, e cada edição somava 3 horas ao horário |
 | `escaparTexto` nos campos de texto dos formulários (`utils.js`) | Sem ela, as aspas duplas cortam o texto, e salvar grava o texto incompleto. Usar em todo campo novo, só ao montar a tela, nunca ao gravar |
+| Leitura do processo no servidor antes de promover, desapensar, apensar ou salvar audiência (`buscarProcesso`, em `processos.js`) | O processo pode ser aberto por qualquer caminho e alterado por outra pessoa. Uma lista em memória já causou falhas e pilotos de outro devedor |
 | `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
 | Desligar as escutas em `navigation.js` (`unsubscribeAllListeners`) e de novo antes de criar outra | Evita escutas duplicadas. Em Demandas e Investigação, desliga também os cliques, que ficam na página inteira e usam nomes de ação iguais |
 | Mesmo desligamento ao abrir a página do devedor (`devedores.js`) | Ela não passa por `navigateTo`; sem isso, a tela podia voltar sozinha para Demandas e apagar o que se digitava |
