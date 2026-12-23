@@ -7,7 +7,6 @@
 // Armazenam os dados vindos do Firebase para evitar múltiplas buscas.
 export let devedoresCache = [];
 export let exequentesCache = [];
-export let processosCache = [];
 export let diligenciasCache = [];
 export let motivosSuspensaoCache = [];
 
@@ -35,9 +34,6 @@ export function setDevedoresCache(data) {
 }
 export function setExequentesCache(data) {
   exequentesCache = data;
-}
-export function setProcessosCache(data) {
-  processosCache = data;
 }
 export function setDiligenciasCache(data) {
   diligenciasCache = data;
