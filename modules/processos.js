@@ -33,6 +33,7 @@ import {
 import {
   renderIncidenteFormModal,
   handleIncidenteAction,
+  cadastrarMotivo,
 } from "./configuracoes.js";
 import { apagarArquivo, excluirProcessoComVinculos } from "./exclusoes.js";
 
@@ -370,7 +371,7 @@ export async function renderProcessoForm(devedorId, processo = null) {
             <div id="piloto-select-container"></div>
             <hr style="margin: 20px 0;">
             <div class="form-group"><label for="status-processo">Status</label><select id="status-processo"><option value="Ativo">Ativo</option><option value="Suspenso">Suspenso</option><option value="Baixado">Baixado</option><option value="Extinto">Extinto</option></select></div>
-            <div id="motivo-suspensao-container" class="hidden"><div class="form-group"><label for="motivo-suspensao">Motivo da Suspensão</label><select id="motivo-suspensao"><option value="">Selecione o motivo...</option>${motivosOptions}</select></div></div>
+            <div id="motivo-suspensao-container" class="hidden"><div class="form-group"><label for="motivo-suspensao">Motivo da Suspensão (Obrigatório)</label><select id="motivo-suspensao"><option value="">Selecione o motivo...</option>${motivosOptions}</select><button type="button" id="add-motivo-suspensao-btn" class="btn-secondary" style="margin-top: 8px;">Cadastrar novo motivo</button></div></div>
             <hr style="margin: 20px 0;">
             <div class="form-group"><label for="valor-divida">Valor da Dívida</label><input type="number" id="valor-divida" placeholder="0.00" step="0.01" value="${
               isEditing
@@ -484,6 +485,11 @@ export async function renderProcessoForm(devedorId, processo = null) {
   exequenteSelect.addEventListener("change", togglePilotoSelect);
 
   document
+    .getElementById("add-motivo-suspensao-btn")
+    .addEventListener("click", () =>
+      renderNovoMotivoModal(document.getElementById("motivo-suspensao"))
+    );
+  document
     .getElementById("save-processo-btn")
     .addEventListener("click", () =>
       handleSaveProcesso(
@@ -497,6 +503,60 @@ export async function renderProcessoForm(devedorId, processo = null) {
   document
     .getElementById("cancel-btn")
     .addEventListener("click", () => renderDevedorDetailPage(devedorId));
+}
+
+/**
+ * Abre a janela para cadastrar um motivo de suspensão sem sair do formulário.
+ * @param {HTMLSelectElement} motivoSelect - A lista em que o motivo será escolhido.
+ */
+function renderNovoMotivoModal(motivoSelect) {
+  const modalOverlay = document.createElement("div");
+  modalOverlay.className = "modal-overlay";
+  modalOverlay.innerHTML = `
+        <div class="modal-content">
+            <h3>Cadastrar Novo Motivo</h3>
+            <div class="form-group"><label for="novo-motivo-descricao">Descrição (Obrigatório)</label><input type="text" id="novo-motivo-descricao" required></div>
+            <div id="error-message"></div>
+            <div class="form-buttons"><button id="save-novo-motivo-btn" class="btn-primary">Salvar</button><button data-janela="fechar">Cancelar</button></div>
+        </div>
+    `;
+  exibirJanela(modalOverlay);
+  const campo = modalOverlay.querySelector("#novo-motivo-descricao");
+  // O formulário, atrás da janela, também tem um "error-message".
+  const errorMessage = modalOverlay.querySelector("#error-message");
+  const saveBtn = modalOverlay.querySelector("#save-novo-motivo-btn");
+  campo.focus();
+
+  saveBtn.addEventListener("click", async () => {
+    errorMessage.textContent = "";
+    const descricao = campo.value.trim();
+    if (!descricao) {
+      errorMessage.textContent = "A descrição é obrigatória.";
+      return;
+    }
+    saveBtn.disabled = true;
+    try {
+      const motivo = await cadastrarMotivo(descricao);
+      // A janela pode ter sido fechada durante a gravação.
+      if (!modalOverlay.isConnected) return;
+      if (![...motivoSelect.options].some((o) => o.value === motivo.id))
+        motivoSelect.add(new Option(motivo.descricao, motivo.id));
+      motivoSelect.value = motivo.id;
+      modalOverlay.remove();
+      showToast(
+        motivo.jaExistia
+          ? `O motivo "${motivo.descricao}" já existia e foi selecionado.`
+          : "Motivo cadastrado e selecionado."
+      );
+    } catch (error) {
+      console.error("Erro ao cadastrar o motivo:", error);
+      errorMessage.textContent = mensagemDeFalha(
+        error,
+        "Não foi possível salvar. Verifique a internet e tente de novo."
+      );
+      saveBtn.disabled = false;
+    }
+  });
 }
 
 /**
@@ -553,6 +613,12 @@ async function handleSaveProcesso(
   // O campo fica vazio quando o tipo gravado é inválido.
   if (!tipoProcesso) {
     errorMessage.textContent = "Selecione o tipo do processo.";
+    return;
+  }
+
+  if (status === "Suspenso" && !motivoSuspensaoId) {
+    errorMessage.textContent =
+      "Para processos suspensos, é obrigatório informar o motivo da suspensão.";
     return;
   }
 
