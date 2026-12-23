@@ -388,6 +388,25 @@ function montarDadosFicticios(uids) {
     userId: uids[0] || "conta-ficticia",
   });
 
+  // Anexos com nome especial, para testar a exclusão (ver storageSimulado.js)
+  [
+    ["anexo-2", "proc-ind-1", "arquivo-sumido.pdf"],
+    ["anexo-3", "proc-ind-2", "arquivo-preso.pdf"],
+  ].forEach(([id, processoId, nome]) => {
+    const caminho = `anexos/${processoId}/${nome}`;
+    add(`anexos/${id}`, {
+      processoId,
+      nomeArquivo: `Teste de exclusão: ${nome}`,
+      nomeOriginal: nome,
+      storagePath: caminho,
+      downloadURL: urlDoAnexoSimulado(caminho),
+      tipoArquivo: "application/pdf",
+      tamanhoArquivo: 1024,
+      criadoEm: emDias(-10),
+      userId: uids[0] || "conta-ficticia",
+    });
+  });
+
   // --- Incidentes (inclusive com status no formato antigo) ---
   [
     ["inc-1", "dev-exemplo", 901, N.pilotoAtivo, "Ativo"],
@@ -519,6 +538,17 @@ function montarDadosFicticios(uids) {
         nome: "Associação Exemplo",
         representante: "Presidente Fictício",
       },
+      {
+        id: "_ator3",
+        nome: "Construtora Fictícia",
+        representante: "Diretora Fictícia",
+        exclusao: { data: textoData(-5), motivo: "Decisão judicial fictícia" },
+      },
+      {
+        id: "_ator4",
+        nome: "Entidade Cadastrada por Engano",
+        representante: "Representante Fictício",
+      },
     ],
     eventos: [
       {
@@ -564,7 +594,7 @@ function montarDadosFicticios(uids) {
           },
           {
             id: "_enc2",
-            entidadeIds: ["_ator2"],
+            entidadeIds: ["_ator2", "_ator3"],
             pessoa: "",
             prazo: "",
             descricao: "Entregar a lista de famílias.",

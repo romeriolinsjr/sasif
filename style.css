@@ -1446,6 +1446,16 @@ body {
 }
 
 /* Esconde as colunas de controle por padrão */
+/* Ator excluído da demanda */
+.ator-excluido td {
+  background-color: #f1f3f5;
+  color: #666;
+}
+.ator-exclusao {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
 .coluna-ordem,
 .coluna-acoes {
   display: none;

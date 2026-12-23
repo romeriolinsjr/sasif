@@ -14,6 +14,11 @@ import {
   getSafeDate,
   escaparTexto,
 } from "./utils.js";
+import {
+  apagarArquivo,
+  excluirDemandaComVinculos,
+  listarQuantidades,
+} from "./exclusoes.js";
 
 let demandasCache = [];
 let demandasListenerUnsubscribe = null;
@@ -217,14 +222,14 @@ async function handleSaveDemanda() {
   }
 }
 
-function handleDeleteDemanda(demandaId) {
-  if (confirm("Tem certeza?")) {
-    db.collection("demandasEstruturais")
-      .doc(demandaId)
-      .delete()
-      .then(() => showToast("Demanda removida."))
-      .catch(() => showToast("Erro.", "error"));
-  }
+async function handleDeleteDemanda(demandaId) {
+  const demanda = demandasCache.find((d) => d.id === demandaId);
+  const devedor = devedoresCache.find((d) => d.id === demanda?.devedorId);
+  const excluida = await excluirDemandaComVinculos(
+    demandaId,
+    devedor?.razaoSocial || "devedor não identificado"
+  );
+  if (excluida) showToast("Demanda removida.");
 }
 
 // ==================================================================
@@ -380,10 +385,37 @@ function renderAtoresList(atores) {
     container.innerHTML = `<p class="empty-list-message">Nenhum ator cadastrado.</p>`;
     return;
   }
-  const tableRows = atores
+  const demanda = demandasCache.find(
+    (d) => d.id === activeDemandaState.demandaId
+  );
+  const ativos = atores.filter((ator) => !ator.exclusao);
+  const excluidos = atores.filter((ator) => ator.exclusao);
+  const linhasExcluidos = excluidos
+    .map((ator) => {
+      const { data, motivo } = ator.exclusao;
+      const citado = getEncaminhamentosDoAtor(demanda, ator.id).length > 0;
+      return `<tr class="ator-excluido"><td class="coluna-ordem" style="width:100px;"></td><td>${
+        ator.nome
+      }<div class="ator-exclusao">Excluído em ${data
+        .split("-")
+        .reverse()
+        .join("/")}${
+        motivo ? `. Motivo: ${escaparTexto(motivo)}` : ""
+      }</div></td><td>${
+        ator.representante || "-"
+      }</td><td class="actions-cell coluna-acoes"><button class="btn-secondary" data-action="reincluir-ator" data-ator-id="${
+        ator.id
+      }">Reincluir</button>${
+        citado
+          ? ""
+          : `<button class="action-icon icon-delete" title="Apagar de vez" data-action="apagar-ator" data-ator-id="${ator.id}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>`
+      }</td></tr>`;
+    })
+    .join("");
+  const tableRows = ativos
     .map((ator, index) => {
       const isFirst = index === 0;
-      const isLast = index === atores.length - 1;
+      const isLast = index === ativos.length - 1;
       return `<tr><td class="coluna-ordem" style="width:100px;"><div class="order-controls"><button class="order-btn" data-action="move-ator" data-ator-id="${
         ator.id
       }" data-direction="up" ${
@@ -403,7 +435,7 @@ function renderAtoresList(atores) {
       }"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td></tr>`;
     })
     .join("");
-  container.innerHTML = `<table class="data-table"><thead><tr><th class="coluna-ordem" style="width:100px;">Ordem</th><th>Nome da Entidade</th><th>Representante</th><th class="actions-cell coluna-acoes">Ações</th></tr></thead><tbody>${tableRows}</tbody></table>`;
+  container.innerHTML = `<table class="data-table"><thead><tr><th class="coluna-ordem" style="width:100px;">Ordem</th><th>Nome da Entidade</th><th>Representante</th><th class="actions-cell coluna-acoes">Ações</th></tr></thead><tbody>${tableRows}${linhasExcluidos}</tbody></table>`;
 }
 function renderAtorModal(ator = null) {
   const isEditing = ator !== null;
@@ -457,19 +489,127 @@ async function handleSaveAtor(atorId = null) {
     document.getElementById("error-message").textContent = "Erro ao salvar.";
   }
 }
+
+/** Encaminhamentos que citam o ator, inclusive no formato antigo. */
+function getEncaminhamentosDoAtor(demanda, atorId) {
+  return (demanda?.atosDeAudiencia || [])
+    .flatMap((ato) => ato.encaminhamentos || [])
+    .filter((enc) =>
+      Array.isArray(enc.entidadeIds)
+        ? enc.entidadeIds.includes(atorId)
+        : enc.entidadeId === atorId
+    );
+}
+
+/** Nome do ator, com a indicação de que foi excluído da demanda. */
+function getNomeDoAtor(ator) {
+  return ator.exclusao ? `${ator.nome} (excluído)` : ator.nome;
+}
+
+/**
+ * Abre a janela de exclusão. O ator que saiu da demanda é marcado, para
+ * preservar o histórico; só o que nenhum encaminhamento cita pode ser apagado.
+ */
 function handleDeleteAtor(atorId) {
-  if (!confirm("Excluir este ator?")) return;
   const demanda = demandasCache.find(
     (d) => d.id === activeDemandaState.demandaId
   );
-  const atoresAtualizados = (demanda.atores || []).filter(
-    (ator) => ator.id !== atorId
+  const ator = (demanda.atores || []).find((a) => a.id === atorId);
+  if (!ator) return;
+  const citados = getEncaminhamentosDoAtor(demanda, atorId);
+  const pendentes = citados.filter((enc) => enc.status !== "cumprido").length;
+  const hoje = new Date();
+  const dataDeHoje = `${hoje.getFullYear()}-${String(
+    hoje.getMonth() + 1
+  ).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+  const explicacao =
+    citados.length > 0
+      ? `<p style="margin-bottom: 12px;">Este ator é citado em <strong>${citados.length}</strong> encaminhamento(s), dos quais <strong>${pendentes}</strong> pendente(s). Eles não serão alterados: confira se os pendentes devem passar a outro responsável.</p>`
+      : `<p style="margin-bottom: 12px;">Nenhum encaminhamento cita este ator. Se o cadastro foi feito por engano, use "Apagar de vez".</p>`;
+  const modalOverlay = document.createElement("div");
+  modalOverlay.className = "modal-overlay";
+  modalOverlay.innerHTML = `<div class="modal-content"><h3>Excluir Ator: ${escaparTexto(
+    ator.nome
+  )}</h3>${explicacao}<p style="margin-bottom: 12px;">"Marcar como excluído" registra que o ator saiu da demanda. Ele continua na lista e nos encaminhamentos antigos, com essa indicação.</p><div class="form-group"><label for="ator-exclusao-data">Data da exclusão</label><input type="date" id="ator-exclusao-data" value="${dataDeHoje}"></div><div class="form-group"><label for="ator-exclusao-motivo">Motivo (Opcional)</label><input type="text" id="ator-exclusao-motivo" placeholder="Ex.: Decisão judicial"></div><div id="error-message"></div><div class="form-buttons"><button data-action="marcar-ator-excluido" data-ator-id="${atorId}" class="btn-primary">Marcar como excluído</button>${
+    citados.length > 0
+      ? ""
+      : `<button data-action="apagar-ator" data-ator-id="${atorId}" class="btn-secondary">Apagar de vez</button>`
+  }<button data-action="close-modal" class="btn-secondary">Cancelar</button></div></div>`;
+  document.body.appendChild(modalOverlay);
+}
+
+/** Grava a lista de atores e fecha a janela, se houver. */
+async function salvarAtores(atores, mensagem) {
+  try {
+    await db
+      .collection("demandasEstruturais")
+      .doc(activeDemandaState.demandaId)
+      .update({ atores });
+    showToast(mensagem);
+    document.querySelector(".modal-overlay")?.remove();
+  } catch (error) {
+    console.error("Erro ao salvar os atores:", error);
+    showToast("Ocorreu um erro. Nada foi alterado.", "error");
+  }
+}
+
+function handleMarcarAtorExcluido(atorId) {
+  const data = document.getElementById("ator-exclusao-data").value;
+  const motivo = document.getElementById("ator-exclusao-motivo").value.trim();
+  if (!data) {
+    document.getElementById("error-message").textContent =
+      "Informe a data da exclusão.";
+    return;
+  }
+  const demanda = demandasCache.find(
+    (d) => d.id === activeDemandaState.demandaId
   );
-  db.collection("demandasEstruturais")
-    .doc(activeDemandaState.demandaId)
-    .update({ atores: atoresAtualizados })
-    .then(() => showToast("Ator excluído."))
-    .catch(() => showToast("Erro.", "error"));
+  salvarAtores(
+    (demanda.atores || []).map((ator) =>
+      ator.id === atorId ? { ...ator, exclusao: { data, motivo } } : ator
+    ),
+    "Ator marcado como excluído."
+  );
+}
+
+function handleReincluirAtor(atorId) {
+  if (
+    !confirm(
+      "Reincluir este ator na demanda? A data e o motivo da exclusão serão removidos."
+    )
+  )
+    return;
+  const demanda = demandasCache.find(
+    (d) => d.id === activeDemandaState.demandaId
+  );
+  salvarAtores(
+    (demanda.atores || []).map((ator) => {
+      if (ator.id !== atorId) return ator;
+      const { exclusao, ...semExclusao } = ator;
+      return semExclusao;
+    }),
+    "Ator reincluído."
+  );
+}
+
+function handleApagarAtor(atorId) {
+  const demanda = demandasCache.find(
+    (d) => d.id === activeDemandaState.demandaId
+  );
+  // Outra pessoa pode ter citado o ator depois que a janela foi aberta.
+  if (getEncaminhamentosDoAtor(demanda, atorId).length > 0) {
+    showToast(
+      "Este ator é citado em encaminhamentos e não pode ser apagado.",
+      "error"
+    );
+    return;
+  }
+  if (!confirm("Apagar este ator de vez? Esta ação não pode ser desfeita."))
+    return;
+  salvarAtores(
+    (demanda.atores || []).filter((ator) => ator.id !== atorId),
+    "Ator apagado."
+  );
 }
 async function handleMoveAtor(atorId, direction) {
   const demanda = demandasCache.find(
@@ -478,13 +618,12 @@ async function handleMoveAtor(atorId, direction) {
   let atores = [...(demanda.atores || [])];
   const index = atores.findIndex((ator) => ator.id === atorId);
   if (index === -1) return;
-  if (direction === "up" && index > 0) {
-    [atores[index], atores[index - 1]] = [atores[index - 1], atores[index]];
-  } else if (direction === "down" && index < atores.length - 1) {
-    [atores[index], atores[index + 1]] = [atores[index + 1], atores[index]];
-  } else {
-    return;
-  }
+  // Pula os atores excluídos, que ficam no fim da tabela.
+  const passo = direction === "up" ? -1 : 1;
+  let vizinho = index + passo;
+  while (atores[vizinho]?.exclusao) vizinho += passo;
+  if (!atores[vizinho]) return;
+  [atores[index], atores[vizinho]] = [atores[vizinho], atores[index]];
   try {
     await db
       .collection("demandasEstruturais")
@@ -588,11 +727,10 @@ function renderEixosUI(demanda) {
             } de ${dataFormatada}`;
             // Lógica para montar o nome do responsável (órgão + pessoa)
             let responsaveisDisplay = (enc.entidadeIds || [])
-              .map(
-                (id) =>
-                  (demanda.atores || []).find((a) => a.id === id)?.nome ||
-                  "Ator não encontrado"
-              )
+              .map((id) => {
+                const ator = (demanda.atores || []).find((a) => a.id === id);
+                return ator ? getNomeDoAtor(ator) : "Ator não encontrado";
+              })
               .join(", ");
 
             if (enc.pessoa) {
@@ -731,18 +869,36 @@ async function handleSaveEixo() {
   }
 }
 async function handleDeleteEixo(eixoId, eixoNome) {
-  if (!confirm(`Excluir o eixo "${eixoNome}"?`)) return;
   const demanda = demandasCache.find(
     (d) => d.id === activeDemandaState.demandaId
   );
+  const atos = demanda.atosDeAudiencia || [];
+  const citados = atos
+    .flatMap((ato) => ato.encaminhamentos || [])
+    .filter((enc) => enc.eixoId === eixoId).length;
+  const aviso =
+    citados > 0
+      ? `\n\nFicarão sem eixo:\n${listarQuantidades([
+          [citados, "encaminhamento", "encaminhamentos"],
+        ])}\n\nEles não serão excluídos e continuarão na aba Encaminhamentos.`
+      : "";
+  if (!confirm(`Excluir o eixo "${eixoNome}"?${aviso}`)) return;
   const eixoParaRemover = demanda.eixos.find((e) => e.id === eixoId);
+  const alteracoes = {
+    eixos: firebase.firestore.FieldValue.arrayRemove(eixoParaRemover),
+  };
+  if (citados > 0)
+    alteracoes.atosDeAudiencia = atos.map((ato) => ({
+      ...ato,
+      encaminhamentos: (ato.encaminhamentos || []).map((enc) =>
+        enc.eixoId === eixoId ? { ...enc, eixoId: null } : enc
+      ),
+    }));
   try {
     await db
       .collection("demandasEstruturais")
       .doc(activeDemandaState.demandaId)
-      .update({
-        eixos: firebase.firestore.FieldValue.arrayRemove(eixoParaRemover),
-      });
+      .update(alteracoes);
     showToast("Eixo excluído!");
   } catch (error) {
     showToast("Erro.", "error");
@@ -1013,11 +1169,14 @@ async function handleDeleteEvento(eventoId) {
 
   if (eventoParaExcluir.anexoURL) {
     try {
-      await storage.refFromURL(eventoParaExcluir.anexoURL).delete();
-    } catch (e) {
-      console.warn(
-        "Anexo do evento não encontrado no Storage, continuando a exclusão."
+      await apagarArquivo(eventoParaExcluir.anexoURL);
+    } catch (error) {
+      console.error("Erro ao excluir o anexo do evento:", error);
+      showToast(
+        "Não foi possível excluir o anexo. O evento não foi excluído. Verifique a internet e tente de novo.",
+        "error"
       );
+      return;
     }
   }
 
@@ -1115,14 +1274,14 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
         responsaveisNomes = enc.entidadeIds
           .map((id) => {
             const ator = (demanda.atores || []).find((a) => a.id === id);
-            return ator ? ator.nome : "ID não encontrado";
+            return ator ? getNomeDoAtor(ator) : "ID não encontrado";
           })
           .filter((nome) => nome);
       } else if (enc.entidadeId) {
         const ator = (demanda.atores || []).find(
           (a) => a.id === enc.entidadeId
         );
-        if (ator) responsaveisNomes.push(ator.nome);
+        if (ator) responsaveisNomes.push(getNomeDoAtor(ator));
       }
 
       let responsaveisDisplay =
@@ -1327,15 +1486,19 @@ function renderEncaminhamentoModal(atoId, encaminhamento = null) {
       selectedIds = [encaminhamento.entidadeId];
     }
   }
-  const todosAtores = demanda.atores || [];
+  // O ator excluído só aparece se já for responsável por este encaminhamento.
+  const todosAtores = (demanda.atores || []).filter(
+    (ator) => !ator.exclusao || selectedIds.includes(ator.id)
+  );
   const atoresUnicos = todosAtores.filter(
-    (ator, index, self) => self.findIndex((a) => a.nome === ator.nome) === index
+    (ator, index, self) =>
+      self.findIndex((a) => getNomeDoAtor(a) === getNomeDoAtor(ator)) === index
   );
   const atoresOptions = atoresUnicos
     .map((ator) => {
       const isSelected = selectedIds.includes(ator.id);
       return `<option value="${ator.id}" ${isSelected ? "selected" : ""}>${
-        ator.nome
+        getNomeDoAtor(ator)
       }</option>`;
     })
     .join("");
@@ -1599,6 +1762,9 @@ function handlePageActions(event) {
     "edit-ator",
     "save-ator",
     "delete-ator",
+    "marcar-ator-excluido",
+    "reincluir-ator",
+    "apagar-ator",
     "edit-evento",
     "save-evento",
     "delete-evento",
@@ -1707,6 +1873,15 @@ function handlePageActions(event) {
       break;
     case "delete-ator":
       handleDeleteAtor(target.dataset.atorId);
+      break;
+    case "marcar-ator-excluido":
+      handleMarcarAtorExcluido(target.dataset.atorId);
+      break;
+    case "reincluir-ator":
+      handleReincluirAtor(target.dataset.atorId);
+      break;
+    case "apagar-ator":
+      handleApagarAtor(target.dataset.atorId);
       break;
     case "move-ator":
       handleMoveAtor(target.dataset.atorId, target.dataset.direction);

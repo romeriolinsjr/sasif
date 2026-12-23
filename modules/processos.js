@@ -30,6 +30,7 @@ import {
   renderIncidenteFormModal,
   handleIncidenteAction,
 } from "./configuracoes.js";
+import { apagarArquivo, excluirProcessoComVinculos } from "./exclusoes.js";
 
 // ==================================================================
 // SEÇÃO: LISTAGEM E FORMULÁRIO PRINCIPAL DE PROCESSOS
@@ -834,29 +835,18 @@ async function handleDeleteProcesso(processoId) {
       return;
     }
     if (apensosParaExcluir.length > 0) {
-      confirmMessage = `ATENÇÃO: Você está excluindo um Processo Piloto com ${
-        apensosParaExcluir.length
-      } apenso(s).\n\nAo confirmar, TODOS os apensos serão excluídos permanentemente.\n\nDeseja continuar com a exclusão de todos os ${
-        apensosParaExcluir.length + 1
-      } processos?`;
+      confirmMessage = `ATENÇÃO: Você está excluindo um Processo Piloto com ${apensosParaExcluir.length} apenso(s). TODOS os apensos serão excluídos com ele.\n\nDeseja continuar?`;
     }
   }
 
-  if (!confirm(confirmMessage)) return;
-
-  try {
-    const batch = db.batch();
-    apensosParaExcluir.forEach((apenso) =>
-      batch.delete(db.collection("processos").doc(apenso.id))
-    );
-    batch.delete(processoRef);
-    await batch.commit();
-    showToast("Processo(s) excluído(s) com sucesso!");
-    renderDevedorDetailPage(processo.devedorId);
-  } catch (error) {
-    console.error("Erro ao excluir processo(s):", error);
-    showToast("Ocorreu um erro ao excluir o(s) processo(s).", "error");
-  }
+  const excluido = await excluirProcessoComVinculos(
+    processo,
+    apensosParaExcluir,
+    confirmMessage
+  );
+  if (!excluido) return;
+  showToast("Processo(s) excluído(s) com sucesso!");
+  renderDevedorDetailPage(processo.devedorId);
 }
 
 /**
@@ -1824,7 +1814,7 @@ async function handleDeleteAnexo(anexoId, storagePath) {
   if (!confirm("Tem certeza que deseja excluir este anexo permanentemente?"))
     return;
   try {
-    if (storagePath) await storage.ref(storagePath).delete();
+    if (storagePath) await apagarArquivo(storagePath);
     await db.collection("anexos").doc(anexoId).delete();
     showToast("Anexo excluído com sucesso.");
     const modal = document.querySelector(".modal-overlay");

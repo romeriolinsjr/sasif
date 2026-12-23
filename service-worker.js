@@ -18,6 +18,7 @@ const URLS_TO_CACHE = [
   "modules/dashboard.js",
   "modules/demandasEstruturais.js",
   "modules/devedores.js",
+  "modules/exclusoes.js",
   "modules/firebase.js",
   "modules/importacao.js",
   "modules/investigacaoFiscal.js",

@@ -27,6 +27,15 @@ function criarReferencia(caminho) {
       return urlDoAnexoSimulado(caminho);
     },
     async delete() {
+      const nome = caminho.split("/").pop().toLowerCase();
+      // "sumido" no nome simula um arquivo que já não existe; "preso", uma
+      // falha de exclusão.
+      if (nome.includes("sumido"))
+        throw Object.assign(new Error("Arquivo inexistente (simulado)."), {
+          code: "storage/object-not-found",
+        });
+      if (nome.includes("preso"))
+        throw new Error("Falha de exclusão simulada (ambiente de teste).");
       console.info("[Anexo simulado] Exclusão:", caminho);
     },
   };

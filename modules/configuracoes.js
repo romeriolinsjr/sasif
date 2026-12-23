@@ -23,6 +23,7 @@ import {
   maskProcesso,
   escaparTexto,
 } from "./utils.js";
+import { podeExcluirCadastro } from "./exclusoes.js";
 
 /**
  * Renderiza a página principal de "Configurações" com os cards de navegação.
@@ -229,7 +230,7 @@ function marcarDatas(data) {
  * Lê direto do servidor. Sem isso, a falta de internet faria o Firestore
  * responder "zero itens", sem erro.
  */
-function lerDoServidor(consulta) {
+export function lerDoServidor(consulta) {
   return consulta.get({ source: "server" });
 }
 
@@ -681,7 +682,7 @@ async function listarCaminhos(colecoes, sufixo = "") {
 }
 
 /** Apaga os documentos, começando pelos das subcoleções. */
-function apagarCaminhos(caminhos, acao) {
+export function apagarCaminhos(caminhos, acao) {
   const nivel = (caminho) => caminho.split("/").length;
   const itens = [...caminhos]
     .sort((a, b) => nivel(b) - nivel(a))
@@ -1027,7 +1028,9 @@ function handleUpdateExequente(exequenteId) {
       setTimeout(() => showToast("Exequente atualizado com sucesso!"), 100);
     });
 }
-function handleDeleteExequente(exequenteId) {
+async function handleDeleteExequente(exequenteId) {
+  if (!(await podeExcluirCadastro("exequenteId", exequenteId, "exequente")))
+    return;
   if (confirm("Tem certeza que deseja excluir este Exequente?")) {
     db.collection("exequentes")
       .doc(exequenteId)
@@ -1127,7 +1130,9 @@ function handleUpdateMotivo(motivoId) {
       setTimeout(() => showToast("Motivo atualizado com sucesso!"), 100);
     });
 }
-function handleDeleteMotivo(motivoId) {
+async function handleDeleteMotivo(motivoId) {
+  if (!(await podeExcluirCadastro("motivoSuspensaoId", motivoId, "motivo")))
+    return;
   if (confirm("Tem certeza que deseja excluir este Motivo?")) {
     db.collection("motivos_suspensao")
       .doc(motivoId)
