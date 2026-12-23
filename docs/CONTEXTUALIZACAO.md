@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil e rolagem das janelas).*
+*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil e rolagem, topo e fechamento das janelas).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -121,7 +121,12 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 
 **Página do processo:** dados, valor e histórico, corresponsáveis, constrições, audiências, incidentes (consulta, edição e exclusão; o cadastro é em Configurações) e anexos.
 
-**Janelas:** a que não cabe na tela rola inteira, por dentro, pela regra única de `.modal-content` (`style.css`). Os botões do fim não são fixos (ver P38).
+**Janelas:** toda janela é aberta por `exibirJanela` (`ui.js`), que cria o topo fixo com o "x". A que não cabe na tela rola por dentro, com os botões no fim, sem serem fixos.
+- **Só de leitura ou de exportação** (`soLeitura`): fecha no "x", no Esc e no clique fora; não tem botão "Fechar".
+- **De preenchimento:** o clique fora não fecha. "x", Esc e "Cancelar" (`data-janela="fechar"`) perguntam antes de descartar, só se algum campo mudou.
+- **Edição da investigação:** "Cancelar" volta aos detalhes; o "x" fecha.
+- **Restauração:** o "x" aciona o primeiro botão da janela, que deve ser o de cancelar ou o único.
+- Os formulários de página inteira (devedor, processo, exequente e motivo) não são janelas e não avisam ao sair.
 
 **Busca global** (a partir de três caracteres): razão social e nome fantasia (qualquer trecho), número de processo e de incidente (pelo início) e CDA (número completo). Não procura CNPJ, corresponsável nem Investigação Fiscal.
 
@@ -195,7 +200,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `acesso.js` | O que a tela mostra conforme o perfil e mensagens de falta de permissão |
 | `state.js` | Memória compartilhada: listas carregadas, perfil e escutas |
 | `utils.js` | Formatação, máscaras, datas (`getSafeDate`), textos (`escaparTexto`) e prazos |
-| `ui.js` | Avisos (`showToast`), menu lateral e tela de carregamento |
+| `ui.js` | Janelas (`exibirJanela`), avisos (`showToast`), menu lateral e tela de carregamento |
 | `navigation.js` | Troca de páginas (`navigateTo`) e desligamento das escutas |
 | `main.js` | Abertura do app, escutas gerais e busca global |
 | `auth.js` | Login e redefinição de senha |
@@ -263,6 +268,8 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Leitura dos formatos antigos (seção 5) | Pode haver registros antigos no banco |
 | Perfil "usuario" quando a leitura do perfil falha sem ser por recusa, como na falta de internet (`main.js`) | O app não libera funções de administrador na dúvida. O acesso aos dados é decidido pelas regras |
 | Botão desativado durante o envio de anexo | Evita anexo duplicado |
+| "x" e "Cancelar" desativados durante o envio de anexo (`travarJanela`) | Fechar a janela não cancela o envio, e o usuário poderia supor que sim |
+| `data-conta-como-campo` no anexo atual do evento | Sem ele, remover o anexo não contaria como alteração, e a janela fecharia sem perguntar |
 | Aviso retirado da página por tempo e sem receber cliques, salvo no "×" (`showToast` e `style.css`) | Avisos invisíveis se acumulavam e cobriam botões, inclusive o "Entrar" |
 | Tela de login esvaziada ao abrir o app (`main.js`) | O login e as janelas usam o mesmo identificador `error-message`; sem isso, os erros das janelas não aparecem |
 | Conferência do projeto conectado antes de cada lote (`teste/dadosFicticios.js`) | Impede que a recriação dos dados fictícios apague outro banco |
