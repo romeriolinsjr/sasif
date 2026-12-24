@@ -11,15 +11,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ---
 
-## Etapa 4: regras de negócio decididas
-
-### P19. Prazo dos encaminhamentos
-**Decidido:** data opcional, com alerta.
-**Atenção:** manter os prazos já escritos em texto livre.
-**A alinhar:** antecedência do alerta e se ele aparece também no Dashboard.
-
----
-
 ## Etapa 5: outros erros
 
 ### P22. Tarefas e datas
@@ -93,6 +84,10 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 **Hoje:** a lista de responsáveis do encaminhamento mostra só um dos atores de mesmo nome. Se ambos forem responsáveis, editar o encaminhamento remove um deles.
 **A alinhar:** impedir nomes repetidos no cadastro de atores ou mostrar todos na lista.
 **Onde:** `demandasEstruturais.js` (`renderEncaminhamentoModal`).
+
+### P38. Responsável ausente na aba Eixos
+**Hoje:** na aba Eixos, o encaminhamento gravado no formato antigo (`entidadeId`, um só responsável) aparece sem o nome do responsável. Na aba Encaminhamentos, aparece certo.
+**Onde:** `demandasEstruturais.js` (`renderEixosUI`). A função `getNomesDosResponsaveis`, usada no Dashboard, já lê os dois formatos e pode servir às duas abas.
 
 ### P37. Limpeza das sobras de exclusões antigas
 **Hoje:** as exclusões feitas antes de 23/12/2026 deixaram no banco registros sem dono, que não aparecem nas telas, salvo as audiências, que continuam no Dashboard. Também podem ter ficado arquivos no Storage.
