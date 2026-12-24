@@ -16,11 +16,11 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 ### P24. Conferência com o PJe 2.x
 **Problema a resolver:** lembrar de registrar no SASIF o que muda no PJe: processos ajuizados, apensados, desapensados, suspensos e extintos.
 
-**Objetivo principal (fase 3):** um programa local, no computador do usuário, verifica as mudanças, de forma automática ou por um botão, e o SASIF mostra as alterações pendentes para aprovação. As fases 1 e 2 são etapas para chegar lá.
+**Objetivo principal (fase 3):** um programa local, no computador do usuário, verifica as mudanças, de forma automática ou por um botão, e o SASIF mostra as alterações pendentes para aprovação. A fase 1, já concluída, e a fase 2 são etapas para chegar lá.
 
 **Primeiro uso das fases 1 e 2:** pôr todos os dados em dia, antes da fase 3, porque o SASIF está há mais de seis meses sem atualização (situação em 23/12/2026).
 
-Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retirada em 23/12/2026 (o código está no histórico do GitHub).
+Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retirada em 23/12/2026 (o código está no histórico do GitHub). A tela da fase 2 ficará em Configurações → Conferência com o PJe.
 
 **Regras de todas as fases:**
 - **Nada é gravado sem a aprovação do usuário.**
@@ -29,12 +29,7 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 - **Processo que está no SASIF e não foi encontrado no PJe:** só é listado, para conferência manual. Nunca excluir nem alterar por esse motivo, porque ele pode estar apenas arquivado.
 - Os arquivos de exportação e de divergências contêm dados reais e nunca entram no repositório.
 
-**Fase 1: conferência fora do SASIF, com correção manual**
-- O SASIF não tem conexão com o PJe nem tela de comparação. O método já foi testado e funcionou.
-- **O que o SASIF precisa oferecer:** uma exportação única, com os processos de todos os devedores: devedor, número, exequente, tipo, status, valor, data do cálculo e piloto.
-- A correção é feita pelo usuário, nas telas normais do SASIF.
-- O piloto deve vir do vínculo gravado, e não da posição na lista; apenso sem piloto válido e tipo inválido saem com indicação.
-- Processo com o campo antigo não tem data do cálculo: a coluna fica vazia. As datas anteriores a 22/12/2026 podem estar trocadas (ver P35).
+**Fase 1 (concluída em 24/12/2026):** exportação única dos processos, para conferência fora do SASIF e correção manual (seção 3.7 da contextualização).
 
 **Fase 2: correção pelo SASIF, a partir de um arquivo**
 - O SASIF, ainda sem conexão com o PJe, abre um arquivo de divergências, mostra a lista e grava só o que o usuário aprovar, item por item ou em grupo, inclusive o cadastro de processos novos e as mudanças de status (suspensão, extinção e volta a ativo).
@@ -108,4 +103,4 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 - Processos que continuam com valor zero nas exportações: são os que estão sem valor informado.
 - Completar as CDAs no banco real, depois de um backup: Configurações → Gerenciamento de Dados → "Completar CDAs para a Busca". Ao terminar, avisar, para o P41.
 - Devedores com a faixa "Processos a corrigir" no topo da lista de processos.
-- Processos com o mesmo número em mais de um devedor (P24).
+- Processos com o mesmo número em mais de um devedor: a exportação da conferência com o PJe os indica na coluna Observação.

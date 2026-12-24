@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas e correções nas exportações, no relatório de incidentes e na busca).*
+*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca e exportação para a conferência com o PJe).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -101,8 +101,14 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **Prazo do encaminhamento:** texto livre (`prazo`, o que o juiz fixou), data-limite (`dataLimite`) ou ambos. Só a data gera alerta; o app não interpreta o texto.
 - **Alerta** (`getDataLimiteInfo`, em `utils.js`): só para os pendentes, vermelho se vencido e amarelo se vence hoje ou em até 7 (sete) dias. Aparece nas abas Encaminhamentos e Eixos e no Dashboard, que lista só os que têm alerta.
 
-### 3.7 Importação em lote (retirada)
-- Retirada em 23/12/2026, porque servia a planilhas do PJe 1.x. O card continua em Configurações, inativo, com a indicação "Em reformulação". O que a substituirá está no P24.
+### 3.7 Conferência com o PJe (`conferenciaPje.js`)
+- **Exportação única** (Configurações → Conferência com o PJe): CSV com os processos de todos os devedores, para comparar com o PJe fora do SASIF. Não grava nada; a correção é feita nas telas normais. As próximas fases estão no P24.
+- Inclui baixados e extintos. O devedor sem processos tem linha própria, para que se note se há processos dele no PJe.
+- Lê do servidor: sem internet, avisa e não gera arquivo incompleto.
+- O piloto vem do vínculo gravado, e não da posição na lista.
+- **Observação** indica: apenso sem piloto válido, tipo inválido, exequente diferente do piloto, suspenso sem motivo, número repetido (com o outro devedor) e devedor não encontrado.
+- **Data do cálculo:** vazia nos processos em formato antigo. As anteriores a 22/12/2026 podem estar trocadas (ver P35).
+- A antiga **importação em lote**, feita para planilhas do PJe 1.x, foi retirada em 23/12/2026.
 - **"Completar CDAs para a Busca"** (Gerenciamento de Dados, só administrador): preenche `cdasNormalizadas` nos processos que têm CDA no texto, sem alterar outro campo. É temporário (ver P41).
 - Os processos novos são cadastrados um a um. Os já importados são lidos como os demais, mas podem não ter `cdasNormalizadas`, sem o que a busca pela CDA não os encontra, e guardar um vínculo antigo em `processoPilotoId` (ver seção 10).
 
@@ -127,7 +133,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 | Demandas Estruturais | Lista e detalhes em cinco abas |
 | Tarefas do Mês | Tarefas do usuário, mês a mês |
 | Relatórios | Processos, valor da execução, constrições patrimoniais e incidentes, com PDF |
-| Configurações | Exequentes, motivos de suspensão, incidentes e, só para administrador, gerenciamento de dados. Oculta para o perfil `consulta` |
+| Configurações | Exequentes, motivos de suspensão, incidentes, conferência com o PJe e, só para administrador, gerenciamento de dados. Oculta para o perfil `consulta` |
 
 **Página do processo:** dados, valor e histórico, corresponsáveis, constrições, audiências, incidentes (consulta, edição e exclusão; o cadastro é em Configurações) e anexos.
 
@@ -222,6 +228,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `tarefas.js` | Tarefas do Mês |
 | `relatorios.js` | Relatórios e PDFs |
 | `configuracoes.js` | Exequentes, motivos, incidentes, backup e restauração |
+| `conferenciaPje.js` | Exportação dos processos para a conferência com o PJe |
 | `exclusoes.js` | Exclusão de um registro com tudo o que está ligado a ele |
 | `investigacaoFiscal.js` | Investigação Fiscal |
 | `demandasEstruturais.js` | Demandas Estruturais |
@@ -294,7 +301,7 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 | Regra | Onde |
 |---|---|
 | Prazos de análise | `utils.js`, textos e formulário de `devedores.js` |
-| Ordem dos processos | `processos.js`, `devedores.js` (exportações) |
+| Ordem dos processos | `processos.js`, `devedores.js` (`ordenarProcessosParaExportacao`, usada nas exportações do devedor e na da conferência) |
 | Prazo da investigação | `utils.js`, `dashboard.js` |
 | Lista de encaminhamentos | `demandasEstruturais.js` (abas Encaminhamentos e Eixos) |
 

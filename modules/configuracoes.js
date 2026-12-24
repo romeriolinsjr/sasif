@@ -28,6 +28,7 @@ import {
   getStatusDoIncidente,
 } from "./utils.js";
 import { podeExcluirCadastro } from "./exclusoes.js";
+import { renderConferenciaPjePage } from "./conferenciaPje.js";
 
 /**
  * Renderiza a página principal de "Configurações" com os cards de navegação.
@@ -56,7 +57,7 @@ export function renderConfiguracoesPage() {
         <div class="setting-card" data-action="goto-exequentes"><h3>Gerenciar Exequentes</h3><p>Adicione, edite ou remova os entes exequentes.</p></div>
         <div class="setting-card" data-action="goto-motivos"><h3>Gerenciar Motivos de Suspensão</h3><p>Customize os motivos utilizados para suspender processos.</p></div>
         <div class="setting-card" data-action="goto-incidentes"><h3>Gerenciar Incidentes Processuais</h3><p>Cadastre e acompanhe processos incidentais.</p></div>
-        <div class="setting-card card-inativo"><h3>Importação em Lote</h3><p><strong>Em reformulação</strong></p><p>Será substituída pela conferência com o PJe.</p></div>
+        <div class="setting-card" data-action="goto-conferencia-pje"><h3>Conferência com o PJe</h3><p>Exporte os processos de todos os devedores para comparar com o PJe.</p></div>
         ${adminCardHTML}
     </div>`;
 
@@ -75,6 +76,9 @@ export function renderConfiguracoesPage() {
           break;
         case "goto-incidentes":
           navigateTo("incidentes");
+          break;
+        case "goto-conferencia-pje":
+          renderConferenciaPjePage();
           break;
         case "goto-gerenciamento-dados":
           renderGerenciamentoDadosPage();
@@ -243,7 +247,7 @@ export function lerDoServidor(consulta) {
 }
 
 /** Explica em português as falhas mais comuns do Firestore. */
-function explicarErro(error) {
+export function explicarErro(error) {
   if (error.code === "unavailable")
     return "Não foi possível falar com o banco de dados. Verifique a internet.";
   if (error.code === "permission-denied")
