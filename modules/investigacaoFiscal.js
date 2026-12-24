@@ -18,13 +18,18 @@ import {
   maskProcesso,
   formatProcessoForDisplay,
   getPrazoStatus,
+  getFaseDaInvestigacao,
   escaparTexto,
 } from "./utils.js";
 import { excluirInvestigacaoComVinculos } from "./exclusoes.js";
 
 let investigacaoListenerUnsubscribe = null;
+let audienciasListenerUnsubscribe = null;
 let currentInvestigacao = null;
 let currentInvestigacoesList = [];
+// Audiências das investigações, que definem a fase. Nula até o banco responder.
+let currentAudiencias = null;
+let listaCarregada = false;
 let currentArchivedList = [];
 
 export function renderInvestigacaoFiscalPage() {
@@ -39,11 +44,13 @@ export function renderInvestigacaoFiscalPage() {
         <div id="investigacao-list-container"><p class="empty-list-message">Carregando investigações...</p></div>
     `;
   setupInvestigacaoListener();
+  setupAudienciasListener();
   setupPageEventListeners();
 }
 
 function setupInvestigacaoListener() {
   if (investigacaoListenerUnsubscribe) investigacaoListenerUnsubscribe();
+  listaCarregada = false;
   const query = db
     .collection("investigacoesFiscais")
     .where("status", "==", "ativo")
@@ -54,10 +61,42 @@ function setupInvestigacaoListener() {
         id: doc.id,
         ...doc.data(),
       }));
-      renderInvestigacaoList(currentInvestigacoesList);
+      listaCarregada = true;
+      atualizarLista();
     },
     (error) => tratarFalhaDeLeitura(error, "investigacao-list-container")
   );
+}
+
+/** Acompanha as audiências das investigações, porque a fase depende delas. */
+function setupAudienciasListener() {
+  if (audienciasListenerUnsubscribe) audienciasListenerUnsubscribe();
+  currentAudiencias = null;
+  audienciasListenerUnsubscribe = db
+    .collection("audiencias")
+    .where("investigacaoId", ">", "")
+    .onSnapshot(
+      (snapshot) => {
+        currentAudiencias = snapshot.docs.map((doc) => doc.data());
+        atualizarLista();
+      },
+      (error) => {
+        // Sem as audiências, a lista é exibida com a fase gravada.
+        console.error("Erro ao carregar as audiências:", error);
+        showToast(
+          "Não foi possível conferir as audiências. A fase exibida pode estar desatualizada.",
+          "warning"
+        );
+        currentAudiencias = [];
+        atualizarLista();
+      }
+    );
+}
+
+/** Exibe a lista quando as investigações e as audiências já tiverem chegado. */
+function atualizarLista() {
+  if (listaCarregada && currentAudiencias)
+    renderInvestigacaoList(currentInvestigacoesList);
 }
 
 function setupPageEventListeners() {
@@ -72,6 +111,10 @@ export function desligarInvestigacaoFiscal() {
   if (investigacaoListenerUnsubscribe) {
     investigacaoListenerUnsubscribe();
     investigacaoListenerUnsubscribe = null;
+  }
+  if (audienciasListenerUnsubscribe) {
+    audienciasListenerUnsubscribe();
+    audienciasListenerUnsubscribe = null;
   }
 }
 
@@ -93,10 +136,7 @@ function renderInvestigacaoList(investigacoes) {
       const numeroFormatado = item.numeroProcesso
         ? formatProcessoForDisplay(item.numeroProcesso)
         : "Não informado";
-      // Lógica para exibir a fase correta (com a regra de suspensão)
-      const faseDisplay = item.isSuspended
-        ? "Suspenso"
-        : item.faseAtual || "Indefinida";
+      const faseDisplay = getFaseDaInvestigacao(item, currentAudiencias);
       const statusCellHTML = `<td><span class="status-dot ${prazoInfo.statusClass}"></span>${prazoInfo.text}</td>`;
       return `<tr>
           <td><span class="link-like" data-action="view-details" data-id="${
