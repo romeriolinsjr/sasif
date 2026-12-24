@@ -427,3 +427,29 @@ export function getDataDaRecorrente(tarefa, mes) {
   const dia = getSafeDate(tarefa.dataAlvo).getUTCDate();
   return new Date(ano, mes.getMonth(), Math.min(dia, ultimoDia));
 }
+
+/** Valor da dívida do processo. "valorDivida" é o formato antigo. */
+export function getValorDaDivida(processo) {
+  return (
+    (processo.valorAtual ? processo.valorAtual.valor : processo.valorDivida) ||
+    0
+  );
+}
+
+/** Números das CDAs, sem pontuação, como a busca os procura. */
+export function getCdasNormalizadas(cdas) {
+  return String(cdas || "")
+    .split(/[,;\n]/)
+    .map((cda) => cda.replace(/\D/g, ""))
+    .filter((cda) => cda.length > 0);
+}
+
+/**
+ * Situação do incidente e a cor dela. "Em Andamento" e "Concluído" são o
+ * formato antigo de "Ativo" e "Inativo".
+ */
+export function getStatusDoIncidente(incidente) {
+  return incidente.status === "Ativo" || incidente.status === "Em Andamento"
+    ? { texto: "Ativo", classe: "status-ativo" }
+    : { texto: "Inativo", classe: "status-baixado" };
+}

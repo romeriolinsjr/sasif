@@ -27,6 +27,9 @@ import {
   escaparTexto,
   getProblemaDeVinculo,
   hrefDoAnexo,
+  getValorDaDivida,
+  getCdasNormalizadas,
+  getStatusDoIncidente,
 } from "./utils.js";
 
 // Importa a função de renderização do formulário de incidentes do módulo de configurações
@@ -80,9 +83,7 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
   );
 
   processosSomados.forEach((processo) => {
-    const valor = processo.valorAtual
-      ? processo.valorAtual.valor
-      : processo.valorDivida || 0;
+    const valor = getValorDaDivida(processo);
     const exequenteId = processo.exequenteId;
     if (exequenteId) {
       totaisPorExequente[exequenteId] =
@@ -211,9 +212,7 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
     const statusText = motivo
       ? `Suspenso (${motivo.descricao})`
       : proc.status || "Ativo";
-    const valorExibido = proc.valorAtual
-      ? proc.valorAtual.valor
-      : proc.valorDivida || 0;
+    const valorExibido = getValorDaDivida(proc);
     const tipoProcessoTexto = problema
       ? `${escaparTexto(proc.tipoProcesso || "Não informado")} (${problema})`
       : isApenso
@@ -374,11 +373,7 @@ export async function renderProcessoForm(devedorId, processo = null) {
             <div id="motivo-suspensao-container" class="hidden"><div class="form-group"><label for="motivo-suspensao">Motivo da Suspensão (Obrigatório)</label><select id="motivo-suspensao"><option value="">Selecione o motivo...</option>${motivosOptions}</select><button type="button" id="add-motivo-suspensao-btn" class="btn-secondary" style="margin-top: 8px;">Cadastrar novo motivo</button></div></div>
             <hr style="margin: 20px 0;">
             <div class="form-group"><label for="valor-divida">Valor da Dívida</label><input type="number" id="valor-divida" placeholder="0.00" step="0.01" value="${
-              isEditing
-                ? processo.valorAtual
-                  ? escaparTexto(processo.valorAtual.valor)
-                  : escaparTexto(processo.valorDivida) || 0
-                : ""
+              isEditing ? escaparTexto(getValorDaDivida(processo)) : ""
             }"></div>
             <div class="form-group"><label for="cdas">CDA(s)</label><textarea id="cdas" rows="3">${
               isEditing ? escaparTexto(processo.cdas || "") : ""
@@ -689,10 +684,6 @@ async function handleSaveProcesso(
     }
   }
 
-  const cdasNormalizadas = cdasInput
-    .split(/[,;]/)
-    .map((cda) => cda.replace(/\D/g, ""))
-    .filter((cda) => cda.length > 0);
   const processoData = {
     devedorId,
     numeroProcesso,
@@ -701,7 +692,7 @@ async function handleSaveProcesso(
     status,
     motivoSuspensaoId: status === "Suspenso" ? motivoSuspensaoId : null,
     cdas: cdasInput,
-    cdasNormalizadas,
+    cdasNormalizadas: getCdasNormalizadas(cdasInput),
     uidUsuario: auth.currentUser.uid,
   };
   // Na edição sem mudança de valor, o valor e a data do cálculo não são
@@ -860,7 +851,7 @@ export function renderProcessoDetailPage(processoId) {
                         .toUpperCase()) +
                       escaparTexto((processo.tipoProcesso || "Não informado").slice(1))
                     }</p><div class="valor-divida-container"><p><strong>Valor da Dívida:</strong> ${formatCurrency(
-        processo.valorAtual ? processo.valorAtual.valor : processo.valorDivida
+        getValorDaDivida(processo)
       )}</p><div class="valor-divida-actions"><button id="update-valor-btn" class="action-btn btn-edit">Atualizar</button><button id="view-history-btn" class="action-btn btn-secondary">Histórico</button></div></div></div>
                 </div>
                 <div class="detail-full-width"><strong>CDA(s):</strong><p>${
@@ -1813,6 +1804,7 @@ function renderIncidentesDoProcessoList(incidentes) {
       item.descricao.length > 100
         ? item.descricao.substring(0, 100) + "..."
         : item.descricao;
+    const status = getStatusDoIncidente(item);
     tableHTML += `<tr data-id="${escaparTexto(item.id)}" data-descricao="${escaparTexto(
       item.descricao
     )}"><td><a href="#" class="view-processo-link" data-action="view-details">${escaparTexto(formatProcessoForDisplay(
@@ -1820,11 +1812,7 @@ function renderIncidentesDoProcessoList(incidentes) {
     ))}</a></td><td title="${escaparTexto(item.descricao)}">${escaparTexto(descricaoResumida).replace(
       /\n/g,
       "<br>"
-    )}</td><td><span class="status-badge status-${escaparTexto(item.status
-      .toLowerCase()
-      .replace(" ", "-"))}">${
-      escaparTexto(item.status)
-    }</span></td><td class="detail-actions-cell"><div class="actions-container"><button class="action-icon icon-edit" title="Editar"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div></td></tr>`;
+    )}</td><td><span class="status-badge ${status.classe}">${status.texto}</span></td><td class="detail-actions-cell"><div class="actions-container"><button class="action-icon icon-edit" title="Editar"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div></td></tr>`;
   });
   tableHTML += `</tbody></table>`;
   container.innerHTML = tableHTML;

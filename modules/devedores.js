@@ -24,6 +24,7 @@ import {
   loadImageAsBase64,
   escaparTexto,
   getProblemaDeVinculo,
+  getValorDaDivida,
 } from "./utils.js";
 import * as state from "./state.js";
 import { renderProcessoForm, setupProcessosListener } from "./processos.js";
@@ -792,12 +793,8 @@ async function exportProcessosToCSV(devedor) {
       const exequenteNome = proc.exequente?.nome || "Não informado";
       const exequente = `"${exequenteNome.replace(/"/g, '""')}"`;
       const tipo = getTipoParaExportacao(proc);
-      const status = proc.status || "Não informado";
-      const valor = (
-        proc.valorDaDivida ||
-        proc.valorAtual?.valor ||
-        0
-      ).toLocaleString("pt-BR");
+      const status = proc.status || "Ativo";
+      const valor = getValorDaDivida(proc).toLocaleString("pt-BR");
       const pilotoVinculado =
         proc.tipoProcesso === "apenso" &&
         !proc.problemaDeVinculo &&
@@ -892,11 +889,11 @@ async function exportProcessosToPDF(devedor) {
             },
           },
           getTipoParaExportacao(proc),
-          proc.status || "Não informado",
-          (proc.valorDaDivida || proc.valorAtual?.valor || 0).toLocaleString(
-            "pt-BR",
-            { style: "currency", currency: "BRL" }
-          ),
+          proc.status || "Ativo",
+          getValorDaDivida(proc).toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL",
+          }),
         ]);
       });
     }

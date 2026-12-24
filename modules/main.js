@@ -13,6 +13,7 @@ import {
   logoutButton,
   updateLastBackupTime,
   setupSidebarListener,
+  showToast,
 } from "./ui.js";
 import * as state from "./state.js";
 import {
@@ -258,11 +259,25 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
         searchInput.value = "";
         resultsContainer.style.display = "none";
         if (processo.isIncidente) {
-          const snapshot = await db
-            .collection("processos")
-            .where("numeroProcesso", "==", processo.numeroProcessoPrincipal)
-            .limit(1)
-            .get();
+          let snapshot;
+          try {
+            snapshot = await db
+              .collection("processos")
+              .where(
+                "numeroProcesso",
+                "==",
+                processo.numeroProcessoPrincipal || ""
+              )
+              .limit(1)
+              .get();
+          } catch (error) {
+            console.error("Erro ao buscar o processo principal:", error);
+            showToast(
+              "Não foi possível abrir o processo principal do incidente. Verifique a internet.",
+              "error"
+            );
+            return;
+          }
           if (!snapshot.empty) {
             navigateTo("processoDetail", { id: snapshot.docs[0].id });
           } else {

@@ -20,6 +20,7 @@ import {
   formatCurrency,
   loadImageAsBase64,
   escaparTexto,
+  getValorDaDivida,
 } from "./utils.js";
 
 /**
@@ -193,7 +194,7 @@ async function gerarRelatorioProcessos() {
 
     if (valorFiltro !== null && !isNaN(valorFiltro)) {
       processos = processos.filter((proc) => {
-        const valorProcesso = proc.valorAtual?.valor || proc.valorDivida || 0;
+        const valorProcesso = getValorDaDivida(proc);
         return condicaoValor === "maior"
           ? valorProcesso > valorFiltro
           : valorProcesso < valorFiltro;
@@ -220,7 +221,7 @@ function renderRelatorioProcessosResultados(processos) {
   }
   const total = processos.length;
   const valorTotal = processos.reduce(
-    (sum, proc) => sum + (proc.valorAtual?.valor || proc.valorDivida || 0),
+    (sum, proc) => sum + getValorDaDivida(proc),
     0
   );
 
@@ -278,7 +279,7 @@ function renderReportTableBody(processos) {
     const exequente = state.exequentesCache.find(
       (e) => e.id === proc.exequenteId
     );
-    const valor = proc.valorAtual?.valor || proc.valorDivida || 0;
+    const valor = getValorDaDivida(proc);
     bodyHTML += `<tr><td><a href="#" class="view-processo-link" data-id="${
       escaparTexto(proc.id)
     }">${escaparTexto(formatProcessoForDisplay(proc.numeroProcesso))}</a></td><td>${
@@ -333,8 +334,8 @@ function handleReportSort(event) {
         break;
       }
       case "valor": {
-        const valA = a.valorAtual?.valor || a.valorDivida || 0;
-        const valB = b.valorAtual?.valor || b.valorDivida || 0;
+        const valA = getValorDaDivida(a);
+        const valB = getValorDaDivida(b);
         comparison = valA - valB;
         break;
       }
@@ -649,28 +650,37 @@ async function gerarRelatorioIncidentes() {
         resultsContainer.innerHTML = `<p class="empty-list-message">Nenhum processo para este executado e exequente.</p>`;
         return;
       }
-      numerosProcessosFiltrados = processosSnapshot.docs.map(
-        (doc) => doc.data().numeroProcesso
-      );
+      // Sem repetidos: em blocos diferentes, eles duplicariam os incidentes.
+      numerosProcessosFiltrados = [
+        ...new Set(processosSnapshot.docs.map((doc) => doc.data().numeroProcesso)),
+      ];
     }
 
-    let incidentesQuery = db
+    const incidentesQuery = db
       .collection("incidentesProcessuais")
       .where("devedorId", "==", devedorId);
+    const consultas = [];
     if (numerosProcessosFiltrados) {
-      incidentesQuery = incidentesQuery.where(
-        "numeroProcessoPrincipal",
-        "in",
-        numerosProcessosFiltrados
-      );
+      // O Firebase aceita até 10 números por consulta.
+      for (let i = 0; i < numerosProcessosFiltrados.length; i += 10)
+        consultas.push(
+          incidentesQuery.where(
+            "numeroProcessoPrincipal",
+            "in",
+            numerosProcessosFiltrados.slice(i, i + 10)
+          )
+        );
+    } else {
+      consultas.push(incidentesQuery);
     }
-    const incidentesSnapshot = await incidentesQuery.get();
-    if (incidentesSnapshot.empty) {
+    const respostas = await Promise.all(consultas.map((c) => c.get()));
+    const documentos = respostas.flatMap((resposta) => resposta.docs);
+    if (documentos.length === 0) {
       resultsContainer.innerHTML = `<p class="empty-list-message">Nenhum incidente encontrado.</p>`;
       return;
     }
 
-    const incidentes = incidentesSnapshot.docs.map((doc) => ({
+    const incidentes = documentos.map((doc) => ({
       id: doc.id,
       ...doc.data(),
     }));
