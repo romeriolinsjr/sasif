@@ -14,6 +14,7 @@ import {
   getSafeDate,
   escaparTexto,
   tarefaValeNoMes,
+  getFaseDaInvestigacao,
 } from "./utils.js";
 import { navigateTo } from "./navigation.js";
 
@@ -47,8 +48,9 @@ export function setupDashboardWidgets() {
     .catch((error) => {
       tratarFalhaDeLeitura(error, "diligencias-widget-container");
     });
-  db.collection("audiencias")
-    .get()
+  // Usada em dois quadros: Próximas Audiências e Investigações Fiscais.
+  const leituraDasAudiencias = db.collection("audiencias").get();
+  leituraDasAudiencias
     .then((snapshot) => {
       const audienciasFuturas = snapshot.docs
         .map((doc) => ({ id: doc.id, ...doc.data() }))
@@ -66,7 +68,7 @@ export function setupDashboardWidgets() {
     .where("prazoRetorno", "!=", null) // 1. Mantemos a consulta original que sabemos que funciona.
     .orderBy("prazoRetorno", "asc")
     .get()
-    .then((snapshot) => {
+    .then(async (snapshot) => {
       const todasInvestigacoes = snapshot.docs.map((doc) => ({
         id: doc.id,
         ...doc.data(),
@@ -78,7 +80,15 @@ export function setupDashboardWidgets() {
       );
 
       // 3. Renderizamos o widget apenas com a lista já filtrada.
-      renderInvestigacoesWidget(investigacoesFiltradas.slice(0, 10));
+      // Se a leitura das audiências falhar, vale a fase gravada.
+      const audiencias = await leituraDasAudiencias.then(
+        (resposta) => resposta.docs.map((doc) => doc.data()),
+        () => []
+      );
+      renderInvestigacoesWidget(
+        investigacoesFiltradas.slice(0, 10),
+        audiencias
+      );
     })
     .catch((error) => {
       tratarFalhaDeLeitura(error, "investigacoes-widget-container");
@@ -195,7 +205,7 @@ function renderProximasDiligenciasWidget(diligencias) {
     });
 }
 
-function renderInvestigacoesWidget(investigacoes) {
+function renderInvestigacoesWidget(investigacoes, audiencias) {
   const container = document.getElementById("investigacoes-widget-container");
   if (!container) return;
   let contentHTML = "";
@@ -222,9 +232,7 @@ function renderInvestigacoesWidget(investigacoes) {
         prazoStatus = `Retorno em ${diffDays} dia(s)`;
         statusClass = "status-ok";
       }
-      const faseDisplay = item.isSuspended
-        ? "Suspenso"
-        : item.faseAtual || "Indefinida";
+      const faseDisplay = getFaseDaInvestigacao(item, audiencias);
       contentHTML += `
           <div class="analise-item" data-id="${
             escaparTexto(item.id)

@@ -355,3 +355,23 @@ export function tarefaValeNoMes(tarefa, mes) {
   const fim = getSafeDate(tarefa.recorrenciaTerminaEm);
   return !(fim && inicioDoMes > fim);
 }
+
+/**
+ * Fase da investigação para exibição. "Aguardando julgamento" não é gravada:
+ * depende da data da última audiência cadastrada.
+ * @param {object} investigacao - A investigação, com o "id".
+ * @param {Array<object>} audiencias - Audiências, desta e de outras investigações.
+ */
+export function getFaseDaInvestigacao(investigacao, audiencias) {
+  if (investigacao.isSuspended) return "Suspenso";
+  const fase = investigacao.faseAtual || "Indefinida";
+  if (fase !== "Aguardando audiência") return fase;
+  const datas = audiencias
+    .filter((aud) => aud.investigacaoId === investigacao.id)
+    .map((aud) => getSafeDate(aud.dataHora))
+    .filter(Boolean);
+  const agora = new Date();
+  return datas.length > 0 && datas.every((data) => data < agora)
+    ? "Aguardando julgamento"
+    : fase;
+}

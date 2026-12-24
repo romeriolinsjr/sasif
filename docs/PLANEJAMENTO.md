@@ -13,10 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 4: regras de negócio decididas
 
-### P18. Fase "Aguardando julgamento"
-**Decidido:** passada a data da audiência cadastrada, a fase muda sozinha de "Aguardando audiência" para **"Aguardando julgamento"**.
-**Atenção:** a fase é gravada ao salvar; esta mudança depende da data e deve ser calculada na exibição. Sem audiência cadastrada, a fase não muda. Havendo mais de uma, vale a última.
-
 ### P19. Prazo dos encaminhamentos
 **Decidido:** data opcional, com alerta.
 **Atenção:** manter os prazos já escritos em texto livre.
