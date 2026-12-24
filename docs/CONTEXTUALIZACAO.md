@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote e status ao desapensar e ao trocar o piloto).*
+*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto e início das tarefas).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -70,12 +70,13 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 
 ### 3.4 Tarefas do Mês (`tarefas.js`; coleção `diligenciasMensais`)
 - São pessoais: toda consulta filtra por `userId`. As regras do banco também exigem isso.
-- **Única:** aparece só no mês da data alvo. **Recorrente:** aparece todo mês, a partir do mês que estava na tela no cadastro (muda no P16).
+- **Única:** aparece só no mês da data alvo. **Recorrente:** aparece todo mês, a partir do mês da data alvo. Se o mês for passado, aparece como pendente desde ele. As cadastradas antes de 24/12/2026 mantêm o início que tinham (o mês que estava na tela).
 - Navegação limitada a 24 (vinte e quatro) meses, contado o mês atual.
 - Cada mês da recorrente tem cumprimento próprio, em `historicoCumprimentos` (chave `AAAA-MM`).
 - **Verificação opcional** (`requerVerificacao`): Pendente → Pendente de Verificação → Cumprido. Desfazer volta uma etapa.
-- Editar uma recorrente encerra a original no mês anterior ao exibido e cria outra. Excluir apaga todos os meses, com o histórico.
-- `criadoEm` **não é a data real do cadastro**: é o dia 1º do mês exibido na tela, usado como início da recorrência.
+- **Editar uma recorrente** encerra a original e cria outra, a partir do mês exibido ou, se for posterior, do mês da nova data alvo. A original vai até o mês anterior, para não haver mês sem tarefa nem com duas. Se a versão editada já estava encerrada e a nova data passar do fim dela, vale o mês exibido.
+- Excluir apaga todos os meses, com o histórico.
+- `criadoEm` **não é a data real do cadastro**: é o dia 1º do mês em que a tarefa começa a aparecer. `recorrenciaTerminaEm` é o fim da recorrência. A conferência dos dois fica só em `tarefaValeNoMes` (`utils.js`), usada nas Tarefas do Mês e no Dashboard.
 
 ### 3.5 Investigação Fiscal (`investigacaoFiscal.js`)
 - Três fases, cada uma marcada como Pendente, Sim (gravado como `feito`) ou Não Aplicável: **Decisão de Tutela, Designação de Audiência e Julgamento Final**.
@@ -285,7 +286,7 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 | Regra | Onde |
 |---|---|
 | Valor da dívida | `processos.js`, `relatorios.js`, `devedores.js` |
-| Data da tarefa recorrente | `tarefas.js`, `dashboard.js` |
+| Dia da tarefa recorrente em cada mês | `tarefas.js`, `dashboard.js` |
 | Prazos de análise | `utils.js`, textos e formulário de `devedores.js` |
 | Ordem dos processos | `processos.js`, `devedores.js` (exportações) |
 | Prazo da investigação | `utils.js`, `dashboard.js` |

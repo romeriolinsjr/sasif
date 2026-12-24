@@ -12,6 +12,7 @@ import {
   maskProcesso,
   getSafeDate,
   escaparTexto,
+  tarefaValeNoMes,
 } from "./utils.js";
 
 /**
@@ -170,6 +171,14 @@ function renderDiligenciaFormModal(diligencia = null) {
     );
 }
 
+/** Primeiro dia do mês da data. */
+const primeiroDiaDoMes = (data) =>
+  new Date(data.getFullYear(), data.getMonth(), 1);
+
+/** Mês e ano por extenso (ex.: "fevereiro de 2027"). */
+const mesPorExtenso = (data) =>
+  data.toLocaleString("pt-BR", { month: "long", year: "numeric" });
+
 /**
  * Salva a tarefa (nova ou editada) no banco de dados.
  */
@@ -209,22 +218,37 @@ async function handleSaveDiligencia(
   }
 
   const modal = document.querySelector(".modal-content");
-  const mesDeReferencia = new Date(modal.dataset.mesReferencia);
+  const mesDaTela = primeiroDiaDoMes(new Date(modal.dataset.mesReferencia));
+  const mesDaDataAlvo = primeiroDiaDoMes(dataAlvo);
 
   // Lógica para editar tarefa recorrente (bifurcação)
   if (diligenciaId && diligenciaOriginal && diligenciaOriginal.isRecorrente) {
-    if (
-      confirm(
-        "Você está editando uma tarefa recorrente. As alterações serão aplicadas a partir deste mês, preservando o histórico anterior. Deseja continuar?"
-      )
-    ) {
+    // A nova versão vale a partir do mês da tela ou, se for posterior, do mês
+    // da data alvo. A antiga vai até o mês anterior, para não haver mês sem
+    // tarefa nem com duas.
+    const fimDaOriginal = getSafeDate(diligenciaOriginal.recorrenciaTerminaEm);
+    const comecaNaDataAlvo =
+      isRecorrente &&
+      mesDaDataAlvo > mesDaTela &&
+      !(fimDaOriginal && mesDaDataAlvo > fimDaOriginal);
+    const inicioDaMudanca = comecaNaDataAlvo ? mesDaDataAlvo : mesDaTela;
+    const mensagem = isRecorrente
+      ? `Você está editando uma tarefa recorrente. As alterações serão aplicadas a partir de ${mesPorExtenso(
+          inicioDaMudanca
+        )}, preservando o histórico anterior. Deseja continuar?`
+      : `Você está transformando uma tarefa recorrente em única. Ela deixará de se repetir a partir de ${mesPorExtenso(
+          inicioDaMudanca
+        )}, preservando o histórico anterior, e a tarefa única ficará em ${mesPorExtenso(
+          mesDaDataAlvo
+        )}. Deseja continuar?`;
+    if (confirm(mensagem)) {
       const batch = db.batch();
       const originalTaskRef = db
         .collection("diligenciasMensais")
         .doc(diligenciaId);
       const dataTermino = new Date(
-        mesDeReferencia.getFullYear(),
-        mesDeReferencia.getMonth(),
+        inicioDaMudanca.getFullYear(),
+        inicioDaMudanca.getMonth(),
         0
       );
       batch.update(originalTaskRef, {
@@ -245,9 +269,11 @@ async function handleSaveDiligencia(
         userId: auth.currentUser.uid,
         historicoCumprimentos: {},
         criadoEm: firebase.firestore.Timestamp.fromDate(
-          new Date(mesDeReferencia.getFullYear(), mesDeReferencia.getMonth(), 1)
+          isRecorrente ? inicioDaMudanca : mesDaDataAlvo
         ),
       };
+      // O fim da recorrência esconderia a tarefa única de um mês posterior.
+      if (!isRecorrente) delete novaTarefaData.recorrenciaTerminaEm;
       batch.set(newTaskRef, novaTarefaData);
 
       try {
@@ -270,16 +296,30 @@ async function handleSaveDiligencia(
     processoVinculado: processoVinculado || null,
     descricao,
     userId: auth.currentUser.uid,
+    // Não é a data do cadastro: é o mês em que a tarefa começa a aparecer.
+    criadoEm: firebase.firestore.Timestamp.fromDate(mesDaDataAlvo),
   };
+
+  // Avisa quando a tarefa não aparece no mês que está na tela.
+  const foraDaTela = isRecorrente
+    ? mesDaDataAlvo > mesDaTela
+    : mesDaDataAlvo.getTime() !== mesDaTela.getTime();
+  const avisoDoMes = foraDaTela
+    ? ` Ela aparecerá ${isRecorrente ? "a partir de" : "em"} ${mesPorExtenso(
+        mesDaDataAlvo
+      )}.`
+    : "";
 
   if (diligenciaId) {
     // Editando
+    if (diligenciaOriginal?.recorrenciaTerminaEm)
+      data.recorrenciaTerminaEm = firebase.firestore.FieldValue.delete();
     data.atualizadoEm = firebase.firestore.FieldValue.serverTimestamp();
     db.collection("diligenciasMensais")
       .doc(diligenciaId)
       .update(data)
       .then(() => {
-        showToast(`Tarefa atualizada com sucesso!`);
+        showToast(`Tarefa atualizada com sucesso!${avisoDoMes}`);
         document.body.removeChild(document.querySelector(".modal-overlay"));
       })
       .catch(
@@ -289,14 +329,10 @@ async function handleSaveDiligencia(
   } else {
     // Criando
     data.historicoCumprimentos = {};
-    const mesDeCriacao = state.currentTasksPageDate;
-    data.criadoEm = firebase.firestore.Timestamp.fromDate(
-      new Date(mesDeCriacao.getFullYear(), mesDeCriacao.getMonth(), 1)
-    );
     db.collection("diligenciasMensais")
       .add(data)
       .then(() => {
-        showToast(`Tarefa salva com sucesso!`);
+        showToast(`Tarefa salva com sucesso!${avisoDoMes}`);
         document.body.removeChild(document.querySelector(".modal-overlay"));
       })
       .catch(
@@ -342,20 +378,12 @@ function renderDiligenciasList(diligencias, date) {
   const anoMesSelecionado = `${date.getFullYear()}-${String(
     date.getMonth() + 1
   ).padStart(2, "0")}`;
-  const inicioDoMesVisivel = new Date(date.getFullYear(), date.getMonth(), 1);
 
   const tarefasDoMes = diligencias.filter((item) => {
     // ... (o código de filtragem original permanece o mesmo) ...
     const dataAlvoObj = getSafeDate(item.dataAlvo);
-    const criadoEmObj = getSafeDate(item.criadoEm);
-    const recorrenciaTerminaEmObj = getSafeDate(item.recorrenciaTerminaEm);
     if (!dataAlvoObj) return false;
-    const inicioDaVigencia = criadoEmObj
-      ? new Date(criadoEmObj.getFullYear(), criadoEmObj.getMonth(), 1)
-      : new Date(1970, 0, 1);
-    if (inicioDoMesVisivel < inicioDaVigencia) return false;
-    if (recorrenciaTerminaEmObj && inicioDoMesVisivel > recorrenciaTerminaEmObj)
-      return false;
+    if (!tarefaValeNoMes(item, date)) return false;
     if (item.isRecorrente) return true;
     return (
       dataAlvoObj.getFullYear() === date.getFullYear() &&

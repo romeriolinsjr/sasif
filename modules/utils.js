@@ -337,3 +337,21 @@ export function getProblemaDeVinculo(processo, processosDoDevedor) {
   );
   return temPiloto ? "" : "sem piloto válido";
 }
+
+/**
+ * Diz se uma tarefa vale no mês indicado, conforme o início ("criadoEm") e o
+ * fim da recorrência. Não confere a data alvo da tarefa única.
+ * @param {object} tarefa - A tarefa, como está no banco.
+ * @param {Date} mes - Qualquer dia do mês a conferir.
+ */
+export function tarefaValeNoMes(tarefa, mes) {
+  const inicioDoMes = new Date(mes.getFullYear(), mes.getMonth(), 1);
+  const inicio = getSafeDate(tarefa.criadoEm);
+  if (
+    inicio &&
+    inicioDoMes < new Date(inicio.getFullYear(), inicio.getMonth(), 1)
+  )
+    return false;
+  const fim = getSafeDate(tarefa.recorrenciaTerminaEm);
+  return !(fim && inicioDoMes > fim);
+}
