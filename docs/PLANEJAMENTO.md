@@ -13,13 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 5: outros erros
 
-### P22. Tarefas e datas
-- Recorrente do dia 29, 30 ou 31, em mês mais curto, passa para o mês seguinte no Dashboard e aparece como "31/02" na lista. Sugestão: usar o último dia do mês.
-- Recorrente atrasada some do Dashboard na virada do mês. Some também nos últimos dias do mês, se vencer de novo nos primeiros dias do seguinte: o quadro mostra só a próxima data.
-- Tarefa "Pendente de Verificação" não aparece no Dashboard.
-- Editar uma recorrente zera o cumprimento do mês atual.
-- "Cumprido em" mostra o dia seguinte quando o registro é feito após as 21h.
-
 ### P23. Exportações, relatórios e busca
 - CSV e PDF mostram valor zero em processos com o campo antigo: `devedores.js` procura `valorDaDivida`, que não existe; o correto é `valorDivida`.
 - Relatório de incidentes filtrado por exequente falha com mais de 10 processos.
