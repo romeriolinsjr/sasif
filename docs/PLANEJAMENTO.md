@@ -1,6 +1,6 @@
 # SASIF: planejamento
 
-*Iniciado em 21/12/2026. Atualizado em 23/12/2026.*
+*Iniciado em 21/12/2026. Atualizado em 24/12/2026.*
 
 **Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade.
 
@@ -12,13 +12,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 ---
 
 ## Etapa 4: regras de negócio decididas
-
-### P15. Status ao desapensar e ao trocar o piloto
-**Decidido:**
-- **desapensar:** o processo passa a autônomo e **Ativo**;
-- **trocar o piloto:** o antigo passa a apenso e **Baixado**, salvo se estiver **Extinto**, caso em que continua Extinto.
-
-**A alinhar:** se a mudança de um apenso já salvo para autônomo, feita pela edição, segue a regra de desapensar. Hoje, o status não muda.
 
 ### P16. Início da tarefa recorrente
 **Decidido:** a tarefa começa no **mês da data alvo**.
