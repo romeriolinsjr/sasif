@@ -15,8 +15,10 @@ import {
   escaparTexto,
   tarefaValeNoMes,
   getFaseDaInvestigacao,
+  getDataLimiteInfo,
 } from "./utils.js";
 import { navigateTo } from "./navigation.js";
+import { getNomesDosResponsaveis } from "./demandasEstruturais.js";
 
 export function renderDashboard() {
   pageTitle.textContent = "Dashboard";
@@ -27,6 +29,7 @@ export function renderDashboard() {
             <div id="analises-widget-container"></div>
             <div id="investigacoes-widget-container"></div> 
             <div id="audiencias-widget-container"></div>
+            <div id="encaminhamentos-widget-container"></div>
         </div>
     `;
   setupDashboardWidgets();
@@ -92,6 +95,16 @@ export function setupDashboardWidgets() {
     })
     .catch((error) => {
       tratarFalhaDeLeitura(error, "investigacoes-widget-container");
+    });
+  db.collection("demandasEstruturais")
+    .get()
+    .then((snapshot) => {
+      renderEncaminhamentosWidget(
+        snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+      );
+    })
+    .catch((error) => {
+      tratarFalhaDeLeitura(error, "encaminhamentos-widget-container");
     });
   renderAnalisePendenteWidget(state.devedoresCache);
 }
@@ -363,5 +376,68 @@ function renderAnalisePendenteWidget(devedores) {
     .querySelector(".widget-card")
     ?.addEventListener("click", (event) => {
       if (event.target.closest(".analise-item")) navigateTo("grandesDevedores");
+    });
+}
+
+/** Encaminhamentos pendentes das demandas, vencidos ou perto de vencer. */
+function renderEncaminhamentosWidget(demandas) {
+  const container = document.getElementById("encaminhamentos-widget-container");
+  if (!container) return;
+  const itens = demandas
+    .flatMap((demanda) =>
+      (demanda.atosDeAudiencia || [])
+        .flatMap((ato) => ato.encaminhamentos || [])
+        .map((enc) => ({ demanda, enc, limite: getDataLimiteInfo(enc) }))
+    )
+    .filter(({ limite }) => limite?.alerta)
+    .sort((a, b) => a.enc.dataLimite.localeCompare(b.enc.dataLimite));
+  const contentHTML =
+    itens
+      .map(({ demanda, enc, limite }) => {
+        const devedor = state.devedoresCache.find(
+          (d) => d.id === demanda.devedorId
+        );
+        return `
+          <div class="analise-item" data-id="${escaparTexto(
+            demanda.id
+          )}" data-devedor-id="${escaparTexto(
+          demanda.devedorId
+        )}" title="Ir para os encaminhamentos da demanda">
+              <div class="analise-item-devedor"><span class="status-dot ${
+                limite.statusClass
+              }" style="margin-right: 10px;"></span>${
+          escaparTexto(devedor?.razaoSocial) || "Devedor não encontrado"
+        }</div>
+              <div class="analise-item-detalhes">
+                  <strong>Responsável:</strong> ${escaparTexto(
+                    getNomesDosResponsaveis(demanda, enc)
+                  )} <br>
+                  <strong>Descrição:</strong> ${escaparTexto(enc.descricao)} <br>
+                  <strong>Prazo:</strong> ${limite.data} (${limite.alerta})
+              </div>
+          </div>`;
+      })
+      .join("") ||
+    '<p class="empty-list-message">Nenhum encaminhamento vencido ou perto de vencer.</p>';
+  container.innerHTML = `
+    <div class="widget-card">
+        <div class="widget-header">
+            <svg class="widget-icon" viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+            <h3>Encaminhamentos</h3>
+        </div>
+        <div class="widget-content">
+            ${contentHTML}
+        </div>
+    </div>`;
+  container
+    .querySelector(".widget-card")
+    .addEventListener("click", (event) => {
+      const item = event.target.closest(".analise-item");
+      if (item)
+        navigateTo("demandaEstruturalDetail", {
+          id: item.dataset.id,
+          devedorId: item.dataset.devedorId,
+          aba: "encaminhamentos",
+        });
     });
 }

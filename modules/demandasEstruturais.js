@@ -21,6 +21,7 @@ import {
   getSafeDate,
   escaparTexto,
   hrefDoAnexo,
+  getDataLimiteInfo,
 } from "./utils.js";
 import {
   apagarArquivo,
@@ -241,8 +242,24 @@ async function handleDeleteDemanda(demandaId) {
 // ==================================================================
 // PÁGINA DE DETALHES (LAYOUT DE ABAS)
 // ==================================================================
-export function renderDemandaEstruturalDetailPage(demandaId, devedorId) {
+/**
+ * @param {string} [aba] - Aba a abrir, para quem vem de outra página. Sem ela,
+ * continuam a aba e o modo de edição em uso.
+ */
+export function renderDemandaEstruturalDetailPage(demandaId, devedorId, aba) {
   activeDemandaState = { ...activeDemandaState, demandaId, devedorId };
+  if (aba) {
+    activeDemandaState = {
+      ...activeDemandaState,
+      activeTab: aba,
+      activeEixoId: null,
+      isEditingAtores: false,
+      isEditingEixos: false,
+      isEditingEventos: false,
+      isEditingEncaminhamentos: false,
+      isEditingDemandas: false,
+    };
+  }
   ligarDemandasEstruturais();
   const devedor = devedoresCache.find((d) => d.id === devedorId);
   pageTitle.textContent = "Demandas Estruturais";
@@ -512,6 +529,34 @@ function getNomeDoAtor(ator) {
   return ator.exclusao ? `${ator.nome} (excluído)` : ator.nome;
 }
 
+/** Nomes dos responsáveis pelo encaminhamento, com a pessoa, se houver. */
+export function getNomesDosResponsaveis(demanda, enc) {
+  const ids = Array.isArray(enc.entidadeIds)
+    ? enc.entidadeIds
+    : [enc.entidadeId];
+  const nomes = (demanda.atores || [])
+    .filter((ator) => ids.includes(ator.id))
+    .map(getNomeDoAtor);
+  return `${nomes.join(", ") || "Ninguém designado"}${
+    enc.pessoa ? ` (${enc.pessoa})` : ""
+  }`;
+}
+
+/** Conteúdo da coluna "Prazo": o texto, a data-limite e o alerta. */
+function montarPrazoHTML(enc) {
+  const linhas = [];
+  if (enc.prazo) linhas.push(escaparTexto(enc.prazo));
+  const limite = getDataLimiteInfo(enc);
+  if (limite) {
+    linhas.push(`Até ${limite.data}`);
+    if (limite.alerta)
+      linhas.push(
+        `<span style="font-size: 13px;"><span class="status-dot ${limite.statusClass}"></span><strong>${limite.alerta}</strong></span>`
+      );
+  }
+  return linhas.join("<br>");
+}
+
 /**
  * Abre a janela de exclusão. O ator que saiu da demanda é marcado, para
  * preservar o histórico; só o que nenhum encaminhamento cita pode ser apagado.
@@ -766,7 +811,7 @@ function renderEixosUI(demanda) {
                         <td><strong>${escaparTexto(responsaveisDisplay)}</strong><br><span style="font-size:13px; color:#555;">${
               escaparTexto(enc.descricao)
             }</span>${comentarioHTML}</td>
-                        <td>${escaparTexto(enc.prazo)}</td>
+                        <td>${montarPrazoHTML(enc)}</td>
                         <td>${escaparTexto(origemTexto)}</td>
                         ${actionsCell}
                       </tr>`;
@@ -1376,7 +1421,7 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
                       <td><strong>${escaparTexto(responsaveisDisplay)}</strong><br><span style="font-size:13px; color:#555;">${
         escaparTexto(enc.descricao)
       }</span>${comentarioHTML}</td>
-                      <td>${escaparTexto(enc.prazo)}</td>
+                      <td>${montarPrazoHTML(enc)}</td>
                       ${actionsCell}
                     </tr>`;
     })
@@ -1587,7 +1632,11 @@ function renderEncaminhamentoModal(atoId, encaminhamento = null) {
     }"></div>
     <div class="form-group"><label for="enc-prazo">Prazo</label><input type="text" id="enc-prazo" class="form-input" value="${
       escaparTexto(encaminhamento?.prazo || "")
+    }" placeholder="Ex.: 30 dias após a intimação"></div>
+    <div class="form-group"><label for="enc-data-limite">Data-limite</label><input type="date" id="enc-data-limite" class="form-input" value="${
+      escaparTexto(encaminhamento?.dataLimite || "")
     }"></div>
+    <p style="margin-bottom: 16px; font-size: 14px; color: #555;">Preencha o prazo, a data-limite ou ambos. Só a data-limite gera alerta de vencimento.</p>
     <div class="form-group"><label for="enc-descricao">Descrição</label><textarea id="enc-descricao" class="form-input" rows="4">${
       escaparTexto(encaminhamento?.descricao || "")
     }</textarea></div>
@@ -1610,14 +1659,22 @@ async function handleSaveEncaminhamento(atoId, encId = null) {
   const entidadeIds = Array.from(selectedOptions).map((option) => option.value);
   const pessoa = document.getElementById("enc-pessoa").value.trim();
   const prazo = document.getElementById("enc-prazo").value.trim();
+  const campoDataLimite = document.getElementById("enc-data-limite");
+  const dataLimite = campoDataLimite.value || null;
   const descricao = document.getElementById("enc-descricao").value.trim();
 
   const eixoSelect = document.getElementById("enc-eixo");
   const eixoId = eixoSelect ? eixoSelect.value : null;
 
-  if (entidadeIds.length === 0 || !prazo || !descricao) {
+  // Data digitada pela metade, que o navegador lê como vazia.
+  if (campoDataLimite.validity.badInput) {
     document.getElementById("error-message").textContent =
-      "Selecione ao menos uma Entidade, e preencha Prazo e Descrição.";
+      "Data-limite inválida.";
+    return;
+  }
+  if (entidadeIds.length === 0 || (!prazo && !dataLimite) || !descricao) {
+    document.getElementById("error-message").textContent =
+      "Selecione ao menos uma Entidade, e preencha a Descrição e o Prazo ou a Data-limite.";
     return;
   }
 
@@ -1637,6 +1694,7 @@ async function handleSaveEncaminhamento(atoId, encId = null) {
           entidadeIds,
           pessoa,
           prazo,
+          dataLimite,
           descricao,
           eixoId: eixoId || null,
         };
@@ -1651,6 +1709,7 @@ async function handleSaveEncaminhamento(atoId, encId = null) {
       entidadeIds,
       pessoa,
       prazo,
+      dataLimite,
       descricao,
       status: "pendente",
       eixoId: eixoId || null,
