@@ -227,7 +227,7 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
 
   const allProcessos = [
     ...processos,
-    ...cdas,
+    ...cdas.map((processo) => ({ ...processo, achadoPelaCda: true })),
     ...incidentes.map((inc) => ({
       ...inc,
       numeroProcesso: inc.numeroIncidente,
@@ -254,7 +254,11 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
           : ""
       }</span><span class="search-result-subtitle">Devedor: ${
         devedor ? escaparTexto(devedor.razaoSocial) : "N/A"
-      }</span>`;
+      }</span>${
+        processo.achadoPelaCda
+          ? '<span class="search-result-subtitle">Encontrado pela CDA</span>'
+          : ""
+      }`;
       item.addEventListener("click", async () => {
         searchInput.value = "";
         resultsContainer.style.display = "none";
