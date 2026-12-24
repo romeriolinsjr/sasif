@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas e reabertura da investigação arquivada).*
+*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada e fase "Aguardando julgamento").*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -80,8 +80,10 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 
 ### 3.5 Investigação Fiscal (`investigacaoFiscal.js`)
 - Três fases, cada uma marcada como Pendente, Sim (gravado como `feito`) ou Não Aplicável: **Decisão de Tutela, Designação de Audiência e Julgamento Final**.
-- Atenção: `audiencia: feito` significa audiência **designada**, e não realizada. Por isso a fase exibida em seguida é "Aguardando audiência" (muda no P18).
-- A fase atual é calculada ao salvar, pela etapa mais avançada: Ajuizado → Decisão de tutela → Aguardando audiência → Julgado.
+- Atenção: `audiencia: feito` significa audiência **designada**, e não realizada. Por isso a fase gravada em seguida é "Aguardando audiência".
+- A fase gravada (`faseAtual`) é calculada ao salvar, pela etapa mais avançada: Ajuizado → Decisão de tutela → Aguardando audiência → Julgado.
+- **"Aguardando julgamento"** não é gravada: é exibida no lugar de "Aguardando audiência" quando a última audiência cadastrada já passou (dia e hora). Sem audiência cadastrada, a fase não muda. Para exibir a fase, usar sempre `getFaseDaInvestigacao` (`utils.js`), que também trata a suspensão.
+- O app não sabe se a audiência ocorreu. Se foi cancelada ou adiada, é preciso excluí-la ou cadastrar a nova data.
 - "Previsão da próxima conclusão" (`prazoRetorno`) é preenchida à mão. **Não há prazo automático** para julgar depois da audiência.
 - Arquivar apaga o prazo de retorno.
 - **Reabrir** (nos detalhes da arquivada): volta às ativas com fases, audiências e suspensão mantidas. A nova previsão é opcional; sem ela, a investigação não aparece no Dashboard. A arquivada como Julgada volta como Julgada, e a janela avisa: a fase não muda sozinha, porque depende do motivo da reabertura.
