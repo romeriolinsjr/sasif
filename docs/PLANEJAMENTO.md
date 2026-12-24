@@ -13,13 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 5: outros erros
 
-### P23. Exportações, relatórios e busca
-- CSV e PDF mostram valor zero em processos com o campo antigo: `devedores.js` procura `valorDaDivida`, que não existe; o correto é `valorDivida`.
-- Relatório de incidentes filtrado por exequente falha com mais de 10 processos.
-- Processos importados não são encontrados pela CDA, porque falta `cdasNormalizadas`.
-- Clicar, na busca, em incidente cujo processo não existe gera erro sem mensagem.
-- Incidentes antigos aparecem com status diferente na página do processo.
-
 ### P24. Conferência com o PJe 2.x
 **Problema a resolver:** lembrar de registrar no SASIF o que muda no PJe: processos ajuizados, apensados, desapensados, suspensos e extintos.
 
@@ -40,7 +33,6 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 - O SASIF não tem conexão com o PJe nem tela de comparação. O método já foi testado e funcionou.
 - **O que o SASIF precisa oferecer:** uma exportação única, com os processos de todos os devedores: devedor, número, exequente, tipo, status, valor, data do cálculo e piloto.
 - A correção é feita pelo usuário, nas telas normais do SASIF.
-- **Depende do P23**, na parte do CSV: processos com o campo antigo saem com valor zero. Corrigir antes ou junto.
 - O piloto deve vir do vínculo gravado, e não da posição na lista; apenso sem piloto válido e tipo inválido saem com indicação.
 - Processo com o campo antigo não tem data do cálculo: a coluna fica vazia. As datas anteriores a 22/12/2026 podem estar trocadas (ver P35).
 
@@ -82,6 +74,14 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 **Hoje:** na aba Eixos, o encaminhamento gravado no formato antigo (`entidadeId`, um só responsável) aparece sem o nome do responsável. Na aba Encaminhamentos, aparece certo.
 **Onde:** `demandasEstruturais.js` (`renderEixosUI`). A função `getNomesDosResponsaveis`, usada no Dashboard, já lê os dois formatos e pode servir às duas abas.
 
+### P40. Filtro de status "Ativo" nos Relatórios
+**Hoje:** o filtro "Ativo" não traz os processos antigos sem `status`, embora o app os exiba como Ativos nas outras telas.
+**Onde:** `relatorios.js` (`gerarRelatorioProcessos`). O banco não consulta campo ausente; é preciso filtrar depois da leitura.
+
+### P41. Retirar o botão "Completar CDAs para a Busca"
+**Quando:** depois que o usuário o usar no banco real.
+**Onde:** `configuracoes.js` (o cartão, `completarCdas` e `listarProcessosSemCdasNormalizadas`). Manter `getCdasNormalizadas`, que o cadastro de processos usa.
+
 ### P37. Limpeza das sobras de exclusões antigas
 **Hoje:** as exclusões feitas antes de 23/12/2026 deixaram no banco registros sem dono, que não aparecem nas telas, salvo as audiências, que continuam no Dashboard. Também podem ter ficado arquivos no Storage.
 **Objetivo:** ferramenta em Configurações, só para administrador, que liste as sobras (corresponsáveis, constrições, audiências, anexos com os arquivos, incidentes e histórico de valores de processos inexistentes; audiências de investigações inexistentes; e demandas de devedores inexistentes) e as apague depois da conferência do usuário.
@@ -105,6 +105,7 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 ## Conferências do usuário nos dados reais
 
 - Audiências de processo editadas antes da correção de 22/12/2026: o horário pode estar adiantado em 3, 6 ou 9 horas e, por isso, cair no dia seguinte.
-- Processos com valor zero nas exportações (P23).
+- Processos que continuam com valor zero nas exportações: são os que estão sem valor informado.
+- Completar as CDAs no banco real, depois de um backup: Configurações → Gerenciamento de Dados → "Completar CDAs para a Busca". Ao terminar, avisar, para o P41.
 - Devedores com a faixa "Processos a corrigir" no topo da lista de processos.
 - Processos com o mesmo número em mais de um devedor (P24).

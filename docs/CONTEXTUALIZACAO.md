@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos e correções nas datas e nos atrasos das tarefas).*
+*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas e correções nas exportações, no relatório de incidentes e na busca).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -54,7 +54,7 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 ### 3.2 Valor da dívida
 - O valor vigente fica em `valorAtual` (`valor` e `data` do cálculo). As atualizações ficam em `historicoValores`. A data do cálculo não é exibida na tela (ver P35).
 - **Botão "Atualizar":** o usuário informa o valor e a data do cálculo. **Edição do processo:** se o valor mudar, grava a data do dia e registra no histórico; se não mudar, não toca no valor nem na data.
-- `valorDivida` é o **formato antigo**: o app lê, mas não grava mais.
+- `valorDivida` é o **formato antigo**: o app lê, mas não grava mais. Para obter o valor, usar sempre `getValorDaDivida` (`utils.js`).
 - **Soma do devedor** ("Valor Total (Gerencial)"): os **extintos** não entram no valor nem na quantidade; o quadro informa à parte quantos são. Exequente só com extintos não aparece no quadro. Baixados **devem** entrar, porque os apensos são baixados e a dívida continua sendo cobrada no piloto; continuam somados mesmo que o piloto esteja extinto.
 - **Total da tela Relatórios:** soma tudo o que o filtro trouxe, inclusive extintos, para corresponder às linhas listadas. Por isso, pode ser maior que o da página do devedor.
 
@@ -103,7 +103,8 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 
 ### 3.7 Importação em lote (retirada)
 - Retirada em 23/12/2026, porque servia a planilhas do PJe 1.x. O card continua em Configurações, inativo, com a indicação "Em reformulação". O que a substituirá está no P24.
-- Os processos novos são cadastrados um a um. Os já importados são lidos como os demais, mas podem não ter `cdasNormalizadas` (ver P23) e guardar um vínculo antigo em `processoPilotoId` (ver seção 10).
+- **"Completar CDAs para a Busca"** (Gerenciamento de Dados, só administrador): preenche `cdasNormalizadas` nos processos que têm CDA no texto, sem alterar outro campo. É temporário (ver P41).
+- Os processos novos são cadastrados um a um. Os já importados são lidos como os demais, mas podem não ter `cdasNormalizadas`, sem o que a busca pela CDA não os encontra, e guardar um vínculo antigo em `processoPilotoId` (ver seção 10).
 
 ### 3.8 Exclusões (`exclusoes.js`)
 - A confirmação mostra as quantidades. A ordem não deve mudar: arquivos, registros vinculados e, por último, o principal. Se algo falhar, o principal continua na tela, e basta repetir.
@@ -137,7 +138,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **Restauração:** o "x" aciona o primeiro botão da janela, que deve ser o de cancelar ou o único.
 - Os formulários de página inteira (devedor, processo, exequente e motivo) não são janelas e não avisam ao sair.
 
-**Busca global** (a partir de três caracteres): razão social e nome fantasia (qualquer trecho), número de processo e de incidente (pelo início) e CDA (número completo). Não procura CNPJ, corresponsável nem Investigação Fiscal.
+**Busca global** (a partir de três caracteres): razão social e nome fantasia (qualquer trecho), número de processo e de incidente (pelo início) e CDA (número completo, com a indicação "Encontrado pela CDA"). As CDAs são separadas por vírgula, ponto e vírgula ou linha (`getCdasNormalizadas`, em `utils.js`). Não procura CNPJ, corresponsável nem Investigação Fiscal.
 
 ## 5. Dados
 
@@ -160,7 +161,7 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 | `demandasEstruturais` | `devedorId`, `descricaoGeral`, `eixos[]`, `atores[]` (com `exclusao`, se houver: `data` em **texto** AAAA-MM-DD e `motivo`), `eventos[]`, `atosDeAudiencia[].encaminhamentos[]` (com `dataLimite`, se houver, em **texto** AAAA-MM-DD) |
 | `usuarios` | O documento tem como nome o UID da conta; campo `perfil` |
 
-**Formatos antigos ainda lidos:** datas como objeto com `seconds` e `nanoseconds` (backups anteriores a 22/12/2026 e dados restaurados deles), `valorDivida` (processos), `entidadeId` (encaminhamentos; hoje `entidadeIds[]`), incidentes com status "Em Andamento" ou "Concluído" (hoje Ativo ou Inativo) e processos sem `status`.
+**Formatos antigos ainda lidos:** datas como objeto com `seconds` e `nanoseconds` (backups anteriores a 22/12/2026 e dados restaurados deles), `valorDivida` (processos), `entidadeId` (encaminhamentos; hoje `entidadeIds[]`), incidentes com status "Em Andamento" ou "Concluído" (hoje Ativo ou Inativo; usar `getStatusDoIncidente`, em `utils.js`) e processos sem `status`.
 
 **Storage:** `anexos/{processoId}/...` e `demandas/{demandaId}/eventos/...`.
 
@@ -292,11 +293,9 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 
 | Regra | Onde |
 |---|---|
-| Valor da dívida | `processos.js`, `relatorios.js`, `devedores.js` |
 | Prazos de análise | `utils.js`, textos e formulário de `devedores.js` |
 | Ordem dos processos | `processos.js`, `devedores.js` (exportações) |
 | Prazo da investigação | `utils.js`, `dashboard.js` |
-| Status do incidente | `configuracoes.js`, `processos.js` |
 | Lista de encaminhamentos | `demandasEstruturais.js` (abas Encaminhamentos e Eixos) |
 
 ## 12. Registro de decisões
