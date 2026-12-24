@@ -85,7 +85,7 @@ Quem salva por último apaga a alteração da outra pessoa, porque as listas sã
 **A alinhar:** impedir nomes repetidos no cadastro de atores ou mostrar todos na lista.
 **Onde:** `demandasEstruturais.js` (`renderEncaminhamentoModal`).
 
-### P38. Responsável ausente na aba Eixos
+### P39. Responsável ausente na aba Eixos
 **Hoje:** na aba Eixos, o encaminhamento gravado no formato antigo (`entidadeId`, um só responsável) aparece sem o nome do responsável. Na aba Encaminhamentos, aparece certo.
 **Onde:** `demandasEstruturais.js` (`renderEixosUI`). A função `getNomesDosResponsaveis`, usada no Dashboard, já lê os dois formatos e pode servir às duas abas.
 
