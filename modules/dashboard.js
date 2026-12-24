@@ -13,6 +13,7 @@ import {
   formatProcessoForDisplay,
   getSafeDate,
   escaparTexto,
+  tarefaValeNoMes,
 } from "./utils.js";
 import { navigateTo } from "./navigation.js";
 
@@ -106,31 +107,12 @@ function renderProximasDiligenciasWidget(diligencias) {
         ocorrenciasParaExibir.push({ ...tarefa, dataRelevante: dataAlvoObj });
       return;
     }
-    const hojePrimeiroDiaDoMes = new Date(
-      hoje.getFullYear(),
-      hoje.getMonth(),
-      1
-    );
-    const criadoEmObj = getSafeDate(tarefa.criadoEm);
-    if (criadoEmObj) {
-      const inicioDaVigencia = new Date(
-        criadoEmObj.getFullYear(),
-        criadoEmObj.getMonth(),
-        1
-      );
-      if (hojePrimeiroDiaDoMes < inicioDaVigencia) return;
-    }
-    const recorrenciaTerminaEmObj = getSafeDate(tarefa.recorrenciaTerminaEm);
-    if (
-      recorrenciaTerminaEmObj &&
-      hojePrimeiroDiaDoMes > recorrenciaTerminaEmObj
-    )
-      return;
     const diaAlvo = dataAlvoObj.getUTCDate();
     const anoMesAtual = `${hoje.getFullYear()}-${String(
       hoje.getMonth() + 1
     ).padStart(2, "0")}`;
     if (
+      tarefaValeNoMes(tarefa, hoje) &&
       !(
         tarefa.historicoCumprimentos &&
         tarefa.historicoCumprimentos[anoMesAtual]
@@ -152,6 +134,7 @@ function renderProximasDiligenciasWidget(diligencias) {
       proximoMesDate.getMonth() + 1
     ).padStart(2, "0")}`;
     if (
+      tarefaValeNoMes(tarefa, proximoMesDate) &&
       !(
         tarefa.historicoCumprimentos &&
         tarefa.historicoCumprimentos[anoMesProximo]
