@@ -452,22 +452,37 @@ export async function renderProcessoForm(devedorId, processo = null) {
     }
   }
 
-  // Status que o app trocou por "Baixado"; null se não houve troca automática.
-  let statusAntesDoApenso = null;
+  const eraApensoAoAbrir = tipoProcessoSelect.value === "apenso";
+  let estaComoApenso = eraApensoAoAbrir;
+  let usuarioMudouStatus = false;
+  // Status anterior à troca automática; null se não houve troca.
+  let statusAntesDaTroca = null;
 
   /**
    * Ao escolher "Apenso", o status passa a "Baixado", salvo se for "Extinto".
-   * Se o usuário desistir do apenso, volta ao que era.
+   * Ao tirar de "Apenso" um processo já salvo assim, vale a regra de desapensar.
+   * Se o usuário desistir da troca de tipo, o status volta ao que era.
    */
   function ajustarStatusAoTipo() {
-    if (tipoProcessoSelect.value === "apenso") {
-      if (["Baixado", "Extinto"].includes(statusSelect.value)) return;
-      statusAntesDoApenso = statusSelect.value;
-      statusSelect.value = "Baixado";
-    } else if (statusAntesDoApenso !== null) {
-      statusSelect.value = statusAntesDoApenso;
-      statusAntesDoApenso = null;
+    const viraApenso = tipoProcessoSelect.value === "apenso";
+    if (viraApenso === estaComoApenso) return;
+    estaComoApenso = viraApenso;
+
+    let novoStatus = statusSelect.value;
+    if (statusAntesDaTroca !== null) {
+      novoStatus = statusAntesDaTroca;
+      statusAntesDaTroca = null;
+    } else {
+      if (viraApenso) {
+        if (novoStatus !== "Extinto") novoStatus = "Baixado";
+      } else if (eraApensoAoAbrir && !usuarioMudouStatus) {
+        novoStatus = getStatusAoDesapensar(novoStatus);
+      } else {
+        return;
+      }
+      statusAntesDaTroca = statusSelect.value;
     }
+    statusSelect.value = novoStatus;
     toggleMotivoSelect();
   }
 
@@ -475,7 +490,9 @@ export async function renderProcessoForm(devedorId, processo = null) {
   togglePilotoSelect();
 
   statusSelect.addEventListener("change", () => {
-    statusAntesDoApenso = null; // Vale a escolha do usuário.
+    // Vale a escolha do usuário.
+    usuarioMudouStatus = true;
+    statusAntesDaTroca = null;
     toggleMotivoSelect();
   });
   tipoProcessoSelect.addEventListener("change", () => {
@@ -560,21 +577,37 @@ function renderNovoMotivoModal(motivoSelect) {
 }
 
 /**
+ * Status do processo que deixa de ser apenso: volta a tramitar, salvo se extinto.
+ */
+function getStatusAoDesapensar(statusAtual) {
+  return statusAtual === "Extinto" ? "Extinto" : "Ativo";
+}
+
+/**
+ * Texto do status, com o motivo da suspensão, se houver.
+ */
+function descreverStatus(processo) {
+  const motivo =
+    processo.status === "Suspenso" &&
+    state.motivosSuspensaoCache.find(
+      (m) => m.id === processo.motivoSuspensaoId
+    );
+  return `${processo.status}${motivo ? ` (${motivo.descricao})` : ""}`;
+}
+
+/**
  * Pergunta se o usuário quer apensar a um piloto suspenso ou extinto.
  * @param {object} piloto - O piloto, como está no banco.
  * @returns {boolean} Se o apensamento pode continuar.
  */
 function confirmarSituacaoDoPiloto(piloto) {
   if (!["Suspenso", "Extinto"].includes(piloto.status)) return true;
-  const motivo =
-    piloto.status === "Suspenso" &&
-    state.motivosSuspensaoCache.find((m) => m.id === piloto.motivoSuspensaoId);
   return confirm(
-    `O piloto ${formatProcessoForDisplay(piloto.numeroProcesso)} está ${
-      piloto.status
-    }${
-      motivo ? ` (${motivo.descricao})` : ""
-    }. Deseja apensar o processo a ele mesmo assim?`
+    `O piloto ${formatProcessoForDisplay(
+      piloto.numeroProcesso
+    )} está ${descreverStatus(
+      piloto
+    )}. Deseja apensar o processo a ele mesmo assim?`
   );
 }
 
@@ -1002,8 +1035,11 @@ async function handleDeleteProcesso(processoId) {
  */
 async function handlePromoteToPiloto(processoId) {
   let processoAlvo;
+  let antigoPiloto = null;
   try {
     processoAlvo = await buscarProcesso(processoId);
+    if (processoAlvo?.tipoProcesso === "apenso" && processoAlvo.processoPilotoId)
+      antigoPiloto = await buscarProcesso(processoAlvo.processoPilotoId);
   } catch (error) {
     console.error("Erro ao buscar o processo:", error);
     return showToast("Erro de comunicação com o banco de dados.", "error");
@@ -1013,14 +1049,30 @@ async function handlePromoteToPiloto(processoId) {
     showToast("Este processo já é um piloto.", "warning");
     return renderProcessoDetailPage(processoId);
   }
+  // Se o vínculo não for válido, só o processo escolhido é alterado.
   if (
-    !confirm(
-      `Tem certeza que deseja promover o processo ${formatProcessoForDisplay(
-        processoAlvo.numeroProcesso
-      )} a novo Piloto?`
-    )
+    antigoPiloto?.tipoProcesso !== "piloto" ||
+    antigoPiloto.devedorId !== processoAlvo.devedorId
   )
-    return;
+    antigoPiloto = null;
+
+  let mensagem = `Tem certeza que deseja promover o processo ${formatProcessoForDisplay(
+    processoAlvo.numeroProcesso
+  )} a novo Piloto?\n\nEle ficará com status Ativo.`;
+  if (antigoPiloto) {
+    mensagem += `\n\nO atual piloto, ${formatProcessoForDisplay(
+      antigoPiloto.numeroProcesso
+    )}, passará a apenso, ${
+      antigoPiloto.status === "Extinto"
+        ? "e continuará Extinto"
+        : "com status Baixado"
+    }.`;
+    if (antigoPiloto.status === "Suspenso")
+      mensagem += `\n\nATENÇÃO: o atual piloto está ${descreverStatus(
+        antigoPiloto
+      )}. Se a suspensão ainda valer, registre-a depois no novo piloto, pela edição.`;
+  }
+  if (!confirm(mensagem)) return;
 
   const batch = db.batch();
   try {
@@ -1032,21 +1084,14 @@ async function handlePromoteToPiloto(processoId) {
       motivoSuspensaoId: null,
     });
 
-    const antigoPiloto =
-      processoAlvo.tipoProcesso === "apenso" && processoAlvo.processoPilotoId
-        ? await buscarProcesso(processoAlvo.processoPilotoId)
-        : null;
-    // Se o vínculo não for válido, só o processo escolhido é alterado.
-    if (
-      antigoPiloto &&
-      antigoPiloto.tipoProcesso === "piloto" &&
-      antigoPiloto.devedorId === processoAlvo.devedorId
-    ) {
+    if (antigoPiloto) {
       const antigoPilotoId = antigoPiloto.id;
       const antigoPilotoRef = db.collection("processos").doc(antigoPilotoId);
       batch.update(antigoPilotoRef, {
         tipoProcesso: "apenso",
         processoPilotoId: processoAlvo.id,
+        status: antigoPiloto.status === "Extinto" ? "Extinto" : "Baixado",
+        motivoSuspensaoId: null,
       });
       const apensosDoGrupo = await buscarApensosDoPiloto(
         antigoPilotoId,
@@ -1085,11 +1130,16 @@ async function handleUnattachProcesso(processoId) {
     showToast("Este processo não é mais um apenso.", "warning");
     return renderProcessoDetailPage(processoId);
   }
+  const novoStatus = getStatusAoDesapensar(processo.status);
   if (
     !confirm(
       `Tem certeza que deseja desapensar o processo ${formatProcessoForDisplay(
         processo.numeroProcesso
-      )}? \n\nEle se tornará um processo Autônomo.`
+      )}? \n\nEle se tornará um processo Autônomo, ${
+        novoStatus === "Extinto"
+          ? "e continuará Extinto"
+          : `com status ${novoStatus}`
+      }.`
     )
   )
     return;
@@ -1098,6 +1148,8 @@ async function handleUnattachProcesso(processoId) {
     .update({
       tipoProcesso: "autônomo",
       processoPilotoId: firebase.firestore.FieldValue.delete(),
+      status: novoStatus,
+      motivoSuspensaoId: null,
     })
     .then(() => {
       showToast("Processo desapensado com sucesso!", "success");
