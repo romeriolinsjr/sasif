@@ -2224,16 +2224,6 @@ select.form-input[multiple] {
   color: #555;
 }
 
-.setting-card.card-inativo {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.setting-card.card-inativo:hover {
-  transform: none;
-  box-shadow: var(--sombra);
-}
-
 .setting-card.restore-card h3 {
   color: var(--cor-erro);
 }

@@ -30,17 +30,27 @@ import * as state from "./state.js";
 import { renderProcessoForm, setupProcessosListener } from "./processos.js";
 import { excluirDevedorComVinculos } from "./exclusoes.js";
 
-// FUNÇÃO AUXILIAR ROBUSTA PARA BUSCAR E PREPARAR OS DADOS DOS PROCESSOS PARA EXPORTAÇÃO (COM ORDENAÇÃO E FILTRO CORRIGIDOS)
+// Busca os processos do devedor e os prepara para a exportação.
 async function getProcessosDoDevedorParaExportacao(devedorId) {
   const processosSnapshot = await db
     .collection("processos")
     .where("devedorId", "==", devedorId)
     .get();
-  let processosData = processosSnapshot.docs.map((doc) => ({
+  const processosData = processosSnapshot.docs.map((doc) => ({
     id: doc.id,
     ...doc.data(),
   }));
+  return ordenarProcessosParaExportacao(processosData, state.exequentesCache);
+}
 
+/**
+ * Põe os processos de um devedor na ordem da tela e acrescenta a cada um o
+ * "exequente" e o "problemaDeVinculo". Usada na exportação do devedor e na da
+ * conferência com o PJe.
+ * @param {object[]} processosData - Todos os processos do mesmo devedor.
+ * @param {object[]} exequentes - Os exequentes cadastrados.
+ */
+export function ordenarProcessosParaExportacao(processosData, exequentes) {
   // Helper para extrair partes do número do processo para ordenação
   const getNumeroProcessoParts = (numero) => {
     if (!numero || numero.length !== 20) return { ano: "0", cabeca: "0" };
@@ -50,9 +60,7 @@ async function getProcessosDoDevedorParaExportacao(devedorId) {
   // Etapa de enriquecimento: Garante que todos os processos tenham o objeto exequente completo
   for (const proc of processosData) {
     if (proc.exequenteId) {
-      const exequente = state.exequentesCache.find(
-        (ex) => ex.id === proc.exequenteId
-      );
+      const exequente = exequentes.find((ex) => ex.id === proc.exequenteId);
       proc.exequente = exequente || { nome: "Exequente Desconhecido" };
     } else {
       proc.exequente = { nome: "Exequente não informado" };

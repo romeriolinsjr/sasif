@@ -322,6 +322,17 @@ function montarDadosFicticios(uids) {
     apensoDe("proc-1")
   );
 
+  // Mesmo número em dois devedores (também está na Indústria)
+  processo(
+    "proc-54", "dev-comercio", "exeq-a", numero(21, 2011), "autônomo", 10000
+  );
+
+  // Apenso e piloto de exequentes diferentes
+  processo(
+    "proc-55", "dev-comercio", "exeq-b", numero(55, 2012), "apenso", 12000,
+    apensoDe("proc-antigo-1")
+  );
+
   // Construtora: piloto extinto, com apenso que pode ser promovido
   processo(
     "proc-41", "dev-construtora", "exeq-a", N.pilotoExtinto, "piloto", 60000,
