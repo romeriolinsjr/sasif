@@ -13,10 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 4: regras de negócio decididas
 
-### P16. Início da tarefa recorrente
-**Decidido:** a tarefa começa no **mês da data alvo**.
-**Atenção:** o início hoje é dado por `criadoEm`. As tarefas já cadastradas não podem mudar de comportamento nem perder o histórico.
-
 ### P17. Reabrir investigação arquivada
 **Decidido:** permitir a reabertura.
 **A alinhar:** pedir nova "Previsão da próxima conclusão", já que o arquivamento apaga a anterior.
@@ -35,9 +31,8 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 ## Etapa 5: outros erros
 
 ### P22. Tarefas e datas
-- Tarefa única com data em mês anterior ao exibido no cadastro não aparece em nenhum mês.
 - Recorrente do dia 29, 30 ou 31, em mês mais curto, passa para o mês seguinte no Dashboard e aparece como "31/02" na lista. Sugestão: usar o último dia do mês.
-- Recorrente atrasada some do Dashboard na virada do mês.
+- Recorrente atrasada some do Dashboard na virada do mês. Some também nos últimos dias do mês, se vencer de novo nos primeiros dias do seguinte: o quadro mostra só a próxima data.
 - Tarefa "Pendente de Verificação" não aparece no Dashboard.
 - Editar uma recorrente zera o cumprimento do mês atual.
 - "Cumprido em" mostra o dia seguinte quando o registro é feito após as 21h.
