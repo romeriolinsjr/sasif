@@ -375,3 +375,36 @@ export function getFaseDaInvestigacao(investigacao, audiencias) {
     ? "Aguardando julgamento"
     : fase;
 }
+
+/**
+ * Data-limite do encaminhamento e o seu alerta, que só existe para o pendente
+ * vencido ou que vence em até 7 dias.
+ * @param {object} encaminhamento - "dataLimite" é um texto AAAA-MM-DD.
+ * @returns {{data: string, alerta: string, statusClass: string} | null}
+ */
+export function getDataLimiteInfo(encaminhamento) {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(
+    encaminhamento.dataLimite || ""
+  );
+  if (!partes) return null;
+  const [, ano, mes, dia] = partes;
+  const info = { data: `${dia}/${mes}/${ano}`, alerta: "", statusClass: "" };
+  if (encaminhamento.status === "cumprido") return info;
+
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const dias = Math.round(
+    (new Date(ano, mes - 1, dia) - hoje) / (1000 * 60 * 60 * 24)
+  );
+  const quantidade = `${Math.abs(dias)} ${
+    Math.abs(dias) === 1 ? "dia" : "dias"
+  }`;
+  if (dias < 0) {
+    info.alerta = `Vencido há ${quantidade}`;
+    info.statusClass = "status-expired";
+  } else if (dias <= 7) {
+    info.alerta = dias === 0 ? "Vence hoje" : `Vence em ${quantidade}`;
+    info.statusClass = "status-warning";
+  }
+  return info;
+}

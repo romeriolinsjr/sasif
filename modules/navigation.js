@@ -99,7 +99,11 @@ export function navigateTo(page, params = {}) {
       renderDemandasEstruturaisPage();
       break;
     case "demandaEstruturalDetail":
-      renderDemandaEstruturalDetailPage(params.id, params.devedorId);
+      renderDemandaEstruturalDetailPage(
+        params.id,
+        params.devedorId,
+        params.aba
+      );
       break;
     case "diligencias":
       renderDiligenciasPage();

@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada e fase "Aguardando julgamento").*
+*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento" e data-limite dos encaminhamentos).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -95,7 +95,9 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - Um evento do Histórico pode gerar um ato vinculado em Encaminhamentos (`atoProcessualId` e `historicoEventId`).
 - Cada evento aceita **um** anexo. Na troca, o antigo só é apagado depois de o novo ser enviado e gravado.
 - **Ator que saiu da demanda** (ex.: decisão judicial) é marcado como excluído (`exclusao`, com data e motivo) e pode ser reincluído. Continua na lista e nos encaminhamentos antigos, mas não pode ser escolhido em novos. Só o ator que nenhum encaminhamento cita pode ser apagado.
-- Cada encaminhamento tem responsáveis, prazo em texto livre (muda no P19), eixo, situação (pendente ou cumprido) e comentário.
+- Cada encaminhamento tem responsáveis, prazo, eixo, situação (pendente ou cumprido) e comentário.
+- **Prazo do encaminhamento:** texto livre (`prazo`, o que o juiz fixou), data-limite (`dataLimite`) ou ambos. Só a data gera alerta; o app não interpreta o texto.
+- **Alerta** (`getDataLimiteInfo`, em `utils.js`): só para os pendentes, vermelho se vencido e amarelo se vence hoje ou em até 7 (sete) dias. Aparece nas abas Encaminhamentos e Eixos e no Dashboard, que lista só os que têm alerta.
 
 ### 3.7 Importação em lote (retirada)
 - Retirada em 23/12/2026, porque servia a planilhas do PJe 1.x. O card continua em Configurações, inativo, com a indicação "Em reformulação". O que a substituirá está no P24.
@@ -116,7 +118,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 
 | Menu | Conteúdo |
 |---|---|
-| Dashboard | Quatro quadros: Próximas Tarefas, Análises Pendentes, Investigações Fiscais e Próximas Audiências |
+| Dashboard | Cinco quadros: Próximas Tarefas, Análises Pendentes, Investigações Fiscais, Próximas Audiências e Encaminhamentos |
 | Grandes Devedores | Lista, cadastro, "Visto", exportação em CSV e PDF; detalhes com resumo financeiro e processos |
 | Investigação Fiscal | Lista das ativas, janela única para criar, ver e editar, audiências próprias e arquivadas |
 | Demandas Estruturais | Lista e detalhes em cinco abas |
@@ -153,7 +155,7 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 | `motivos_suspensao` | `descricao` |
 | `diligenciasMensais` | Ver 3.4 |
 | `investigacoesFiscais` | `numeroProcesso`, `suscitante`, `suscitado`, `descricao`, `dataAjuizamento`, `prazoRetorno`, `fasesStatus`, `faseAtual`, `isSuspended`, `status` |
-| `demandasEstruturais` | `devedorId`, `descricaoGeral`, `eixos[]`, `atores[]` (com `exclusao`, se houver: `data` em **texto** AAAA-MM-DD e `motivo`), `eventos[]`, `atosDeAudiencia[].encaminhamentos[]` |
+| `demandasEstruturais` | `devedorId`, `descricaoGeral`, `eixos[]`, `atores[]` (com `exclusao`, se houver: `data` em **texto** AAAA-MM-DD e `motivo`), `eventos[]`, `atosDeAudiencia[].encaminhamentos[]` (com `dataLimite`, se houver, em **texto** AAAA-MM-DD) |
 | `usuarios` | O documento tem como nome o UID da conta; campo `perfil` |
 
 **Formatos antigos ainda lidos:** datas como objeto com `seconds` e `nanoseconds` (backups anteriores a 22/12/2026 e dados restaurados deles), `valorDivida` (processos), `entidadeId` (encaminhamentos; hoje `entidadeIds[]`), incidentes com status "Em Andamento" ou "Concluído" (hoje Ativo ou Inativo) e processos sem `status`.
