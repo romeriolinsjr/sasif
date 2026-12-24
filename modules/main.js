@@ -13,6 +13,7 @@ import {
   logoutButton,
   updateLastBackupTime,
   setupSidebarListener,
+  showToast,
 } from "./ui.js";
 import * as state from "./state.js";
 import {
@@ -226,7 +227,7 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
 
   const allProcessos = [
     ...processos,
-    ...cdas,
+    ...cdas.map((processo) => ({ ...processo, achadoPelaCda: true })),
     ...incidentes.map((inc) => ({
       ...inc,
       numeroProcesso: inc.numeroIncidente,
@@ -253,16 +254,34 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
           : ""
       }</span><span class="search-result-subtitle">Devedor: ${
         devedor ? escaparTexto(devedor.razaoSocial) : "N/A"
-      }</span>`;
+      }</span>${
+        processo.achadoPelaCda
+          ? '<span class="search-result-subtitle">Encontrado pela CDA</span>'
+          : ""
+      }`;
       item.addEventListener("click", async () => {
         searchInput.value = "";
         resultsContainer.style.display = "none";
         if (processo.isIncidente) {
-          const snapshot = await db
-            .collection("processos")
-            .where("numeroProcesso", "==", processo.numeroProcessoPrincipal)
-            .limit(1)
-            .get();
+          let snapshot;
+          try {
+            snapshot = await db
+              .collection("processos")
+              .where(
+                "numeroProcesso",
+                "==",
+                processo.numeroProcessoPrincipal || ""
+              )
+              .limit(1)
+              .get();
+          } catch (error) {
+            console.error("Erro ao buscar o processo principal:", error);
+            showToast(
+              "Não foi possível abrir o processo principal do incidente. Verifique a internet.",
+              "error"
+            );
+            return;
+          }
           if (!snapshot.empty) {
             navigateTo("processoDetail", { id: snapshot.docs[0].id });
           } else {

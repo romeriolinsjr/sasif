@@ -417,6 +417,8 @@ function montarDadosFicticios(uids) {
     ["inc-4", "dev-industria", 904, numero(21, 2011), "Ativo"],
     ["inc-5", "dev-comercio", 905, numero(51, 2009), "Em Andamento"],
     ["inc-6", "dev-comercio", 906, numero(51, 2009), "Concluído"],
+    // Processo principal que não está cadastrado
+    ["inc-7", "dev-exemplo", 907, numero(99, 2014), "Ativo"],
   ].forEach(([id, devedorId, seq, numeroProcessoPrincipal, status], i) =>
     add(`incidentesProcessuais/${id}`, {
       devedorId,

@@ -24,6 +24,8 @@ import {
   formatProcessoForDisplay,
   maskProcesso,
   escaparTexto,
+  getCdasNormalizadas,
+  getStatusDoIncidente,
 } from "./utils.js";
 import { podeExcluirCadastro } from "./exclusoes.js";
 
@@ -101,6 +103,10 @@ function renderGerenciamentoDadosPage() {
                 <h3>Limpar Dados de Teste</h3>
                 <p>Remove as coleções temporárias criadas pelo "Modo de Teste".</p>
             </div>
+            <div class="setting-card" id="completar-cdas">
+                <h3>Completar CDAs para a Busca</h3>
+                <p>Permite encontrar pela CDA os processos importados. Uso único.</p>
+            </div>
         </div>
     `;
 
@@ -116,6 +122,9 @@ function renderGerenciamentoDadosPage() {
   document
     .getElementById("cleanup-test-data")
     .addEventListener("click", cleanupTestData);
+  document
+    .getElementById("completar-cdas")
+    .addEventListener("click", completarCdas);
 
   // Só no ambiente de teste: cartão "Recriar Dados Fictícios".
   if (!EM_PRODUCAO) {
@@ -917,6 +926,57 @@ async function cleanupTestData() {
   }
 }
 
+// ---- Completar CDAs (temporário: remover depois do uso no banco real) ----
+
+/** Processos com CDA no texto, mas sem o campo que a busca procura. */
+async function listarProcessosSemCdasNormalizadas() {
+  const { docs } = await lerDoServidor(db.collection("processos"));
+  return docs
+    .filter((doc) => !doc.data().cdasNormalizadas?.length)
+    .map((doc) => ({
+      ref: doc.ref,
+      cdasNormalizadas: getCdasNormalizadas(doc.data().cdas),
+      tamanho: 0,
+    }))
+    .filter((item) => item.cdasNormalizadas.length > 0);
+}
+
+async function completarCdas() {
+  showLoadingOverlay("Procurando os processos...");
+  try {
+    const quantidade = (await listarProcessosSemCdasNormalizadas()).length;
+    hideLoadingOverlay();
+    if (quantidade === 0) {
+      showToast("Nenhum processo a completar.", "success");
+      return;
+    }
+    if (
+      !confirm(
+        `${quantidade} processo(s) com CDA ainda não são encontrados pela busca. O campo usado por ela será preenchido a partir do texto das CDAs, que não será alterado.\n\nFaça antes um backup. Deseja continuar?`
+      )
+    )
+      return;
+    showLoadingOverlay("Completando as CDAs...");
+    // Lê de novo: alguém pode ter alterado um processo durante a confirmação.
+    const itens = await listarProcessosSemCdasNormalizadas();
+    await gravarEmLotes(itens, "Completando", (lote, item) =>
+      lote.update(item.ref, { cdasNormalizadas: item.cdasNormalizadas })
+    );
+    showToast(`${itens.length} processo(s) completado(s).`, "success");
+  } catch (error) {
+    console.error("Erro ao completar as CDAs:", error);
+    showToast(
+      `Não foi possível completar as CDAs: ${explicarErro(
+        error
+      )} Basta tentar de novo.`,
+      "error",
+      null
+    );
+  } finally {
+    hideLoadingOverlay();
+  }
+}
+
 // ==================================================================
 // SEÇÕES DE GERENCIAMENTO (CÓDIGO INALTERADO)
 // ==================================================================
@@ -1248,16 +1308,13 @@ export function renderIncidenteFormModal(incidente = null) {
             }</textarea></div>
             <div class="form-group"><label for="incidente-status">Status</label><select id="incidente-status" class="import-devedor-select">
                 <option value="Ativo" ${
-                  isEditing &&
-                  (incidente.status === "Ativo" ||
-                    incidente.status === "Em Andamento")
+                  isEditing && getStatusDoIncidente(incidente).texto === "Ativo"
                     ? "selected"
                     : ""
                 }>Ativo</option>
                 <option value="Inativo" ${
                   isEditing &&
-                  (incidente.status === "Inativo" ||
-                    incidente.status === "Concluído")
+                  getStatusDoIncidente(incidente).texto === "Inativo"
                     ? "selected"
                     : ""
                 }>Inativo</option>
@@ -1364,16 +1421,7 @@ function renderTodosIncidentesList(incidentes) {
   incidentes.forEach((item) => {
     const devedor = state.devedoresCache.find((d) => d.id === item.devedorId);
 
-    // --- INÍCIO DA CORREÇÃO ---
-    // Lógica de tradução para o status e a classe do CSS
-    let statusText = "Inativo";
-    let statusClass = "status-baixado"; // Cor cinza (padrão)
-
-    if (item.status === "Ativo" || item.status === "Em Andamento") {
-      statusText = "Ativo";
-      statusClass = "status-ativo"; // Cor verde
-    }
-    // --- FIM DA CORREÇÃO ---
+    const status = getStatusDoIncidente(item);
 
     tableHTML += `<tr data-id="${escaparTexto(item.id)}" data-descricao="${escaparTexto(
       item.descricao
@@ -1383,7 +1431,7 @@ function renderTodosIncidentesList(incidentes) {
       item.numeroProcessoPrincipal
     ))}</td><td>${
       devedor ? escaparTexto(devedor.razaoSocial) : "N/I"
-    }</td><td><span class="status-badge ${statusClass}">${statusText}</span></td><td class="actions-cell"><button class="action-icon icon-edit" title="Editar"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-id="${
+    }</td><td><span class="status-badge ${status.classe}">${status.texto}</span></td><td class="actions-cell"><button class="action-icon icon-edit" title="Editar"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-id="${
       escaparTexto(item.id)
     }"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td></tr>`;
   });
