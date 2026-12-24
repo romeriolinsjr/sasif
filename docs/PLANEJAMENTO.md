@@ -13,10 +13,6 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 ## Etapa 4: regras de negócio decididas
 
-### P17. Reabrir investigação arquivada
-**Decidido:** permitir a reabertura.
-**A alinhar:** pedir nova "Previsão da próxima conclusão", já que o arquivamento apaga a anterior.
-
 ### P18. Fase "Aguardando julgamento"
 **Decidido:** passada a data da audiência cadastrada, a fase muda sozinha de "Aguardando audiência" para **"Aguardando julgamento"**.
 **Atenção:** a fase é gravada ao salvar; esta mudança depende da data e deve ser calculada na exibição. Sem audiência cadastrada, a fase não muda. Havendo mais de uma, vale a última.

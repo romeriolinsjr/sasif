@@ -128,6 +128,7 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
   modalOverlay.className = "modal-overlay";
 
   const isNew = investigacao === null;
+  const arquivada = investigacao?.status === "arquivado";
   let headerHTML, contentHTML, footerHTML;
 
   if (isEditing) {
@@ -140,7 +141,7 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
         isNew ? "" : escaparTexto(investigacao.id)
       }" class="btn-primary">Salvar</button>
       ${
-        !isNew
+        !isNew && !arquivada
           ? `<button data-action="archive-investigacao" data-id="${escaparTexto(investigacao.id)}" class="btn-secondary">Arquivar</button>`
           : ""
       }
@@ -158,7 +159,9 @@ function renderUnifiedInvestigacaoModal(investigacao, isEditing = false) {
           </div>
       </div>`;
     contentHTML = buildViewModeContent(investigacao);
-    footerHTML = "";
+    footerHTML = arquivada
+      ? `<div class="form-buttons"><button data-action="reabrir-investigacao" data-id="${escaparTexto(investigacao.id)}" class="btn-primary">Reabrir</button></div>`
+      : "";
   }
 
   modalOverlay.innerHTML = `
@@ -435,6 +438,14 @@ async function handlePageActions(e) {
     case "archive-investigacao":
       handleArquivarProcesso(id);
       break;
+    case "reabrir-investigacao": {
+      const investigacao = currentArchivedList.find((inv) => inv.id === id);
+      if (investigacao) renderReabrirModal(investigacao);
+      break;
+    }
+    case "confirmar-reabertura":
+      handleReabrirInvestigacao(target);
+      break;
   }
 }
 
@@ -636,5 +647,74 @@ async function handleArquivarProcesso(id) {
   } catch (error) {
     console.error("Erro ao arquivar processo: ", error);
     showToast(mensagemDeFalha(error, "Ocorreu um erro."), "error");
+  }
+}
+
+/** Abre a janela que confirma a reabertura e pede a nova previsão. */
+function renderReabrirModal(investigacao) {
+  const avisoJulgado =
+    investigacao.fasesStatus?.julgamento === "feito"
+      ? `<p style="margin-bottom: 16px;"><strong>Atenção:</strong> ela voltará como Julgada, fase em que a previsão não é exibida. Se houver novo julgamento a fazer, mude "Julgamento Final" para Pendente, na edição.</p>`
+      : "";
+  const modalOverlay = document.createElement("div");
+  modalOverlay.className = "modal-overlay";
+  modalOverlay.innerHTML = `
+        <div class="modal-content">
+            <h3>Reabrir Investigação</h3>
+            <p style="margin-bottom: 16px;">O processo <strong>${escaparTexto(
+              formatProcessoForDisplay(investigacao.numeroProcesso)
+            )}</strong> voltará à lista dos que estão em andamento.</p>
+            ${avisoJulgado}
+            <div class="form-group"><label for="reabrir-prazo-retorno">Previsão da próxima conclusão (Opcional)</label><input type="date" id="reabrir-prazo-retorno" class="form-input"></div>
+            <p style="margin-bottom: 16px;">Sem a previsão, a investigação não aparece no Dashboard.</p>
+            <div id="error-message"></div>
+            <div class="form-buttons">
+                <button data-action="confirmar-reabertura" data-id="${escaparTexto(
+                  investigacao.id
+                )}" class="btn-primary">Reabrir</button>
+                <button data-janela="fechar" class="btn-secondary">Cancelar</button>
+            </div>
+        </div>`;
+  exibirJanela(modalOverlay);
+}
+
+async function handleReabrirInvestigacao(botao) {
+  const janela = botao.closest(".modal-overlay");
+  const campo = janela.querySelector("#reabrir-prazo-retorno");
+  // A janela de detalhes, por baixo, também tem um "error-message".
+  const errorMsg = janela.querySelector("#error-message");
+  errorMsg.textContent = "";
+  // Data digitada pela metade, que o navegador lê como vazia.
+  if (campo.validity.badInput) {
+    errorMsg.textContent = "Data inválida.";
+    return;
+  }
+  botao.disabled = true;
+  try {
+    const ref = db.collection("investigacoesFiscais").doc(botao.dataset.id);
+    // Outra pessoa pode tê-la reaberto ou excluído depois que a lista foi aberta.
+    const atual = await ref.get({ source: "server" });
+    if (!atual.exists || atual.data().status !== "arquivado") {
+      fecharTodasAsJanelas();
+      showToast("Esta investigação não está mais arquivada.", "warning");
+      return;
+    }
+    await ref.update({
+      status: "ativo",
+      prazoRetorno: campo.value
+        ? firebase.firestore.Timestamp.fromDate(
+            new Date(campo.value + "T00:00:00")
+          )
+        : null,
+    });
+    fecharTodasAsJanelas();
+    showToast("Investigação reaberta com sucesso.", "success");
+  } catch (error) {
+    console.error("Erro ao reabrir investigação:", error);
+    errorMsg.textContent = mensagemDeFalha(
+      error,
+      "Não foi possível reabrir. Verifique a internet e tente de novo."
+    );
+    botao.disabled = false;
   }
 }
