@@ -14,6 +14,8 @@ import {
   getSafeDate,
   escaparTexto,
   tarefaValeNoMes,
+  getChaveDoMes,
+  getDataDaRecorrente,
   getFaseDaInvestigacao,
   getDataLimiteInfo,
 } from "./utils.js";
@@ -109,6 +111,47 @@ export function setupDashboardWidgets() {
   renderAnalisePendenteWidget(state.devedoresCache);
 }
 
+/**
+ * Linhas da tarefa no quadro. A recorrente tem até duas: a dos atrasos, com o
+ * vencimento mais antigo, e a do vencimento que está próximo.
+ */
+function getLinhasDaTarefa(tarefa, hoje, limite) {
+  const dataAlvo = getSafeDate(tarefa.dataAlvo);
+  if (!dataAlvo) return [];
+  const historico = tarefa.historicoCumprimentos || {};
+  const montarLinha = (status, dataRelevante) => ({
+    tarefa,
+    dataRelevante,
+    aVerificar: status === "verificacao_pendente",
+  });
+  const estaCumprida = (status) => status && status !== "verificacao_pendente";
+
+  if (!tarefa.isRecorrente) {
+    const status = Object.values(historico)[0];
+    return estaCumprida(status) || dataAlvo > limite
+      ? []
+      : [montarLinha(status, dataAlvo)];
+  }
+
+  const inicio = getSafeDate(tarefa.criadoEm) || dataAlvo;
+  const pendentes = [];
+  for (
+    let mes = new Date(inicio.getFullYear(), inicio.getMonth(), 1);
+    mes <= limite;
+    mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1)
+  ) {
+    const status = historico[getChaveDoMes(mes)];
+    const data = getDataDaRecorrente(tarefa, mes);
+    if (tarefaValeNoMes(tarefa, mes) && !estaCumprida(status) && data <= limite)
+      pendentes.push(montarLinha(status, data));
+  }
+  const atrasadas = pendentes.filter((linha) => linha.dataRelevante < hoje);
+  const proximas = pendentes.filter((linha) => linha.dataRelevante >= hoje);
+  return atrasadas.length > 0
+    ? [{ ...atrasadas[0], mesesEmAtraso: atrasadas.length }, ...proximas]
+    : proximas;
+}
+
 function renderProximasDiligenciasWidget(diligencias) {
   const container = document.getElementById("diligencias-widget-container");
   if (!container) return;
@@ -116,89 +159,37 @@ function renderProximasDiligenciasWidget(diligencias) {
   hoje.setHours(0, 0, 0, 0);
   const diasParaFrente = new Date(hoje);
   diasParaFrente.setDate(hoje.getDate() + 7);
-  let ocorrenciasParaExibir = [];
-  diligencias.forEach((tarefa) => {
-    const dataAlvoObj = getSafeDate(tarefa.dataAlvo);
-    if (!dataAlvoObj) return;
-    if (!tarefa.isRecorrente) {
-      if (
-        tarefa.historicoCumprimentos &&
-        Object.keys(tarefa.historicoCumprimentos).length > 0
-      )
-        return;
-      if (dataAlvoObj <= diasParaFrente)
-        ocorrenciasParaExibir.push({ ...tarefa, dataRelevante: dataAlvoObj });
-      return;
-    }
-    const diaAlvo = dataAlvoObj.getUTCDate();
-    const anoMesAtual = `${hoje.getFullYear()}-${String(
-      hoje.getMonth() + 1
-    ).padStart(2, "0")}`;
-    if (
-      tarefaValeNoMes(tarefa, hoje) &&
-      !(
-        tarefa.historicoCumprimentos &&
-        tarefa.historicoCumprimentos[anoMesAtual]
-      )
-    ) {
-      const dataOcorrencia = new Date(
-        hoje.getFullYear(),
-        hoje.getMonth(),
-        diaAlvo
-      );
-      if (dataOcorrencia <= diasParaFrente)
-        ocorrenciasParaExibir.push({
-          ...tarefa,
-          dataRelevante: dataOcorrencia,
-        });
-    }
-    const proximoMesDate = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1);
-    const anoMesProximo = `${proximoMesDate.getFullYear()}-${String(
-      proximoMesDate.getMonth() + 1
-    ).padStart(2, "0")}`;
-    if (
-      tarefaValeNoMes(tarefa, proximoMesDate) &&
-      !(
-        tarefa.historicoCumprimentos &&
-        tarefa.historicoCumprimentos[anoMesProximo]
-      )
-    ) {
-      const dataOcorrencia = new Date(
-        proximoMesDate.getFullYear(),
-        proximoMesDate.getMonth(),
-        diaAlvo
-      );
-      if (dataOcorrencia >= hoje && dataOcorrencia <= diasParaFrente)
-        ocorrenciasParaExibir.push({
-          ...tarefa,
-          dataRelevante: dataOcorrencia,
-        });
-    }
-  });
-  const tarefasFiltradas = Array.from(
-    new Map(ocorrenciasParaExibir.map((t) => [t.id, t])).values()
+  const linhas = diligencias.flatMap((tarefa) =>
+    getLinhasDaTarefa(tarefa, hoje, diasParaFrente)
   );
-  tarefasFiltradas.sort((a, b) => a.dataRelevante - b.dataRelevante);
+  linhas.sort((a, b) => a.dataRelevante - b.dataRelevante);
   let contentHTML = "";
-  if (tarefasFiltradas.length === 0) {
+  if (linhas.length === 0) {
     contentHTML =
       '<p class="empty-list-message">Nenhuma tarefa próxima ou em atraso.</p>';
   } else {
-    tarefasFiltradas.forEach((item) => {
-      const isAtrasada = item.dataRelevante < hoje;
+    linhas.forEach((linha) => {
+      const item = linha.tarefa;
+      const isAtrasada = linha.dataRelevante < hoje;
       const itemStyle = isAtrasada ? 'style="background-color: #ffebee;"' : "";
-      const vencimentoLabel = `Vencimento: ${item.dataRelevante.toLocaleDateString(
+      const vencimentoLabel = `Vencimento: ${linha.dataRelevante.toLocaleDateString(
         "pt-BR"
-      )}`;
+      )}${
+        linha.mesesEmAtraso > 1
+          ? ` (${linha.mesesEmAtraso} meses em atraso)`
+          : ""
+      }`;
       contentHTML += `<div class="analise-item" ${itemStyle} data-id="${
         escaparTexto(item.id)
-      }"><div class="analise-item-devedor">${
+      }" data-ano="${linha.dataRelevante.getFullYear()}" data-mes="${linha.dataRelevante.getMonth()}"><div class="analise-item-devedor">${
         isAtrasada
           ? '<span class="status-dot status-expired"></span>'
           : '<span class="status-dot status-warning"></span>'
       } ${escaparTexto(item.titulo)} ${
         item.isRecorrente ? "(Recorrente)" : ""
-      }</div><div class="analise-item-detalhes"><strong>${vencimentoLabel}</strong></div></div>`;
+      }</div><div class="analise-item-detalhes"><strong>${vencimentoLabel}</strong>${
+        linha.aVerificar ? "<br>Pendente de Verificação" : ""
+      }</div></div>`;
     });
   }
   container.innerHTML = `
@@ -214,7 +205,12 @@ function renderProximasDiligenciasWidget(diligencias) {
   container
     .querySelector(".widget-card")
     ?.addEventListener("click", (event) => {
-      if (event.target.closest(".analise-item")) navigateTo("diligencias");
+      // Abre no mês da linha, porque o atraso pode ser de mês anterior.
+      const item = event.target.closest(".analise-item");
+      if (item)
+        navigateTo("diligencias", {
+          mes: new Date(Number(item.dataset.ano), Number(item.dataset.mes), 1),
+        });
     });
 }
 

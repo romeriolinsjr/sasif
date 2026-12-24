@@ -13,6 +13,8 @@ import {
   getSafeDate,
   escaparTexto,
   tarefaValeNoMes,
+  getChaveDoMes,
+  getDataDaRecorrente,
 } from "./utils.js";
 
 /**
@@ -257,6 +259,16 @@ async function handleSaveDiligencia(
       });
 
       const { id, ...dadosDaTarefaOriginalSemId } = diligenciaOriginal;
+      // Os cumprimentos dos meses que passam à nova versão vão com ela. A única
+      // só leva o do próprio mês.
+      const cumprimentosMantidos = Object.fromEntries(
+        Object.entries(diligenciaOriginal.historicoCumprimentos || {}).filter(
+          ([chave]) =>
+            isRecorrente
+              ? chave >= getChaveDoMes(inicioDaMudanca)
+              : chave === getChaveDoMes(mesDaDataAlvo)
+        )
+      );
       const newTaskRef = db.collection("diligenciasMensais").doc();
       const novaTarefaData = {
         ...dadosDaTarefaOriginalSemId,
@@ -267,7 +279,7 @@ async function handleSaveDiligencia(
         descricao,
         processoVinculado: processoVinculado || null,
         userId: auth.currentUser.uid,
-        historicoCumprimentos: {},
+        historicoCumprimentos: cumprimentosMantidos,
         criadoEm: firebase.firestore.Timestamp.fromDate(
           isRecorrente ? inicioDaMudanca : mesDaDataAlvo
         ),
@@ -375,9 +387,7 @@ function renderDiligenciasList(diligencias, date) {
   const container = document.getElementById("diligencias-list-container");
   if (!container) return;
 
-  const anoMesSelecionado = `${date.getFullYear()}-${String(
-    date.getMonth() + 1
-  ).padStart(2, "0")}`;
+  const anoMesSelecionado = getChaveDoMes(date);
 
   const tarefasDoMes = diligencias.filter((item) => {
     // ... (o código de filtragem original permanece o mesmo) ...
@@ -397,10 +407,10 @@ function renderDiligenciasList(diligencias, date) {
     const dataBObj = getSafeDate(b.dataAlvo);
     if (!dataAObj || !dataBObj) return 0;
     const dataA = a.isRecorrente
-      ? new Date(date.getFullYear(), date.getMonth(), dataAObj.getUTCDate())
+      ? getDataDaRecorrente(a, date)
       : dataAObj;
     const dataB = b.isRecorrente
-      ? new Date(date.getFullYear(), date.getMonth(), dataBObj.getUTCDate())
+      ? getDataDaRecorrente(b, date)
       : dataBObj;
     return dataA - dataB;
   });
@@ -425,9 +435,7 @@ function renderDiligenciasList(diligencias, date) {
     if (!dataAlvoObj) return;
 
     const dataAlvoFormatada = item.isRecorrente
-      ? `${String(dataAlvoObj.getUTCDate()).padStart(2, "0")}/${String(
-          date.getMonth() + 1
-        ).padStart(2, "0")}/${date.getFullYear()}`
+      ? getDataDaRecorrente(item, date).toLocaleDateString("pt-BR")
       : dataAlvoObj.toLocaleDateString("pt-BR", { timeZone: "UTC" });
     const tipoTarefa = item.isRecorrente
       ? '<span class="status-badge status-suspenso" style="background-color: #6a1b9a;">Recorrente</span>'
@@ -445,7 +453,7 @@ function renderDiligenciasList(diligencias, date) {
       // Cumprido (é um timestamp)
       const dataCumprimentoObj = getSafeDate(statusNoMes);
       const dataFormatada = dataCumprimentoObj
-        ? dataCumprimentoObj.toLocaleDateString("pt-BR", { timeZone: "UTC" })
+        ? dataCumprimentoObj.toLocaleDateString("pt-BR")
         : "Data Inválida";
       statusBadge = `<span class="status-badge status-ativo">Cumprido em ${dataFormatada}</span>`;
       acoesBtnDesfazer = `<button class="action-icon" title="Desfazer" data-action="desfazer" data-id="${escaparTexto(item.id)}" data-mes-chave="${anoMesSelecionado}"><svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#5a6268"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg></button>`;

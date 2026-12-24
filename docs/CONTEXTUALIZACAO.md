@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento" e data-limite dos encaminhamentos).*
+*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos e correções nas datas e nos atrasos das tarefas).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -71,10 +71,12 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 ### 3.4 Tarefas do Mês (`tarefas.js`; coleção `diligenciasMensais`)
 - São pessoais: toda consulta filtra por `userId`. As regras do banco também exigem isso.
 - **Única:** aparece só no mês da data alvo. **Recorrente:** aparece todo mês, a partir do mês da data alvo. Se o mês for passado, aparece como pendente desde ele. As cadastradas antes de 24/12/2026 mantêm o início que tinham (o mês que estava na tela).
+- **Dia 29, 30 ou 31:** nos meses mais curtos, a recorrente vale no último dia do mês (`getDataDaRecorrente`, em `utils.js`, usada nas Tarefas do Mês e no Dashboard).
 - Navegação limitada a 24 (vinte e quatro) meses, contado o mês atual.
 - Cada mês da recorrente tem cumprimento próprio, em `historicoCumprimentos` (chave `AAAA-MM`).
 - **Verificação opcional** (`requerVerificacao`): Pendente → Pendente de Verificação → Cumprido. Desfazer volta uma etapa.
-- **Editar uma recorrente** encerra a original e cria outra, a partir do mês exibido ou, se for posterior, do mês da nova data alvo. A original vai até o mês anterior, para não haver mês sem tarefa nem com duas. Se a versão editada já estava encerrada e a nova data passar do fim dela, vale o mês exibido.
+- **Editar uma recorrente** encerra a original e cria outra, a partir do mês exibido ou, se for posterior, do mês da nova data alvo. A original vai até o mês anterior, para não haver mês sem tarefa nem com duas. Se a versão editada já estava encerrada e a nova data passar do fim dela, vale o mês exibido. Os cumprimentos do mês da mudança e dos seguintes passam para a nova versão; se ela virar única, só o do próprio mês.
+- **Dashboard:** mostra as pendentes e as "Pendente de Verificação" que estão atrasadas ou vencem em até 7 (sete) dias. A recorrente tem até duas linhas: a dos atrasos de todos os meses, com o vencimento mais antigo e a quantidade, e a do vencimento próximo. O clique abre o mês da linha.
 - Excluir apaga todos os meses, com o histórico.
 - `criadoEm` **não é a data real do cadastro**: é o dia 1º do mês em que a tarefa começa a aparecer. `recorrenciaTerminaEm` é o fim da recorrência. A conferência dos dois fica só em `tarefaValeNoMes` (`utils.js`), usada nas Tarefas do Mês e no Dashboard.
 
@@ -291,7 +293,6 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 | Regra | Onde |
 |---|---|
 | Valor da dívida | `processos.js`, `relatorios.js`, `devedores.js` |
-| Dia da tarefa recorrente em cada mês | `tarefas.js`, `dashboard.js` |
 | Prazos de análise | `utils.js`, textos e formulário de `devedores.js` |
 | Ordem dos processos | `processos.js`, `devedores.js` (exportações) |
 | Prazo da investigação | `utils.js`, `dashboard.js` |

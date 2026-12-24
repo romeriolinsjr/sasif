@@ -698,6 +698,12 @@ function montarDadosFicticios(uids) {
         historicoCumprimentos: { [chaveDoMes(-1)]: "verificacao_pendente" },
       }
     );
+    tarefa(
+      "recorrente-dia-31",
+      "Tarefa recorrente do dia 31",
+      ts(new Date(agora.getFullYear(), 0, 31)),
+      { isRecorrente: true, criadoEm: emMeses(0, 1) }
+    );
     tarefa("recorrente-encerrada", "Tarefa recorrente encerrada", emMeses(-4, 5), {
       isRecorrente: true,
       criadoEm: emMeses(-4, 1),
