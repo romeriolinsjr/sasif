@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 23/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório e retirada da importação em lote).*
+*Atualizada em 24/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote e status ao desapensar e ao trocar o piloto).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -45,8 +45,11 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 - **Cadastro de motivo:** em Configurações ou pelo botão "Cadastrar novo motivo" do formulário do processo, ambos por `cadastrarMotivo` (`configuracoes.js`). Nome repetido, sem diferenciar maiúsculas, acentos nem espaços a mais, não gera outro cadastro. A edição de um motivo não faz essa conferência.
 - **Suspender ou reativar o piloto não altera os apensos.** É intencional: eles já estão baixados.
 - **Ordem da lista:** por exequente; em cada um, primeiro o piloto, com os apensos recolhidos, e depois os autônomos. É a ordem desejada.
-- **Promover a piloto** (apenso ou autônomo): o escolhido vira piloto, Ativo e sem motivo de suspensão; o antigo piloto e os demais apensos passam a apensos dele, tudo numa só gravação. O antigo piloto mantém o status que tinha (muda no P15). Sem piloto válido, só o escolhido é alterado.
-- **Desapensar:** o apenso vira autônomo e mantém o status que tinha (muda no P15).
+- **Promover a piloto** (apenso ou autônomo): o escolhido vira piloto, Ativo e sem motivo de suspensão; o antigo piloto e os demais apensos passam a apensos dele, tudo numa só gravação. O antigo piloto fica **Baixado**, sem motivo de suspensão, salvo se Extinto, caso em que continua Extinto; os demais apensos mantêm o status. Sem piloto válido, só o escolhido é alterado.
+- **Promoção em grupo suspenso:** a suspensão não passa ao novo piloto. A confirmação avisa e pede que ela seja registrada nele, se ainda valer.
+- **Desapensar:** o apenso vira autônomo e **Ativo**, sem motivo de suspensão, salvo se Extinto, caso em que continua Extinto.
+- **Apenso que muda de tipo pela edição:** segue a regra de desapensar (`getStatusAoDesapensar`), já na tela, e o usuário pode alterar o status antes de salvar. Se ele já o tiver mudado à mão, vale a escolha dele. Se voltar a "Apenso", o status volta ao que era.
+- Os processos desapensados ou trocados antes de 24/12/2026 mantiveram o status antigo. A correção é manual, pela edição.
 
 ### 3.2 Valor da dívida
 - O valor vigente fica em `valorAtual` (`valor` e `data` do cálculo). As atualizações ficam em `historicoValores`. A data do cálculo não é exibida na tela (ver P35).
