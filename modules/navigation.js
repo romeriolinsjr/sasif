@@ -106,7 +106,7 @@ export function navigateTo(page, params = {}) {
       );
       break;
     case "diligencias":
-      renderDiligenciasPage();
+      renderDiligenciasPage(params.mes);
       break;
     case "relatorios":
       renderRelatoriosPage();

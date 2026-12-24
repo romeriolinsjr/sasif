@@ -408,3 +408,22 @@ export function getDataLimiteInfo(encaminhamento) {
   }
   return info;
 }
+
+/** Chave do mês em "historicoCumprimentos" (AAAA-MM). */
+export function getChaveDoMes(data) {
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}`;
+}
+
+/**
+ * Data da tarefa recorrente no mês indicado. Se o mês não tiver o dia da
+ * tarefa (29, 30 ou 31), vale o último dia dele.
+ */
+export function getDataDaRecorrente(tarefa, mes) {
+  const ano = mes.getFullYear();
+  const ultimoDia = new Date(ano, mes.getMonth() + 1, 0).getDate();
+  const dia = getSafeDate(tarefa.dataAlvo).getUTCDate();
+  return new Date(ano, mes.getMonth(), Math.min(dia, ultimoDia));
+}
