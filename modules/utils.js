@@ -436,6 +436,16 @@ export function getValorDaDivida(processo) {
   );
 }
 
+/** Texto para comparar nomes: sem maiúsculas, acentos nem espaços a mais. */
+export function simplificarTexto(texto) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
 /** Números das CDAs, sem pontuação, como a busca os procura. */
 export function getCdasNormalizadas(cdas) {
   return String(cdas || "")

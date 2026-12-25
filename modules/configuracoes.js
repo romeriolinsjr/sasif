@@ -26,6 +26,7 @@ import {
   escaparTexto,
   getCdasNormalizadas,
   getStatusDoIncidente,
+  simplificarTexto,
 } from "./utils.js";
 import { podeExcluirCadastro } from "./exclusoes.js";
 import { renderConferenciaPjePage } from "./conferenciaPje.js";
@@ -1182,15 +1183,8 @@ function handleMotivoAction(event) {
  * @returns {Promise<{id: string, descricao: string, jaExistia: boolean}>}
  */
 export async function cadastrarMotivo(descricao) {
-  const simplificar = (texto) =>
-    String(texto || "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .toLowerCase();
   const existente = state.motivosSuspensaoCache.find(
-    (m) => simplificar(m.descricao) === simplificar(descricao)
+    (m) => simplificarTexto(m.descricao) === simplificarTexto(descricao)
   );
   if (existente)
     return {

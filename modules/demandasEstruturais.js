@@ -22,6 +22,7 @@ import {
   escaparTexto,
   hrefDoAnexo,
   getDataLimiteInfo,
+  simplificarTexto,
 } from "./utils.js";
 import {
   apagarArquivo,
@@ -488,7 +489,25 @@ async function handleSaveAtor(atorId = null) {
   const demanda = demandasCache.find(
     (d) => d.id === activeDemandaState.demandaId
   );
-  let atores = demanda.atores || [];
+  // Cópia: se a gravação falhar, a lista em memória não pode ficar alterada.
+  let atores = [...(demanda.atores || [])];
+  const nomeAtual = atores.find((ator) => ator.id === atorId)?.nome;
+  if (simplificarTexto(nome) !== simplificarTexto(nomeAtual)) {
+    const [igual] = getAtoresDeMesmoNome(atores, nome, atorId);
+    if (
+      igual &&
+      !confirm(
+        `Já existe um ator com este nome: ${igual.nome} (representante: ${
+          igual.representante || "não informado"
+        }).${
+          igual.exclusao
+            ? " Ele está marcado como excluído e pode ser reincluído na lista de atores."
+            : ""
+        }\n\nDeseja salvar mesmo assim?`
+      )
+    )
+      return;
+  }
   if (atorId) {
     atores = atores.map((ator) =>
       ator.id === atorId ? { ...ator, nome, representante } : ator
@@ -524,19 +543,43 @@ function getEncaminhamentosDoAtor(demanda, atorId) {
     );
 }
 
-/** Nome do ator, com a indicação de que foi excluído da demanda. */
-function getNomeDoAtor(ator) {
-  return ator.exclusao ? `${ator.nome} (excluído)` : ator.nome;
+/** Os outros atores da demanda com o mesmo nome. */
+function getAtoresDeMesmoNome(atores, nome, atorId) {
+  return atores.filter(
+    (outro) =>
+      outro.id !== atorId &&
+      simplificarTexto(outro.nome) === simplificarTexto(nome)
+  );
 }
 
-/** Nomes dos responsáveis pelo encaminhamento, com a pessoa, se houver. */
+/**
+ * Nome do ator, com o representante, se houver outro de mesmo nome, e a
+ * indicação de que foi excluído da demanda.
+ */
+function getNomeDoAtor(ator, atores) {
+  const repetido = getAtoresDeMesmoNome(atores, ator.nome, ator.id).length > 0;
+  const nome =
+    repetido && ator.representante
+      ? `${ator.nome} – ${ator.representante}`
+      : ator.nome;
+  return ator.exclusao ? `${nome} (excluído)` : nome;
+}
+
+/**
+ * Nomes dos responsáveis pelo encaminhamento, na ordem da aba Atores, com a
+ * pessoa, se houver. "entidadeId" é o formato antigo, de um só responsável.
+ */
 export function getNomesDosResponsaveis(demanda, enc) {
-  const ids = Array.isArray(enc.entidadeIds)
-    ? enc.entidadeIds
-    : [enc.entidadeId];
-  const nomes = (demanda.atores || [])
+  const ids = (
+    Array.isArray(enc.entidadeIds) ? enc.entidadeIds : [enc.entidadeId]
+  ).filter(Boolean);
+  const atores = demanda.atores || [];
+  const nomes = atores
     .filter((ator) => ids.includes(ator.id))
-    .map(getNomeDoAtor);
+    .map((ator) => getNomeDoAtor(ator, atores));
+  ids
+    .filter((id) => !atores.some((ator) => ator.id === id))
+    .forEach(() => nomes.push("Ator não encontrado"));
   return `${nomes.join(", ") || "Ninguém designado"}${
     enc.pessoa ? ` (${enc.pessoa})` : ""
   }`;
@@ -776,17 +819,7 @@ function renderEixosUI(demanda) {
             const origemTexto = `${
               enc.atoOrigem.tipo || "Ato"
             } de ${dataFormatada}`;
-            // Lógica para montar o nome do responsável (órgão + pessoa)
-            let responsaveisDisplay = (enc.entidadeIds || [])
-              .map((id) => {
-                const ator = (demanda.atores || []).find((a) => a.id === id);
-                return ator ? getNomeDoAtor(ator) : "Ator não encontrado";
-              })
-              .join(", ");
-
-            if (enc.pessoa) {
-              responsaveisDisplay += ` (${enc.pessoa})`;
-            }
+            const responsaveisDisplay = getNomesDosResponsaveis(demanda, enc);
             const comentarioHTML = enc.comentarioCumprimento
               ? `<div class="encaminhamento-comentario">${escaparTexto(enc.comentarioCumprimento).replace(
                   /\n/g,
@@ -1363,30 +1396,7 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
 
   const tableRows = encaminhamentos
     .map((enc) => {
-      let responsaveisNomes = [];
-      if (Array.isArray(enc.entidadeIds)) {
-        responsaveisNomes = enc.entidadeIds
-          .map((id) => {
-            const ator = (demanda.atores || []).find((a) => a.id === id);
-            return ator ? getNomeDoAtor(ator) : "ID não encontrado";
-          })
-          .filter((nome) => nome);
-      } else if (enc.entidadeId) {
-        const ator = (demanda.atores || []).find(
-          (a) => a.id === enc.entidadeId
-        );
-        if (ator) responsaveisNomes.push(getNomeDoAtor(ator));
-      }
-
-      let responsaveisDisplay =
-        responsaveisNomes.length > 0
-          ? responsaveisNomes.join(", ")
-          : "Ninguém designado";
-
-      // ADICIONADO: Acrescenta o nome da pessoa, se existir.
-      if (enc.pessoa) {
-        responsaveisDisplay += ` (${enc.pessoa})`;
-      }
+      const responsaveisDisplay = getNomesDosResponsaveis(demanda, enc);
 
       // CORREÇÃO: Cria a célula de comentário condicionalmente
       const commentCellHTML = isEditing
@@ -1581,18 +1591,13 @@ function renderEncaminhamentoModal(atoId, encaminhamento = null) {
     }
   }
   // O ator excluído só aparece se já for responsável por este encaminhamento.
-  const todosAtores = (demanda.atores || []).filter(
-    (ator) => !ator.exclusao || selectedIds.includes(ator.id)
-  );
-  const atoresUnicos = todosAtores.filter(
-    (ator, index, self) =>
-      self.findIndex((a) => getNomeDoAtor(a) === getNomeDoAtor(ator)) === index
-  );
-  const atoresOptions = atoresUnicos
+  const todosAtores = demanda.atores || [];
+  const atoresOptions = todosAtores
+    .filter((ator) => !ator.exclusao || selectedIds.includes(ator.id))
     .map((ator) => {
       const isSelected = selectedIds.includes(ator.id);
       return `<option value="${escaparTexto(ator.id)}" ${isSelected ? "selected" : ""}>${
-        escaparTexto(getNomeDoAtor(ator))
+        escaparTexto(getNomeDoAtor(ator, todosAtores))
       }</option>`;
     })
     .join("");
