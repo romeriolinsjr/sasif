@@ -564,6 +564,12 @@ function montarDadosFicticios(uids) {
         nome: "Entidade Cadastrada por Engano",
         representante: "Representante Fictício",
       },
+      {
+        // Mesmo nome de "_ator2"
+        id: "_ator5",
+        nome: "Associação Exemplo",
+        representante: "Tesoureira Fictícia",
+      },
     ],
     eventos: [
       {
@@ -658,6 +664,29 @@ function montarDadosFicticios(uids) {
             prazo: "",
             dataLimite: textoData(30),
             descricao: "Encaminhamento com data distante.",
+            status: "pendente",
+            eixoId: "_eixo1",
+            comentarioCumprimento: "",
+          },
+          {
+            // Dois responsáveis de mesmo nome
+            id: "_enc7",
+            entidadeIds: ["_ator2", "_ator5"],
+            pessoa: "",
+            prazo: "",
+            dataLimite: textoData(3),
+            descricao: "Encaminhamento com responsáveis de mesmo nome.",
+            status: "pendente",
+            eixoId: "_eixo1",
+            comentarioCumprimento: "",
+          },
+          {
+            // Formato antigo, dentro de um eixo
+            id: "_enc8",
+            entidadeId: "_ator1",
+            pessoa: "Pessoa Fictícia",
+            prazo: "60 dias",
+            descricao: "Encaminhamento em formato antigo, com eixo.",
             status: "pendente",
             eixoId: "_eixo1",
             comentarioCumprimento: "",
