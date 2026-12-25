@@ -1,6 +1,6 @@
 # SASIF: planejamento
 
-*Iniciado em 21/12/2026. Atualizado em 24/12/2026.*
+*Iniciado em 21/12/2026. Atualizado em 25/12/2026.*
 
 **Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade.
 
@@ -32,11 +32,16 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 **Fase 1 (concluída em 24/12/2026):** exportação única dos processos, para conferência fora do SASIF e correção manual (seção 3.7 da contextualização).
 
 **Fase 2: correção pelo SASIF, a partir de um arquivo**
+- **Em pausa** até o fim do recesso.
 - O SASIF, ainda sem conexão com o PJe, abre um arquivo de divergências, mostra a lista e grava só o que o usuário aprovar, item por item ou em grupo, inclusive o cadastro de processos novos e as mudanças de status (suspensão, extinção e volta a ativo).
 - **A tela de aprovação e o formato do arquivo devem servir também à fase 3.**
 - **A alinhar:**
   - o formato do arquivo;
-  - o motivo da suspensão, que é obrigatório. O PJe 2.x indica o tipo do sobrestamento (parcelamento, art. 40, embargos, recuperação judicial etc.), que pode servir de sugestão, a ser confirmada ou trocada pelo usuário ao aprovar. Será preciso definir a correspondência com os motivos cadastrados no SASIF.
+  - o motivo da suspensão, que é obrigatório. O PJe 2.x indica o tipo do sobrestamento (parcelamento, art. 40, embargos, recuperação judicial etc.), que pode servir de sugestão, a ser confirmada ou trocada pelo usuário ao aprovar. Será preciso definir a correspondência com os motivos cadastrados no SASIF;
+  - a prevenção confirmada: no PJe, alguns processos com apensamento certificado aparecem assim, e não como dependência. Falta confirmar com a Secretaria qual é o registro correto;
+  - o apenso no SASIF sem associação no PJe: não é divergência do SASIF, porque a associação pode não ter sido feita lá. Listar à parte;
+  - a dependência do piloto: considerar só as execuções fiscais, porque há também embargos de terceiro e petições;
+  - o status no SASIF do processo suspenso pelo art. 40 e depois arquivado sem baixa.
 - **Requisitos de gravação** (defeitos da versão antiga a evitar e proteções a manter):
   - ler corretamente valor com ponto decimal (`1234.56` era lido como `123456`);
   - aceitar mais de 500 processos de uma vez;
@@ -60,14 +65,9 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 ### P25. Duas pessoas na mesma demanda
 Quem salva por último apaga a alteração da outra pessoa, porque as listas são regravadas inteiras. Tratar antes de abrir o acesso a mais usuários.
 
-### P36. Atores com o mesmo nome
-**Hoje:** a lista de responsáveis do encaminhamento mostra só um dos atores de mesmo nome. Se ambos forem responsáveis, editar o encaminhamento remove um deles.
-**A alinhar:** impedir nomes repetidos no cadastro de atores ou mostrar todos na lista.
-**Onde:** `demandasEstruturais.js` (`renderEncaminhamentoModal`).
-
-### P39. Responsável ausente na aba Eixos
-**Hoje:** na aba Eixos, o encaminhamento gravado no formato antigo (`entidadeId`, um só responsável) aparece sem o nome do responsável. Na aba Encaminhamentos, aparece certo.
-**Onde:** `demandasEstruturais.js` (`renderEixosUI`). A função `getNomesDosResponsaveis`, usada no Dashboard, já lê os dois formatos e pode servir às duas abas.
+### P42. Encaminhamento duplicado depois de falha na gravação
+**Hoje:** se a gravação de um encaminhamento novo falhar, ele continua na memória do app, e tentar de novo grava dois iguais. A mesma falha foi corrigida no cadastro de atores.
+**Onde:** `demandasEstruturais.js` (`handleSaveEncaminhamento`).
 
 ### P40. Filtro de status "Ativo" nos Relatórios
 **Hoje:** o filtro "Ativo" não traz os processos antigos sem `status`, embora o app os exiba como Ativos nas outras telas.
