@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo e ícone de exportação dos Relatórios).*
+*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo, ícone de exportação dos Relatórios e unificação das regras repetidas).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -44,7 +44,7 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 - **Motivo da suspensão:** obrigatório quando o status é Suspenso; nos demais, não é gravado. Processos antigos suspensos sem motivo são exibidos normalmente, mas qualquer edição pelo formulário exige informá-lo.
 - **Cadastro de motivo:** em Configurações ou pelo botão "Cadastrar novo motivo" do formulário do processo, ambos por `cadastrarMotivo` (`configuracoes.js`). Nome repetido, sem diferenciar maiúsculas, acentos nem espaços a mais (`simplificarTexto`, em `utils.js`), não gera outro cadastro. A edição de um motivo não faz essa conferência.
 - **Suspender ou reativar o piloto não altera os apensos.** É intencional: eles já estão baixados.
-- **Ordem da lista:** por exequente; em cada um, primeiro o piloto, com os apensos recolhidos, e depois os autônomos. É a ordem desejada.
+- **Ordem da lista:** por exequente; em cada um, primeiro o piloto, com os apensos recolhidos, e depois os autônomos. É a ordem desejada, e vale também nas exportações. Os sem exequente válido vêm no início.
 - **Promover a piloto** (apenso ou autônomo): o escolhido vira piloto, Ativo e sem motivo de suspensão; o antigo piloto e os demais apensos passam a apensos dele, tudo numa só gravação. O antigo piloto fica **Baixado**, sem motivo de suspensão, salvo se Extinto, caso em que continua Extinto; os demais apensos mantêm o status. Sem piloto válido, só o escolhido é alterado.
 - **Promoção em grupo suspenso:** a suspensão não passa ao novo piloto. A confirmação avisa e pede que ela seja registrada nele, se ainda valer.
 - **Desapensar:** o apenso vira autônomo e **Ativo**, sem motivo de suspensão, salvo se Extinto, caso em que continua Extinto.
@@ -320,16 +320,16 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Remoção só do service worker e das cópias do SASIF (`teste/ambienteTeste.js`) | Outro app do usuário pode usar o mesmo endereço local |
 | Marca invisível no início do CSV | Faz o Excel exibir os acentos |
 
-## 11. Regras escritas em mais de um lugar
+## 11. Regras reunidas em um só lugar
 
-Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificação:
+Usar sempre estas funções, sem repetir a regra em outra tela. Não há, hoje, repetição conhecida.
 
-| Regra | Onde |
-|---|---|
-| Prazos de análise | `utils.js`, textos e formulário de `devedores.js` |
-| Ordem dos processos | `processos.js`, `devedores.js` (`ordenarProcessosParaExportacao`, usada nas exportações do devedor e na da conferência) |
-| Prazo da investigação | `utils.js`, `dashboard.js` |
-| Lista de encaminhamentos | `demandasEstruturais.js` (abas Encaminhamentos e Eixos) |
+| Regra | Onde fica | Quem usa |
+|---|---|---|
+| Prazos de análise | `PRAZOS_DE_ANALISE` (`utils.js`) | Cálculo, texto de ajuda e formulário do devedor |
+| Ordem dos processos | `ordenarProcessos` (`utils.js`) | Tela do devedor, exportações e conferência com o PJe |
+| Prazo da investigação | `getPrazoStatus` (`utils.js`) | Investigação Fiscal e Dashboard |
+| Tabela de encaminhamentos | `montarTabelaDeEncaminhamentos` (`demandasEstruturais.js`) | Abas Encaminhamentos e Eixos |
 
 ## 12. Registro de decisões
 
