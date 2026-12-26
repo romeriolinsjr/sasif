@@ -4,7 +4,7 @@
 // (Versão com funcionalidade de comentários nos encaminhamentos - CORRIGIDA)
 // ==================================================================
 
-import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
+import { foiRecusado, mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
 import { db, storage } from "./firebase.js";
 import {
   contentArea,
@@ -43,6 +43,248 @@ let activeDemandaState = {
   isEditingEncaminhamentos: false,
   isEditingDemandas: false,
 };
+
+// ==================================================================
+// GRAVAÇÃO
+// A demanda é um documento só, com listas dentro. Toda alteração passa por
+// alterarDemanda(), que lê o documento no banco e aplica só o que mudou. Gravar
+// a lista que está na memória apagaria o que outra pessoa acabou de incluir.
+// ==================================================================
+const LIMITE_DE_ESPERA_MS = 20000;
+
+/** Recusa explicada ao usuário: nada foi gravado. */
+class Aviso extends Error {}
+
+/** Outra pessoa mudou os mesmos campos enquanto a janela estava aberta. */
+class Conflito extends Error {
+  constructor(atual, campos) {
+    super("Item alterado por outra pessoa.");
+    this.atual = atual;
+    this.campos = campos;
+  }
+}
+
+/**
+ * "base" é o item como estava ao abrir a janela; "conferido", a última versão
+ * que o usuário viu, para notar a alteração de outra pessoa. Os identificadores
+ * do item novo não mudam enquanto a janela estiver aberta: salvar de novo depois
+ * de uma falha não duplica o item.
+ */
+let janelaAtual = { base: {}, conferido: {}, novoId: null, novoAtoId: null };
+
+const criarId = () => `_${Math.random().toString(36).substr(2, 9)}`;
+
+function prepararJanela(item) {
+  const base = item || {};
+  janelaAtual = {
+    base,
+    conferido: base,
+    novoId: criarId(),
+    novoAtoId: criarId(),
+  };
+}
+
+/**
+ * Altera a demanda a partir do que está no banco. Sem internet, dá erro, em vez
+ * de deixar a gravação pendente. Se outra pessoa gravar ao mesmo tempo, o
+ * Firebase chama "alterar" de novo, com os dados novos.
+ * @param {(demanda: object) => object|null} alterar Recebe a demanda e devolve
+ * os campos a gravar, ou null, se não houver nada a fazer.
+ */
+async function alterarDemanda(demandaId, alterar) {
+  if (!navigator.onLine)
+    throw new Aviso(
+      "Sem internet: nada foi gravado. Tente de novo quando a conexão voltar."
+    );
+  const ref = db.collection("demandasEstruturais").doc(demandaId);
+  let desistiu = false;
+  const gravacao = db.runTransaction(async (transacao) => {
+    const doc = await transacao.get(ref);
+    if (desistiu) throw new Error("Tempo de espera esgotado.");
+    if (!doc.exists)
+      throw new Aviso("Esta demanda foi excluída por outra pessoa. Nada foi gravado.");
+    const alteracoes = alterar(doc.data());
+    if (alteracoes) transacao.update(ref, alteracoes);
+  });
+  let relogio;
+  const limite = new Promise((_, reject) => {
+    relogio = setTimeout(() => {
+      desistiu = true;
+      reject(
+        Object.assign(new Error("Tempo de espera esgotado."), {
+          code: "tempo-esgotado",
+        })
+      );
+    }, LIMITE_DE_ESPERA_MS);
+  });
+  return Promise.race([gravacao, limite]).finally(() => clearTimeout(relogio));
+}
+
+/** O mesmo que alterarDemanda(), mas pergunta o que fazer no conflito. */
+async function alterarComPergunta(demandaId, alterar) {
+  for (;;) {
+    try {
+      await alterarDemanda(demandaId, alterar);
+      return true;
+    } catch (error) {
+      if (!(error instanceof Conflito)) throw error;
+      if (
+        !confirm(
+          `Outra pessoa alterou este item depois que você abriu a janela. No banco, agora está assim:\n\n${error.campos.join(
+            "\n"
+          )}\n\nDeseja gravar a sua versão no lugar? Se cancelar, nada será gravado, e a janela continuará aberta.`
+        )
+      )
+        return false;
+      janelaAtual.conferido = error.atual;
+    }
+  }
+}
+
+function mensagemDaGravacao(error, mensagem) {
+  if (error instanceof Aviso) return error.message;
+  if (error?.code === "tempo-esgotado")
+    return "O banco de dados demorou a responder, e a alteração pode ou não ter sido gravada. Verifique a internet e tente de novo.";
+  if (error?.code === "unavailable")
+    return "Não foi possível falar com o banco de dados. Verifique a internet e tente de novo.";
+  return mensagemDeFalha(error, mensagem);
+}
+
+/**
+ * Grava uma alteração da demanda aberta. Se houver janela, ela fica travada
+ * durante a gravação e só fecha se der certo.
+ * @param {string} mensagem Aviso de sucesso; vazio para não avisar.
+ * @param {string} falha Mensagem para as falhas sem explicação própria.
+ * @returns {Promise<boolean>} Se gravou.
+ */
+async function gravar(
+  alterar,
+  mensagem,
+  falha,
+  demandaId = activeDemandaState.demandaId
+) {
+  const janela = document.querySelector(".modal-overlay");
+  const botoes = janela
+    ? [...janela.querySelectorAll('.form-buttons button:not([data-janela="fechar"])')]
+    : [];
+  if (botoes.some((botao) => botao.disabled)) return false;
+  const erro = janela?.querySelector("#error-message");
+  if (erro) erro.textContent = "";
+  botoes.forEach((botao) => (botao.disabled = true));
+  if (janela) travarJanela(janela, true);
+  try {
+    if (!(await alterarComPergunta(demandaId, alterar)))
+      return false;
+    if (mensagem) showToast(mensagem);
+    janela?.remove();
+    return true;
+  } catch (error) {
+    if (!(error instanceof Aviso))
+      console.error("Erro ao gravar a demanda:", error);
+    const texto = mensagemDaGravacao(error, falha);
+    if (erro) erro.textContent = texto;
+    else showToast(texto, "error");
+    return false;
+  } finally {
+    botoes.forEach((botao) => (botao.disabled = false));
+    if (janela) travarJanela(janela, false);
+  }
+}
+
+/** Compara valores de campos: datas pelo dia e hora, listas sem ordem. */
+function mesmoValor(a, b) {
+  const simplificar = (valor) =>
+    Array.isArray(valor)
+      ? JSON.stringify([...valor].sort())
+      : getSafeDate(valor)?.getTime() ?? valor ?? "";
+  return simplificar(a) === simplificar(b);
+}
+
+/**
+ * Interrompe a gravação se outra pessoa mudou algum campo que a janela edita.
+ * @param {object} rotulos Para cada campo, o nome dele e, se o valor não for um
+ * texto, a função que o descreve.
+ */
+function conferirConflito(atual, novos, rotulos) {
+  const { conferido } = janelaAtual;
+  const campos = Object.keys(rotulos)
+    .filter(
+      (campo) =>
+        campo in novos &&
+        !mesmoValor(atual[campo], conferido[campo]) &&
+        !mesmoValor(atual[campo], novos[campo])
+    )
+    .map((campo) => {
+      const [nome, descrever] = [].concat(rotulos[campo]);
+      const texto = String(
+        (descrever ? descrever(atual[campo], atual) : atual[campo]) || "vazio"
+      );
+      return `• ${nome}: ${
+        texto.length > 200 ? `${texto.slice(0, 200)}...` : texto
+      }`;
+    });
+  if (campos.length > 0) throw new Conflito(atual, campos);
+}
+
+const descreverData = (data) =>
+  getSafeDate(data)?.toLocaleDateString("pt-BR") || "";
+
+function avisoDeExcluido(item) {
+  return new Aviso(
+    `${item} foi excluído por outra pessoa. Nada foi gravado. Se precisar do texto, copie-o antes de fechar a janela.`
+  );
+}
+
+/** A lista com o item novo no fim ou, se já estiver nela, no lugar do atual. */
+function incluirNaLista(lista, item) {
+  return lista.some((outro) => outro.id === item.id)
+    ? lista.map((outro) =>
+        outro.id === item.id ? { ...outro, ...item } : outro
+      )
+    : [...lista, item];
+}
+
+/** Identificadores dos encaminhamentos do ato, como estão na tela. */
+function getEncaminhamentosNaTela(atoId) {
+  const demanda = demandasCache.find(
+    (d) => d.id === activeDemandaState.demandaId
+  );
+  const ato = (demanda?.atosDeAudiencia || []).find((a) => a.id === atoId);
+  return (ato?.encaminhamentos || []).map((enc) => enc.id);
+}
+
+/** Impede apagar o ato que recebeu encaminhamentos depois da confirmação. */
+function exigirSemNovidades(atos, atoId, conhecidos) {
+  const ato = atos.find((a) => a.id === atoId);
+  if (
+    (ato?.encaminhamentos || []).some((enc) => !conhecidos.includes(enc.id))
+  )
+    throw new Aviso(
+      "Outra pessoa acabou de incluir encaminhamentos no ato que seria excluído. Nada foi excluído. Confira-os antes de tentar de novo."
+    );
+}
+
+/** Altera um encaminhamento; "alterar" recebe o atual e devolve o novo. */
+function trocarEncaminhamento(demanda, atoId, encId, alterar) {
+  const atos = demanda.atosDeAudiencia || [];
+  const atual = (
+    atos.find((a) => a.id === atoId)?.encaminhamentos || []
+  ).find((enc) => enc.id === encId);
+  if (!atual) throw avisoDeExcluido("Este encaminhamento");
+  const novo = alterar(atual);
+  return {
+    atosDeAudiencia: atos.map((ato) =>
+      ato.id === atoId
+        ? {
+            ...ato,
+            encaminhamentos: ato.encaminhamentos.map((enc) =>
+              enc.id === encId ? novo : enc
+            ),
+          }
+        : ato
+    ),
+  };
+}
 
 // ==================================================================
 // PÁGINA DE LISTAGEM PRINCIPAL
@@ -462,6 +704,7 @@ function renderAtoresList(atores) {
   container.innerHTML = `<table class="data-table"><thead><tr><th class="coluna-ordem" style="width:100px;">Ordem</th><th>Nome da Entidade</th><th>Representante</th><th class="actions-cell coluna-acoes">Ações</th></tr></thead><tbody>${tableRows}${linhasExcluidos}</tbody></table>`;
 }
 function renderAtorModal(ator = null) {
+  prepararJanela(ator);
   const isEditing = ator !== null;
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
@@ -489,11 +732,10 @@ async function handleSaveAtor(atorId = null) {
   const demanda = demandasCache.find(
     (d) => d.id === activeDemandaState.demandaId
   );
-  // Cópia: se a gravação falhar, a lista em memória não pode ficar alterada.
-  let atores = [...(demanda.atores || [])];
-  const nomeAtual = atores.find((ator) => ator.id === atorId)?.nome;
+  const atoresNaTela = demanda.atores || [];
+  const nomeAtual = atoresNaTela.find((ator) => ator.id === atorId)?.nome;
   if (simplificarTexto(nome) !== simplificarTexto(nomeAtual)) {
-    const [igual] = getAtoresDeMesmoNome(atores, nome, atorId);
+    const [igual] = getAtoresDeMesmoNome(atoresNaTela, nome, atorId);
     if (
       igual &&
       !confirm(
@@ -508,28 +750,25 @@ async function handleSaveAtor(atorId = null) {
     )
       return;
   }
-  if (atorId) {
-    atores = atores.map((ator) =>
-      ator.id === atorId ? { ...ator, nome, representante } : ator
-    );
-  } else {
-    const novoAtor = {
-      id: `_${Math.random().toString(36).substr(2, 9)}`,
-      nome,
-      representante,
-    };
-    atores.push(novoAtor);
-  }
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(activeDemandaState.demandaId)
-      .update({ atores });
-    showToast(`Ator ${atorId ? "atualizado" : "salvo"}!`);
-    document.body.removeChild(document.querySelector(".modal-overlay"));
-  } catch (error) {
-    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro ao salvar.");
-  }
+  const novos = { nome, representante };
+  await gravar(
+    (d) => {
+      const atores = d.atores || [];
+      if (!atorId)
+        return {
+          atores: incluirNaLista(atores, { id: janelaAtual.novoId, ...novos }),
+        };
+      const atual = atores.find((ator) => ator.id === atorId);
+      if (!atual) throw avisoDeExcluido("Este ator");
+      conferirConflito(atual, novos, {
+        nome: "Nome",
+        representante: "Representante",
+      });
+      return { atores: incluirNaLista(atores, { ...atual, ...novos }) };
+    },
+    `Ator ${atorId ? "atualizado" : "salvo"}!`,
+    "Erro ao salvar."
+  );
 }
 
 /** Encaminhamentos que citam o ator, inclusive no formato antigo. */
@@ -565,14 +804,24 @@ function getNomeDoAtor(ator, atores) {
   return ator.exclusao ? `${nome} (excluído)` : nome;
 }
 
-/**
- * Nomes dos responsáveis pelo encaminhamento, na ordem da aba Atores, com a
- * pessoa, se houver. "entidadeId" é o formato antigo, de um só responsável.
- */
-export function getNomesDosResponsaveis(demanda, enc) {
-  const ids = (
+/** "entidadeId" é o formato antigo, de um só responsável. */
+function getIdsDosResponsaveis(enc) {
+  return (
     Array.isArray(enc.entidadeIds) ? enc.entidadeIds : [enc.entidadeId]
   ).filter(Boolean);
+}
+
+/** O encaminhamento com os responsáveis no formato atual. */
+function comResponsaveis({ entidadeId, ...enc }) {
+  return { ...enc, entidadeIds: getIdsDosResponsaveis({ ...enc, entidadeId }) };
+}
+
+/**
+ * Nomes dos responsáveis pelo encaminhamento, na ordem da aba Atores, com a
+ * pessoa, se houver.
+ */
+export function getNomesDosResponsaveis(demanda, enc) {
+  const ids = getIdsDosResponsaveis(enc);
   const atores = demanda.atores || [];
   const nomes = atores
     .filter((ator) => ids.includes(ator.id))
@@ -632,19 +881,22 @@ function handleDeleteAtor(atorId) {
   exibirJanela(modalOverlay);
 }
 
-/** Grava a lista de atores e fecha a janela, se houver. */
-async function salvarAtores(atores, mensagem) {
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(activeDemandaState.demandaId)
-      .update({ atores });
-    showToast(mensagem);
-    document.querySelector(".modal-overlay")?.remove();
-  } catch (error) {
-    console.error("Erro ao salvar os atores:", error);
-    showToast(mensagemDeFalha(error, "Ocorreu um erro. Nada foi alterado."), "error");
-  }
+/** Altera um ator; "alterar" recebe o atual e devolve o novo. */
+function trocarAtor(atorId, alterar, mensagem) {
+  return gravar(
+    (d) => {
+      const atores = d.atores || [];
+      if (!atores.some((ator) => ator.id === atorId))
+        throw avisoDeExcluido("Este ator");
+      return {
+        atores: atores.map((ator) =>
+          ator.id === atorId ? alterar(ator) : ator
+        ),
+      };
+    },
+    mensagem,
+    "Ocorreu um erro. Nada foi alterado."
+  );
 }
 
 function handleMarcarAtorExcluido(atorId) {
@@ -655,13 +907,9 @@ function handleMarcarAtorExcluido(atorId) {
       "Informe a data da exclusão.";
     return;
   }
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
-  );
-  salvarAtores(
-    (demanda.atores || []).map((ator) =>
-      ator.id === atorId ? { ...ator, exclusao: { data, motivo } } : ator
-    ),
+  trocarAtor(
+    atorId,
+    (ator) => ({ ...ator, exclusao: { data, motivo } }),
     "Ator marcado como excluído."
   );
 }
@@ -673,59 +921,46 @@ function handleReincluirAtor(atorId) {
     )
   )
     return;
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
-  );
-  salvarAtores(
-    (demanda.atores || []).map((ator) => {
-      if (ator.id !== atorId) return ator;
-      const { exclusao, ...semExclusao } = ator;
-      return semExclusao;
-    }),
+  trocarAtor(
+    atorId,
+    ({ exclusao, ...semExclusao }) => semExclusao,
     "Ator reincluído."
   );
 }
 
 function handleApagarAtor(atorId) {
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
-  );
-  // Outra pessoa pode ter citado o ator depois que a janela foi aberta.
-  if (getEncaminhamentosDoAtor(demanda, atorId).length > 0) {
-    showToast(
-      "Este ator é citado em encaminhamentos e não pode ser apagado.",
-      "error"
-    );
-    return;
-  }
   if (!confirm("Apagar este ator de vez? Esta ação não pode ser desfeita."))
     return;
-  salvarAtores(
-    (demanda.atores || []).filter((ator) => ator.id !== atorId),
-    "Ator apagado."
+  gravar(
+    (d) => {
+      // Outra pessoa pode ter citado o ator depois que a janela foi aberta.
+      if (getEncaminhamentosDoAtor(d, atorId).length > 0)
+        throw new Aviso(
+          "Este ator é citado em encaminhamentos e não pode ser apagado."
+        );
+      return { atores: (d.atores || []).filter((ator) => ator.id !== atorId) };
+    },
+    "Ator apagado.",
+    "Ocorreu um erro. Nada foi alterado."
   );
 }
 async function handleMoveAtor(atorId, direction) {
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
+  await gravar(
+    (d) => {
+      const atores = [...(d.atores || [])];
+      const index = atores.findIndex((ator) => ator.id === atorId);
+      if (index === -1) return null;
+      // Pula os atores excluídos, que ficam no fim da tabela.
+      const passo = direction === "up" ? -1 : 1;
+      let vizinho = index + passo;
+      while (atores[vizinho]?.exclusao) vizinho += passo;
+      if (!atores[vizinho]) return null;
+      [atores[index], atores[vizinho]] = [atores[vizinho], atores[index]];
+      return { atores };
+    },
+    "",
+    "Erro ao reordenar."
   );
-  let atores = [...(demanda.atores || [])];
-  const index = atores.findIndex((ator) => ator.id === atorId);
-  if (index === -1) return;
-  // Pula os atores excluídos, que ficam no fim da tabela.
-  const passo = direction === "up" ? -1 : 1;
-  let vizinho = index + passo;
-  while (atores[vizinho]?.exclusao) vizinho += passo;
-  if (!atores[vizinho]) return;
-  [atores[index], atores[vizinho]] = [atores[vizinho], atores[index]];
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(activeDemandaState.demandaId)
-      .update({ atores });
-  } catch (error) {
-    showToast(mensagemDeFalha(error, "Erro ao reordenar."), "error");
-  }
 }
 
 function renderEixosUI(demanda) {
@@ -878,6 +1113,7 @@ function renderEixosUI(demanda) {
 }
 
 function renderDescricaoModal(title, currentText, onSave) {
+  prepararJanela({ descricao: currentText });
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
   modalOverlay.innerHTML = `<div class="modal-content"><h3 id="modal-title">${escaparTexto(title)}</h3><div class="form-group"><textarea id="descricao-textarea" rows="10" style="width: 100%;">${escaparTexto(currentText)}</textarea></div><div id="error-message"></div><div class="form-buttons"><button id="save-descricao-btn" class="btn-primary">Salvar</button><button data-janela="fechar" class="btn-secondary">Cancelar</button></div></div>`;
@@ -889,38 +1125,36 @@ function renderDescricaoModal(title, currentText, onSave) {
     });
 }
 async function handleSaveDescricaoGeral(newText) {
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(activeDemandaState.demandaId)
-      .update({ descricaoGeral: newText });
-    showToast("Descrição salva!");
-    document.body.removeChild(document.querySelector(".modal-overlay"));
-  } catch (error) {
-    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro.");
-  }
+  await gravar(
+    (d) => {
+      conferirConflito(
+        { descricao: d.descricaoGeral },
+        { descricao: newText },
+        { descricao: "Descrição" }
+      );
+      return { descricaoGeral: newText };
+    },
+    "Descrição salva!",
+    "Erro."
+  );
 }
 async function handleSaveDescricaoEixo(newText) {
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
+  const eixoId = activeDemandaState.activeEixoId;
+  await gravar(
+    (d) => {
+      const eixos = d.eixos || [];
+      const atual = eixos.find((eixo) => eixo.id === eixoId);
+      if (!atual) throw avisoDeExcluido("Este eixo");
+      const novos = { descricao: newText };
+      conferirConflito(atual, novos, { descricao: "Descrição" });
+      return { eixos: incluirNaLista(eixos, { ...atual, ...novos }) };
+    },
+    "Descrição salva!",
+    "Erro."
   );
-  const eixosAtualizados = demanda.eixos.map((eixo) =>
-    eixo.id === activeDemandaState.activeEixoId
-      ? { ...eixo, descricao: newText }
-      : eixo
-  );
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(activeDemandaState.demandaId)
-      .update({ eixos: eixosAtualizados });
-    showToast("Descrição salva!");
-    document.body.removeChild(document.querySelector(".modal-overlay"));
-  } catch (error) {
-    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro.");
-  }
 }
 function renderEixoModal() {
+  prepararJanela();
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
   modalOverlay.innerHTML = `<div class="modal-content"><h3>Adicionar Novo Eixo</h3><div class="form-group"><label for="eixo-name">Nome</label><input type="text" id="eixo-name" required></div><div id="error-message"></div><div class="form-buttons"><button data-action="save-eixo" class="btn-primary">Salvar</button><button data-janela="fechar" class="btn-secondary">Cancelar</button></div></div>`;
@@ -935,22 +1169,24 @@ async function handleSaveEixo() {
     return;
   }
   const novoEixo = {
-    id: `_${Math.random().toString(36).substr(2, 9)}`,
+    id: janelaAtual.novoId,
     nome: nomeEixo,
     descricao: "",
     criadoEm: firebase.firestore.Timestamp.now(),
   };
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(activeDemandaState.demandaId)
-      .update({ eixos: firebase.firestore.FieldValue.arrayUnion(novoEixo) });
-    activeDemandaState.activeEixoId = novoEixo.id;
-    showToast("Eixo adicionado!");
-    document.body.removeChild(document.querySelector(".modal-overlay"));
-  } catch (error) {
-    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro.");
-  }
+  const gravou = await gravar(
+    (d) => ({ eixos: incluirNaLista(d.eixos || [], novoEixo) }),
+    "Eixo adicionado!",
+    "Erro."
+  );
+  if (!gravou) return;
+  activeDemandaState.activeEixoId = novoEixo.id;
+  // Se a lista ainda não chegou com o eixo novo, a tela o abre quando ela chegar.
+  const demanda = demandasCache.find(
+    (d) => d.id === activeDemandaState.demandaId
+  );
+  if (demanda?.eixos?.some((eixo) => eixo.id === novoEixo.id))
+    renderActiveTabContent();
 }
 async function handleDeleteEixo(eixoId, eixoNome) {
   const demanda = demandasCache.find(
@@ -967,26 +1203,19 @@ async function handleDeleteEixo(eixoId, eixoNome) {
         ])}\n\nEles não serão excluídos e continuarão na aba Encaminhamentos.`
       : "";
   if (!confirm(`Excluir o eixo "${eixoNome}"?${aviso}`)) return;
-  const eixoParaRemover = demanda.eixos.find((e) => e.id === eixoId);
-  const alteracoes = {
-    eixos: firebase.firestore.FieldValue.arrayRemove(eixoParaRemover),
-  };
-  if (citados > 0)
-    alteracoes.atosDeAudiencia = atos.map((ato) => ({
-      ...ato,
-      encaminhamentos: (ato.encaminhamentos || []).map((enc) =>
-        enc.eixoId === eixoId ? { ...enc, eixoId: null } : enc
-      ),
-    }));
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(activeDemandaState.demandaId)
-      .update(alteracoes);
-    showToast("Eixo excluído!");
-  } catch (error) {
-    showToast(mensagemDeFalha(error, "Erro."), "error");
-  }
+  await gravar(
+    (d) => ({
+      eixos: (d.eixos || []).filter((eixo) => eixo.id !== eixoId),
+      atosDeAudiencia: (d.atosDeAudiencia || []).map((ato) => ({
+        ...ato,
+        encaminhamentos: (ato.encaminhamentos || []).map((enc) =>
+          enc.eixoId === eixoId ? { ...enc, eixoId: null } : enc
+        ),
+      })),
+    }),
+    "Eixo excluído!",
+    "Erro."
+  );
 }
 function renderTimeline(eventos) {
   const container = document.getElementById("timeline-container");
@@ -1039,6 +1268,7 @@ function renderTimeline(eventos) {
     .join("");
 }
 function renderEventoModal(evento = null) {
+  prepararJanela(evento);
   const isEditing = evento !== null;
   const demanda = demandasCache.find(
     (d) => d.id === activeDemandaState.demandaId
@@ -1136,18 +1366,16 @@ async function handleSaveEvento(eventoId = null) {
     return;
   }
 
-  let eventos = [...(demanda.eventos || [])];
-  let atos = [...(demanda.atosDeAudiencia || [])];
-  const eventoExistente = eventoId
-    ? eventos.find((e) => e.id === eventoId)
-    : null;
-  const tinhaAtoVinculado = eventoExistente?.atoProcessualId;
+  // O evento como estava ao abrir a janela; vazio, se for novo.
+  const { base, novoId, novoAtoId } = janelaAtual;
+  const idDoEvento = eventoId || novoId;
+  const tinhaAtoVinculado = base.atoProcessualId;
+  const encaminhamentosNaTela = getEncaminhamentosNaTela(tinhaAtoVinculado);
 
   const fileInput = document.getElementById("evento-anexo-input");
   const file = fileInput.files[0];
   const anexoDisplay = document.getElementById("current-anexo-display");
-  const anexoAntigoURL = eventoExistente?.anexoURL || null;
-  const anexoFoiRemovido = anexoAntigoURL && !anexoDisplay;
+  const anexoFoiRemovido = base.anexoURL && !anexoDisplay;
 
   // Pergunta antes de mexer em qualquer arquivo.
   if (
@@ -1164,16 +1392,16 @@ async function handleSaveEvento(eventoId = null) {
   }
 
   // O anexo antigo só é apagado depois de o evento ser gravado sem ele.
-  let anexoURL = anexoAntigoURL;
-  let anexoNome = eventoExistente?.anexoNome || null;
+  let anexoURL = null;
+  let anexoNome = null;
   let caminhoDoNovoAnexo = null;
 
+  travarJanela(saveBtn, true);
   if (file) {
-    travarJanela(saveBtn, true);
     try {
       // Endereço único: com o mesmo nome, o arquivo novo substituiria o antigo.
       const caminho = `demandas/${demanda.id}/eventos/${
-        eventoId || `_${Math.random().toString(36).substr(2, 9)}`
+        idDoEvento
       }/${Date.now()}-${file.name}`;
       const anexoRef = storage.ref(caminho);
       await anexoRef.put(file);
@@ -1187,74 +1415,110 @@ async function handleSaveEvento(eventoId = null) {
         mensagemDeFalha(error, "Não foi possível enviar o arquivo. Nada foi alterado. Tente novamente.");
       saveBtn.disabled = false;
       saveBtn.textContent = "Salvar";
-      return;
-    } finally {
       travarJanela(saveBtn, false);
+      return;
     }
-  } else if (anexoFoiRemovido) {
-    anexoURL = null;
-    anexoNome = null;
   }
 
-  try {
-    const dataFinalEvento = {
-      id: eventoId || `_${Math.random().toString(36).substr(2, 9)}`,
-      titulo: titulo,
-      data: firebase.firestore.Timestamp.fromDate(
-        new Date(dataInput + "T00:00:00")
-      ),
-      tipo: tipo,
-      descricao: descricao,
-      anexoURL: anexoURL,
-      anexoNome: anexoNome,
-      atoProcessualId: eventoExistente?.atoProcessualId || null,
-    };
+  const novos = {
+    titulo,
+    data: firebase.firestore.Timestamp.fromDate(
+      new Date(dataInput + "T00:00:00")
+    ),
+    tipo,
+    descricao,
+    // Só se o anexo foi mexido: outra pessoa pode tê-lo trocado.
+    ...(file || anexoFoiRemovido ? { anexoURL, anexoNome } : {}),
+  };
+  let anexoSubstituido = null;
 
-    if (geraEncaminhamentos && !tinhaAtoVinculado) {
-      const novoAto = {
-        id: `_${Math.random().toString(36).substr(2, 9)}`,
-        tipo: tipo,
-        processoNumero: "",
-        data: dataFinalEvento.data,
-        hora: "",
-        descricao: "",
-        encaminhamentos: [],
-        historicoEventId: dataFinalEvento.id,
-      };
-      atos.push(novoAto);
-      dataFinalEvento.atoProcessualId = novoAto.id;
-    } else if (!geraEncaminhamentos && tinhaAtoVinculado) {
-      atos = atos.filter((a) => a.id !== tinhaAtoVinculado);
-      dataFinalEvento.atoProcessualId = null;
-    }
-
+  const alterar = (d) => {
+    const eventos = d.eventos || [];
+    let atos = d.atosDeAudiencia || [];
+    const atual = eventos.find((e) => e.id === idDoEvento);
     if (eventoId) {
-      eventos = eventos.map((e) => (e.id === eventoId ? dataFinalEvento : e));
-    } else {
-      eventos.push(dataFinalEvento);
+      if (!atual) throw avisoDeExcluido("Este evento");
+      conferirConflito(atual, novos, {
+        titulo: "Título",
+        data: ["Data", descreverData],
+        tipo: "Tipo",
+        descricao: "Descrição",
+        anexoURL: ["Anexo", (_, evento) => evento.anexoNome],
+      });
     }
+    anexoSubstituido =
+      "anexoURL" in novos && atual?.anexoURL !== anexoURL
+        ? atual?.anexoURL || null
+        : null;
 
-    await db.collection("demandasEstruturais").doc(demanda.id).update({
-      eventos: eventos,
+    const evento = {
+      anexoURL: null,
+      anexoNome: null,
+      atoProcessualId: null,
+      ...atual,
+      ...novos,
+      id: idDoEvento,
+    };
+    // O vínculo só muda se a opção foi mudada nesta janela.
+    if (geraEncaminhamentos && !tinhaAtoVinculado && !evento.atoProcessualId) {
+      atos = [
+        ...atos,
+        {
+          id: novoAtoId,
+          tipo,
+          processoNumero: "",
+          data: novos.data,
+          hora: "",
+          descricao: "",
+          encaminhamentos: [],
+          historicoEventId: idDoEvento,
+        },
+      ];
+      evento.atoProcessualId = novoAtoId;
+    } else if (
+      !geraEncaminhamentos &&
+      tinhaAtoVinculado &&
+      evento.atoProcessualId
+    ) {
+      exigirSemNovidades(atos, evento.atoProcessualId, encaminhamentosNaTela);
+      atos = atos.filter((a) => a.id !== evento.atoProcessualId);
+      evento.atoProcessualId = null;
+    }
+    return {
+      eventos: incluirNaLista(eventos, evento),
       atosDeAudiencia: atos,
-    });
+    };
+  };
 
+  let gravou = false;
+  try {
+    gravou = await alterarComPergunta(demanda.id, alterar);
+    if (!gravou) await apagarAnexoNaoUsado(caminhoDoNovoAnexo);
   } catch (error) {
-    console.error("Erro ao salvar evento:", error);
-    await apagarAnexoNaoUsado(caminhoDoNovoAnexo);
-    errorMsg.textContent = mensagemDeFalha(error, "Ocorreu um erro ao salvar.");
+    // Sem resposta do banco, o evento pode ter sido gravado: o arquivo novo só
+    // é apagado quando é certo que não foi.
+    if (error instanceof Aviso || foiRecusado(error))
+      await apagarAnexoNaoUsado(caminhoDoNovoAnexo);
+    if (!(error instanceof Aviso))
+      console.error("Erro ao salvar evento:", error);
+    errorMsg.textContent = mensagemDaGravacao(
+      error,
+      "Ocorreu um erro ao salvar."
+    );
+  } finally {
+    travarJanela(saveBtn, false);
     saveBtn.disabled = false;
     saveBtn.textContent = "Salvar";
-    return;
   }
+  if (!gravou) return;
 
   // Daqui em diante o evento está gravado: o anexo novo não pode ser apagado.
   showToast(`Evento ${eventoId ? "atualizado" : "salvo"}!`);
   errorMsg.closest(".modal-overlay")?.remove();
 
-  if (anexoAntigoURL && anexoURL !== anexoAntigoURL) {
+  if (anexoSubstituido) {
     try {
-      await apagarArquivo(anexoAntigoURL);
+      await apagarArquivo(anexoSubstituido);
     } catch (error) {
       console.error("Erro ao apagar o anexo antigo do evento:", error);
       showToast(
@@ -1294,9 +1558,42 @@ async function handleDeleteEvento(eventoId) {
     return;
   }
 
-  if (eventoParaExcluir.anexoURL) {
+  const { demandaId } = activeDemandaState;
+  const { anexoURL, atoProcessualId } = eventoParaExcluir;
+  const encaminhamentosNaTela = getEncaminhamentosNaTela(atoProcessualId);
+  const conferir = (d) => {
+    const atual = (d.eventos || []).find((e) => e.id === eventoId);
+    if (!atual) return null;
+    if (
+      (atual.anexoURL || null) !== (anexoURL || null) ||
+      (atual.atoProcessualId || null) !== (atoProcessualId || null)
+    )
+      throw new Aviso(
+        "Outra pessoa acabou de alterar este evento. Ele não foi excluído. Confira-o antes de tentar de novo."
+      );
+    exigirSemNovidades(
+      d.atosDeAudiencia || [],
+      atoProcessualId,
+      encaminhamentosNaTela
+    );
+    return atual;
+  };
+
+  try {
+    // Confere no banco antes de apagar o arquivo, que não tem volta.
+    await alterarDemanda(demandaId, (d) => {
+      conferir(d);
+      return null;
+    });
+  } catch (error) {
+    console.error("Erro ao conferir o evento:", error);
+    showToast(mensagemDaGravacao(error, "Erro ao excluir o evento."), "error");
+    return;
+  }
+
+  if (anexoURL) {
     try {
-      await apagarArquivo(eventoParaExcluir.anexoURL);
+      await apagarArquivo(anexoURL);
     } catch (error) {
       console.error("Erro ao excluir o anexo do evento:", error);
       showToast(
@@ -1307,25 +1604,18 @@ async function handleDeleteEvento(eventoId) {
     }
   }
 
-  const eventosAtualizados = (demanda.eventos || []).filter(
-    (e) => e.id !== eventoId
+  await gravar(
+    (d) =>
+      conferir(d) && {
+        eventos: d.eventos.filter((e) => e.id !== eventoId),
+        atosDeAudiencia: (d.atosDeAudiencia || []).filter(
+          (a) => !atoProcessualId || a.id !== atoProcessualId
+        ),
+      },
+    "Evento excluído com sucesso.",
+    "Erro ao excluir o evento.",
+    demandaId
   );
-  let atosAtualizados = [...(demanda.atosDeAudiencia || [])];
-
-  if (eventoParaExcluir.atoProcessualId) {
-    atosAtualizados = atosAtualizados.filter(
-      (a) => a.id !== eventoParaExcluir.atoProcessualId
-    );
-  }
-
-  db.collection("demandasEstruturais")
-    .doc(demanda.id)
-    .update({
-      eventos: eventosAtualizados,
-      atosDeAudiencia: atosAtualizados,
-    })
-    .then(() => showToast("Evento excluído com sucesso."))
-    .catch((error) => showToast(mensagemDeFalha(error, "Erro ao excluir o evento."), "error"));
 }
 
 function renderAtosTimeline(atos) {
@@ -1452,6 +1742,7 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
 }
 
 function renderAtoModal(ato = null) {
+  prepararJanela(ato);
   const isEditing = ato !== null;
   const dataAtoObj = isEditing ? getSafeDate(ato.data) : null;
   const dataFormatada = dataAtoObj
@@ -1525,71 +1816,56 @@ async function handleSaveAto(atoId = null) {
   const data = firebase.firestore.Timestamp.fromDate(
     new Date(dataInput + "T00:00:00")
   );
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
+  const novos = { tipo, processoNumero, data, hora, descricao };
+  await gravar(
+    (d) => {
+      const atos = d.atosDeAudiencia || [];
+      if (!atoId)
+        return {
+          atosDeAudiencia: incluirNaLista(atos, {
+            id: janelaAtual.novoId,
+            ...novos,
+            encaminhamentos: [],
+          }),
+        };
+      const atual = atos.find((a) => a.id === atoId);
+      if (!atual) throw avisoDeExcluido("Este ato");
+      conferirConflito(atual, novos, {
+        tipo: "Tipo",
+        processoNumero: "Processo",
+        data: ["Data", descreverData],
+        hora: "Hora",
+        descricao: "Descrição",
+      });
+      return { atosDeAudiencia: incluirNaLista(atos, { ...atual, ...novos }) };
+    },
+    `Ato ${atoId ? "atualizado" : "salvo"}!`,
+    "Erro ao salvar."
   );
-  let atos = demanda.atosDeAudiencia || [];
-  if (atoId) {
-    atos = atos.map((a) =>
-      a.id === atoId ? { ...a, tipo, processoNumero, data, hora, descricao } : a
-    );
-  } else {
-    const novoAto = {
-      id: `_${Math.random().toString(36).substr(2, 9)}`,
-      tipo,
-      processoNumero,
-      data,
-      hora,
-      descricao,
-      encaminhamentos: [],
-    };
-    atos.push(novoAto);
-  }
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(demanda.id)
-      .update({ atosDeAudiencia: atos });
-    showToast(`Ato ${atoId ? "atualizado" : "salvo"}!`);
-    document.body.removeChild(document.querySelector(".modal-overlay"));
-  } catch (e) {
-    document.getElementById("error-message").textContent = mensagemDeFalha(e, "Erro ao salvar.");
-  }
 }
 
 async function handleDeleteAto(atoId) {
+  const encaminhamentosNaTela = getEncaminhamentosNaTela(atoId);
   if (!confirm("Excluir este ato e todos os seus encaminhamentos?")) return;
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
+  await gravar(
+    (d) => {
+      const atos = d.atosDeAudiencia || [];
+      exigirSemNovidades(atos, atoId, encaminhamentosNaTela);
+      return { atosDeAudiencia: atos.filter((a) => a.id !== atoId) };
+    },
+    "Ato excluído!",
+    "Erro."
   );
-  const atosAtualizados = (demanda.atosDeAudiencia || []).filter(
-    (a) => a.id !== atoId
-  );
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(demanda.id)
-      .update({ atosDeAudiencia: atosAtualizados });
-    showToast("Ato excluído!");
-  } catch (e) {
-    showToast(mensagemDeFalha(e, "Erro."), "error");
-  }
 }
 
 function renderEncaminhamentoModal(atoId, encaminhamento = null) {
   const isEditing = encaminhamento !== null;
+  prepararJanela(isEditing ? comResponsaveis(encaminhamento) : null);
   const demanda = demandasCache.find(
     (d) => d.id === activeDemandaState.demandaId
   );
 
-  let selectedIds = [];
-  if (isEditing) {
-    if (Array.isArray(encaminhamento.entidadeIds)) {
-      selectedIds = encaminhamento.entidadeIds;
-    } else if (encaminhamento.entidadeId) {
-      selectedIds = [encaminhamento.entidadeId];
-    }
-  }
+  const selectedIds = isEditing ? getIdsDosResponsaveis(encaminhamento) : [];
   // O ator excluído só aparece se já for responsável por este encaminhamento.
   const todosAtores = demanda.atores || [];
   const atoresOptions = todosAtores
@@ -1683,107 +1959,107 @@ async function handleSaveEncaminhamento(atoId, encId = null) {
     return;
   }
 
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
+  const novos = {
+    entidadeIds,
+    pessoa,
+    prazo,
+    dataLimite,
+    descricao,
+    eixoId: eixoId || null,
+  };
+  await gravar(
+    (d) => {
+      const atos = d.atosDeAudiencia || [];
+      const ato = atos.find((a) => a.id === atoId);
+      if (!ato) throw avisoDeExcluido("O ato deste encaminhamento");
+      const { base } = janelaAtual;
+      const responsaveisValidos = entidadeIds.every((id) => {
+        const ator = (d.atores || []).find((outro) => outro.id === id);
+        return ator && (!ator.exclusao || base.entidadeIds?.includes(id));
+      });
+      if (!responsaveisValidos)
+        throw new Aviso(
+          "Um dos responsáveis escolhidos foi excluído da demanda por outra pessoa. Nada foi gravado. Escolha outro."
+        );
+      if (eixoId && !(d.eixos || []).some((eixo) => eixo.id === eixoId))
+        throw new Aviso(
+          "O eixo escolhido foi excluído por outra pessoa. Nada foi gravado. Escolha outro."
+        );
+      if (encId)
+        return trocarEncaminhamento(d, atoId, encId, (enc) => {
+          const atual = comResponsaveis(enc);
+          conferirConflito(atual, novos, {
+            entidadeIds: [
+              "Responsáveis",
+              (ids) => getNomesDosResponsaveis(d, { entidadeIds: ids }),
+            ],
+            pessoa: "Pessoa",
+            prazo: "Prazo",
+            dataLimite: [
+              "Data-limite",
+              (data) => data?.split("-").reverse().join("/"),
+            ],
+            descricao: "Descrição",
+            eixoId: [
+              "Eixo",
+              (id) => (d.eixos || []).find((eixo) => eixo.id === id)?.nome,
+            ],
+          });
+          return { ...atual, ...novos };
+        });
+      const encaminhamentos = incluirNaLista(ato.encaminhamentos || [], {
+        id: janelaAtual.novoId,
+        ...novos,
+        status: "pendente",
+        comentarioCumprimento: "",
+      });
+      return {
+        atosDeAudiencia: atos.map((outro) =>
+          outro.id === atoId ? { ...outro, encaminhamentos } : outro
+        ),
+      };
+    },
+    `Encaminhamento ${encId ? "atualizado" : "salvo"}!`,
+    "Erro ao salvar."
   );
-  const atos = demanda.atosDeAudiencia || [];
-  const atoIndex = atos.findIndex((a) => a.id === atoId);
-  if (atoIndex === -1) return;
-
-  let encaminhamentos = atos[atoIndex].encaminhamentos || [];
-  if (encId) {
-    encaminhamentos = encaminhamentos.map((enc) => {
-      if (enc.id === encId) {
-        const updatedEnc = {
-          ...enc,
-          entidadeIds,
-          pessoa,
-          prazo,
-          dataLimite,
-          descricao,
-          eixoId: eixoId || null,
-        };
-        delete updatedEnc.entidadeId;
-        return updatedEnc;
-      }
-      return enc;
-    });
-  } else {
-    const novoEnc = {
-      id: `_${Math.random().toString(36).substr(2, 9)}`,
-      entidadeIds,
-      pessoa,
-      prazo,
-      dataLimite,
-      descricao,
-      status: "pendente",
-      eixoId: eixoId || null,
-      comentarioCumprimento: "",
-    };
-    encaminhamentos.push(novoEnc);
-  }
-
-  atos[atoIndex].encaminhamentos = encaminhamentos;
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(demanda.id)
-      .update({ atosDeAudiencia: atos });
-    showToast(`Encaminhamento ${encId ? "atualizado" : "salvo"}!`);
-    document.body.removeChild(document.querySelector(".modal-overlay"));
-  } catch (e) {
-    document.getElementById("error-message").textContent = mensagemDeFalha(e, "Erro ao salvar.");
-  }
 }
 
 async function handleDeleteEncaminhamento(atoId, encId) {
   if (!confirm("Excluir este encaminhamento?")) return;
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
+  await gravar(
+    (d) => ({
+      atosDeAudiencia: (d.atosDeAudiencia || []).map((ato) =>
+        ato.id === atoId
+          ? {
+              ...ato,
+              encaminhamentos: (ato.encaminhamentos || []).filter(
+                (enc) => enc.id !== encId
+              ),
+            }
+          : ato
+      ),
+    }),
+    "Encaminhamento excluído!",
+    "Erro."
   );
-  const atos = demanda.atosDeAudiencia || [];
-  const atoIndex = atos.findIndex((a) => a.id === atoId);
-  if (atoIndex === -1) return;
-  atos[atoIndex].encaminhamentos = (
-    atos[atoIndex].encaminhamentos || []
-  ).filter((enc) => enc.id !== encId);
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(demanda.id)
-      .update({ atosDeAudiencia: atos });
-    showToast("Encaminhamento excluído!");
-  } catch (e) {
-    showToast(mensagemDeFalha(e, "Erro."), "error");
-  }
 }
 
 async function handleToggleEncaminhamentoStatus(atoId, encId) {
   const demanda = demandasCache.find(
     (d) => d.id === activeDemandaState.demandaId
   );
-  const atos = demanda.atosDeAudiencia || [];
-  const atoIndex = atos.findIndex((a) => a.id === atoId);
-  if (atoIndex === -1) return;
-  atos[atoIndex].encaminhamentos = (atos[atoIndex].encaminhamentos || []).map(
-    (enc) => {
-      if (enc.id === encId) {
-        return {
-          ...enc,
-          status: enc.status === "pendente" ? "cumprido" : "pendente",
-        };
-      }
-      return enc;
-    }
+  const naTela = (demanda.atosDeAudiencia || [])
+    .find((a) => a.id === atoId)
+    ?.encaminhamentos?.find((enc) => enc.id === encId);
+  if (!naTela) return;
+  // A situação escolhida, e não o inverso da que estiver no banco: dois cliques
+  // ao mesmo tempo se anulariam.
+  const status = naTela.status === "pendente" ? "cumprido" : "pendente";
+  await gravar(
+    (d) => trocarEncaminhamento(d, atoId, encId, (enc) => ({ ...enc, status })),
+    "",
+    "Erro ao atualizar status."
   );
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(demanda.id)
-      .update({ atosDeAudiencia: atos });
-  } catch (e) {
-    showToast(mensagemDeFalha(e, "Erro ao atualizar status."), "error");
-  }
 }
 
 // ==================================================================
@@ -1796,6 +2072,7 @@ function renderComentarioModal(atoId, encId) {
   const ato = demanda.atosDeAudiencia.find((a) => a.id === atoId);
   const encaminhamento = ato.encaminhamentos.find((e) => e.id === encId);
   const currentComment = encaminhamento.comentarioCumprimento || "";
+  prepararJanela(encaminhamento);
 
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
@@ -1821,33 +2098,16 @@ async function handleSaveComentario(atoId, encId) {
   const comentario = document
     .getElementById("comentario-textarea")
     .value.trim();
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
+  const novos = { comentarioCumprimento: comentario };
+  await gravar(
+    (d) =>
+      trocarEncaminhamento(d, atoId, encId, (enc) => {
+        conferirConflito(enc, novos, { comentarioCumprimento: "Comentário" });
+        return { ...enc, ...novos };
+      }),
+    "Comentário salvo com sucesso!",
+    "Erro ao salvar o comentário."
   );
-  const atos = [...demanda.atosDeAudiencia];
-  const atoIndex = atos.findIndex((a) => a.id === atoId);
-  if (atoIndex === -1) return showToast("Erro: Ato não encontrado.", "error");
-
-  const encIndex = atos[atoIndex].encaminhamentos.findIndex(
-    (e) => e.id === encId
-  );
-  if (encIndex === -1)
-    return showToast("Erro: Encaminhamento não encontrado.", "error");
-
-  atos[atoIndex].encaminhamentos[encIndex].comentarioCumprimento = comentario;
-
-  try {
-    await db
-      .collection("demandasEstruturais")
-      .doc(demanda.id)
-      .update({ atosDeAudiencia: atos });
-    showToast("Comentário salvo com sucesso!");
-    document.body.removeChild(document.querySelector(".modal-overlay"));
-  } catch (e) {
-    document.getElementById("error-message").textContent =
-      mensagemDeFalha(e, "Erro ao salvar o comentário.");
-    console.error("Erro ao salvar comentário:", e);
-  }
 }
 
 // ==================================================================
