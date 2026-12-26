@@ -112,7 +112,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **Alerta** (`getDataLimiteInfo`, em `utils.js`): só para os pendentes, vermelho se vencido e amarelo se vence hoje ou em até 7 (sete) dias. Aparece nas abas Encaminhamentos e Eixos e no Dashboard, que lista só os que têm alerta.
 
 ### 3.7 Conferência com o PJe (`conferenciaPje.js`)
-- **Exportação única** (Configurações → Conferência com o PJe): CSV com os processos de todos os devedores, para comparar com o PJe fora do SASIF. Não grava nada; a correção é feita nas telas normais. As próximas fases estão no P24.
+- **Exportação única** (Configurações → Conferência com o PJe): CSV com os processos de todos os devedores, para comparar com o PJe fora do SASIF. Não grava nada; a correção é feita nas telas normais. A fase 2 foi encerrada sem implementação (ver "Registro de decisões"). A verificação periódica está no P24.
 - Inclui baixados e extintos. O devedor sem processos tem linha própria, para que se note se há processos dele no PJe.
 - Lê do servidor: sem internet, avisa e não gera arquivo incompleto.
 - O piloto vem do vínculo gravado, e não da posição na lista.
@@ -345,6 +345,7 @@ Usar sempre estas funções, sem repetir a regra em outra tela. Não há, hoje, 
 - **Ator excluído é marcado, e não apagado (23/12/2026):** impedir a exclusão não atenderia à saída por decisão judicial, e apagar o ator tiraria o nome dos encaminhamentos antigos.
 - **Importação em lote retirada, e não adaptada (23/12/2026):** o objetivo passou a ser saber o que mudou no PJe, com aprovação do usuário antes de gravar. O código antigo está no histórico do GitHub.
 - **Backup programado do Google descartado (26/12/2026):** é cobrado à parte, e o usuário não quer custo adicional. Pela mesma razão, a recuperação de arquivos apagados do Storage foi desativada: o anexo excluído não pode ser recuperado. Não propor de novo recursos pagos sem informar o custo.
+- **Tela de aprovação da conferência com o PJe (fase 2 do P24) encerrada sem implementação (26/12/2026):** a conferência é feita fora do SASIF, e as correções aprovadas pelo usuário são registradas pelos formulários do app, que já têm as validações e o histórico de valores. Uma gravação em lote repetiria essas regras em outro lugar. Regras mantidas na conferência: nada é gravado sem aprovação; apenso com status Baixado não é divergência, salvo extinção; processo não encontrado no PJe só é listado, nunca excluído nem alterado por esse motivo; arquivos com dados reais nunca entram no repositório.
 - **Arquivos do Storage sem registro no banco (26/12/2026):** as exclusões anteriores a 23/12/2026 podem ter deixado alguns. O usuário decidiu não os procurar: não atrapalham o uso, e um programa para apagá-los não poderia ser testado antes nos dados fictícios. Se for preciso, conferir à mão, no console do Firebase: é sobra a pasta de `anexos/` ou `demandas/` cujo nome não aparece num backup novo.
 - **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
 - **Storage não ativado no projeto de teste (22/12/2026):** exigiria o plano pago. Por isso, os anexos são simulados.
