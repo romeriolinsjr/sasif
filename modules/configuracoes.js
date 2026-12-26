@@ -30,6 +30,7 @@ import {
 } from "./utils.js";
 import { podeExcluirCadastro } from "./exclusoes.js";
 import { renderConferenciaPjePage } from "./conferenciaPje.js";
+import { limparSobras } from "./sobras.js";
 
 /**
  * Renderiza a página principal de "Configurações" com os cards de navegação.
@@ -112,6 +113,10 @@ function renderGerenciamentoDadosPage() {
                 <h3>Completar CDAs para a Busca</h3>
                 <p>Permite encontrar pela CDA os processos importados. Uso único.</p>
             </div>
+            <div class="setting-card cleanup-card" id="limpar-sobras">
+                <h3>Limpar Sobras de Exclusões</h3>
+                <p>Lista e apaga registros de processos, devedores e investigações já excluídos.</p>
+            </div>
         </div>
     `;
 
@@ -130,6 +135,9 @@ function renderGerenciamentoDadosPage() {
   document
     .getElementById("completar-cdas")
     .addEventListener("click", completarCdas);
+  document
+    .getElementById("limpar-sobras")
+    .addEventListener("click", limparSobras);
 
   // Só no ambiente de teste: cartão "Recriar Dados Fictícios".
   if (!EM_PRODUCAO) {
@@ -226,7 +234,7 @@ function deepConvertTimestamps(data) {
  * Marca as datas para o arquivo de backup, em todos os níveis. Precisa ser
  * feito antes do JSON.stringify, que as converteria sem a marca.
  */
-function marcarDatas(data) {
+export function marcarDatas(data) {
   if (!data || typeof data !== "object") return data;
   if (typeof data.toDate === "function") {
     return {
@@ -374,7 +382,7 @@ async function fetchCollectionDataRecursive(
   return data;
 }
 
-function downloadBackupFile(jsonString, nomeDoArquivo) {
+export function downloadBackupFile(jsonString, nomeDoArquivo) {
   const blob = new Blob([jsonString], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -747,7 +755,7 @@ function comLimiteDeEspera(promessa) {
 }
 
 /** Data e hora locais, para o nome do arquivo. */
-function carimboDeHora() {
+export function carimboDeHora() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(
@@ -763,7 +771,7 @@ function carimboDeHora() {
  * O "x" equivale ao primeiro botão, que deve ser o de cancelar ou o único.
  * @returns {Promise<*>} O valor do botão clicado.
  */
-function abrirJanela({ titulo, paragrafos = [], conteudo = null, botoes }) {
+export function abrirJanela({ titulo, paragrafos = [], conteudo = null, botoes }) {
   return new Promise((resolve) => {
     const overlay = document.createElement("div");
     overlay.className = "modal-overlay";

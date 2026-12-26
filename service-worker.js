@@ -27,6 +27,7 @@ const URLS_TO_CACHE = [
   "modules/navigation.js",
   "modules/processos.js",
   "modules/relatorios.js",
+  "modules/sobras.js",
   "modules/state.js",
   "modules/tarefas.js",
   "modules/ui.js",

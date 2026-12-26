@@ -696,6 +696,72 @@ function montarDadosFicticios(uids) {
     ],
   });
 
+  // --- Sobras de exclusões antigas: os donos não existem ---
+  const semDono = { processoId: "proc-excluido", criadoEm: emDias(-200) };
+  add("corresponsaveis/sobra-resp", {
+    ...semDono,
+    nome: "Sobra: Pessoa Fictícia",
+    cpfCnpj: "00000000002",
+  });
+  add("penhoras/sobra-penhora", {
+    ...semDono,
+    descricao: "Sobra: imóvel fictício",
+    valor: 1000,
+    data: textoData(-200),
+  });
+  add("audiencias/sobra-aud-processo", {
+    ...semDono,
+    dataHora: emDias(4, 11),
+    local: "Sala de audiências (exemplo)",
+    numeroProcesso: numero(950, 2010),
+    razaoSocialDevedor: "Sobra: processo excluído",
+    devedorId: "dev-exemplo",
+  });
+  add("audiencias/sobra-aud-investigacao", {
+    dataHora: emDias(5, 11),
+    local: "Videoconferência (exemplo)",
+    investigacaoId: "inv-excluida",
+    numeroProcesso: numero(951, 2025),
+    razaoSocialDevedor: "Sobra: investigação excluída",
+    tipo: "investigacaoFiscal",
+  });
+  ["sobra-ficticia.pdf", "sobra-arquivo-preso.pdf"].forEach((nome, i) => {
+    const caminho = `anexos/proc-excluido/${nome}`;
+    add(`anexos/sobra-anexo-${i + 1}`, {
+      ...semDono,
+      nomeArquivo: `Sobra: ${nome}`,
+      nomeOriginal: nome,
+      storagePath: caminho,
+      downloadURL: urlDoAnexoSimulado(caminho),
+      tipoArquivo: "application/pdf",
+      tamanhoArquivo: 1024,
+      userId: uids[0] || "conta-ficticia",
+    });
+  });
+  add("incidentesProcessuais/sobra-inc", {
+    devedorId: "dev-excluido",
+    numeroIncidente: numero(952, 2024),
+    numeroProcessoPrincipal: numero(950, 2010),
+    descricao: "Sobra: incidente de devedor excluído.",
+    status: "Ativo",
+    criadoEm: emDias(-200),
+  });
+  add("processos/proc-excluido/historicoValores/sobra-hist", {
+    valor: 5000,
+    data: emDias(-200),
+    tipo: "Atualização Manual",
+  });
+  // Só listada pela limpeza
+  add("demandasEstruturais/sobra-demanda", {
+    devedorId: "dev-excluido",
+    descricaoGeral: "Sobra: demanda de devedor excluído.",
+    eixos: [],
+    atores: [],
+    eventos: [],
+    atosDeAudiencia: [],
+    criadoEm: emDias(-200),
+  });
+
   // --- Tarefas do mês: um conjunto para cada conta de teste ---
   uids.forEach((userId) => {
     const tarefa = (id, titulo, dataAlvo, extras = {}) =>
