@@ -71,9 +71,7 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 
 ## Etapa 6: melhorias
 
-- **P26. Data do último backup:** gravar no Firestore, e não no navegador, para valer em qualquer computador.
 - **P27. Backup mais completo:** avaliar os backups programados do Firebase e uma forma de copiar os anexos.
-- **P28. Versão fixa das bibliotecas de PDF:** hoje usam `@latest` e podem parar de funcionar sem que nada mude no SASIF.
 - **P29. Ícone de exportação** da página de Relatórios igual ao das demais telas.
 - **P30. Unificação das regras repetidas** (seção 11 da contextualização), uma de cada vez, começando pelo valor da dívida.
 - **P31. Código sem uso:** importações nunca usadas em `auth.js` e `processos.js` e comentários de edição esquecidos. Seguir a seção "Remoção de código" do `CLAUDE.md`.

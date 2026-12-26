@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões e retirada do botão de completar CDAs).*
+*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup e versão fixa das bibliotecas de PDF).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -180,6 +180,7 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 | `investigacoesFiscais` | `numeroProcesso`, `suscitante`, `suscitado`, `descricao`, `dataAjuizamento`, `prazoRetorno`, `fasesStatus`, `faseAtual`, `isSuspended`, `status` |
 | `demandasEstruturais` | `devedorId`, `descricaoGeral`, `eixos[]`, `atores[]` (com `exclusao`, se houver: `data` em **texto** AAAA-MM-DD e `motivo`), `eventos[]`, `atosDeAudiencia[].encaminhamentos[]` (com `dataLimite`, se houver, em **texto** AAAA-MM-DD) |
 | `usuarios` | O documento tem como nome o UID da conta; campo `perfil` |
+| `controle` | Só o documento `ultimoBackup`, com o campo `data`. Só o administrador tem acesso |
 
 **Formatos antigos ainda lidos:** datas como objeto com `seconds` e `nanoseconds` (backups anteriores a 22/12/2026 e dados restaurados deles), `valorDivida` (processos), `entidadeId` (encaminhamentos; hoje `entidadeIds[]`), incidentes com status "Em Andamento" ou "Concluído" (hoje Ativo ou Inativo; usar `getStatusDoIncidente`, em `utils.js`) e processos sem `status`.
 
@@ -219,7 +220,9 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 
 ## 7. Arquitetura
 
-Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, publicado no GitHub Pages. Firebase 9.6.1; jsPDF e jsPDF-AutoTable para os PDFs.
+Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, publicado no GitHub Pages. Firebase 9.6.1; jsPDF 4.2.1 e jsPDF-AutoTable 5.0.9 para os PDFs.
+
+**Versão das bibliotecas de PDF** (`index.html`): é fixa, e o navegador recusa o arquivo se o conteúdo não corresponder ao `integrity`. Ao trocar a versão, trocar também esse código e testar os PDFs de todas as telas.
 
 **Na raiz:** `index.html`, `style.css`, `manifest.json`, `service-worker.js` (busca na rede primeiro; a cópia guardada só é usada sem internet; registrado só no endereço publicado) e `cors.json` (referência; só vale se aplicado manualmente ao Storage).
 
@@ -255,6 +258,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 ## 8. Backup e restauração (`configuracoes.js`)
 
 - **Backup:** gera `backup-sasif-AAAA-MM-DD.json` com todas as coleções de `COLLECTIONS_SCHEMA` e, em `_info`, a data, o banco de origem e as quantidades. Sem internet, dá erro. **Não inclui** os arquivos anexos (só os endereços), as contas nem as regras do Firebase.
+- **Data do último backup:** gravada em `controle/ultimoBackup` e exibida no menu lateral só para o administrador. Fica fora do backup e da restauração, para que restaurar um arquivo antigo não mostre a data errada. O backup automático da restauração não a altera.
 - **Restauração:** substitui o conteúdo do banco pelo do arquivo, nesta ordem, que não deve mudar: conferir o arquivo; mostrar o resumo; gerar um backup automático do estado atual; gravar; conferir; apagar o que não consta do arquivo; conferir de novo. Se falhar, basta repetir com o mesmo arquivo ou restaurar o backup automático.
 - **O que a restauração mantém:** os perfis de acesso (`usuarios`), as coleções ausentes do arquivo e o histórico de valores que ele não informar.
 - **Arquivo recusado:** vazio, danificado, com quantidades divergentes de `_info`, sem devedores, processos ou exequentes, ou gerado em outro banco. Os backups anteriores a 22/12/2026 não têm `_info`; neles, a origem e as quantidades não são conferidas.
@@ -266,7 +270,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 
 São **quatro** providências. Se uma faltar, a falha pode passar despercebida:
 
-1. incluí-la em `COLLECTIONS_SCHEMA`, para entrar no backup, e em `NOMES_DAS_COLECOES`, para aparecer no resumo da restauração (`configuracoes.js`);
+1. incluí-la em `COLLECTIONS_SCHEMA`, para entrar no backup (salvo `controle`, que fica fora de propósito), e em `NOMES_DAS_COLECOES`, para aparecer no resumo da restauração (`configuracoes.js`);
 2. pedir ao usuário que a inclua nas **regras do Firestore** dos dois projetos, sem o que só o administrador terá acesso;
 3. registrá-la na seção 5 deste documento, com os índices que exigir;
 4. incluir exemplos em `teste/dadosFicticios.js`.
