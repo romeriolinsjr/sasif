@@ -1083,72 +1083,22 @@ function renderEixosUI(demanda) {
       if (encaminhamentosDoEixo.length === 0) {
         finalHTML += `<div class="empty-list-message">Nenhum encaminhamento vinculado a este eixo.</div>`;
       } else {
-        const isEditingEncaminhamentos =
-          activeDemandaState.isEditingEncaminhamentos;
-        const commentHeaderHTML = isEditingEncaminhamentos
-          ? `<th class="comment-cell-header"></th>`
-          : "";
-        const headerActionsCell = isEditingEncaminhamentos
-          ? `<th class="actions-cell">Ações</th>`
-          : "";
-
-        const tableRows = encaminhamentosDoEixo
-          .map((enc) => {
-            const dataAtoObj = getSafeDate(enc.atoOrigem.data);
-            const dataFormatada = dataAtoObj
-              ? dataAtoObj.toLocaleDateString("pt-BR")
-              : "Data inválida";
-            const origemTexto = `${
-              enc.atoOrigem.tipo || "Ato"
-            } de ${dataFormatada}`;
-            const responsaveisDisplay = getNomesDosResponsaveis(demanda, enc);
-            const comentarioHTML = enc.comentarioCumprimento
-              ? `<div class="encaminhamento-comentario">${escaparTexto(enc.comentarioCumprimento).replace(
-                  /\n/g,
-                  "<br>"
-                )}</div>`
-              : "";
-            const commentCellHTML = isEditingEncaminhamentos
-              ? `<td class="comment-cell"><button class="action-icon icon-comment" title="Adicionar/Editar Comentário" data-action="add-comment-encaminhamento" data-ato-id="${escaparTexto(enc.atoOrigem.id)}" data-enc-id="${escaparTexto(enc.id)}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg></button></td>`
-              : "";
-            const actionsCell = isEditingEncaminhamentos
-              ? `<td class="actions-cell"><button class="action-icon icon-edit" title="Editar" data-action="edit-encaminhamento" data-ato-id="${escaparTexto(enc.atoOrigem.id)}" data-enc-id="${escaparTexto(enc.id)}"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button><button class="action-icon icon-delete" title="Excluir" data-action="delete-encaminhamento" data-ato-id="${escaparTexto(enc.atoOrigem.id)}" data-enc-id="${escaparTexto(enc.id)}"><svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></td>`
-              : "";
-            return `<tr class="${
-              enc.status === "cumprido" ? "encaminhamento-cumprido" : ""
-            }">
-                        <td style="width: 40px;"><input type="checkbox" class="status-checkbox" data-action="toggle-encaminhamento-status" data-ato-id="${
-                          escaparTexto(enc.atoOrigem.id)
-                        }" data-enc-id="${escaparTexto(enc.id)}" ${
-              enc.status === "cumprido" ? "checked" : ""
-            }></td>
-                        ${commentCellHTML}
-                        <td><strong>${escaparTexto(responsaveisDisplay)}</strong><br><span style="font-size:13px; color:#555;">${
-              escaparTexto(enc.descricao)
-            }</span>${comentarioHTML}</td>
-                        <td>${montarPrazoHTML(enc)}</td>
-                        <td>${escaparTexto(origemTexto)}</td>
-                        ${actionsCell}
-                      </tr>`;
-          })
-          .join("");
+        const itens = encaminhamentosDoEixo.map((enc) => {
+          const dataAtoObj = getSafeDate(enc.atoOrigem.data);
+          const dataFormatada = dataAtoObj
+            ? dataAtoObj.toLocaleDateString("pt-BR")
+            : "Data inválida";
+          return {
+            enc,
+            atoId: enc.atoOrigem.id,
+            origem: `${enc.atoOrigem.tipo || "Ato"} de ${dataFormatada}`,
+          };
+        });
 
         finalHTML += `
             <div class="description-card">
               <div class="description-header"><h3>Encaminhamentos do Eixo "${escaparTexto(activeEixo.nome)}"</h3></div>
-              <table class="encaminhamentos-table">
-                <thead>
-                  <tr>
-                    <th style="width:40px;">Status</th>
-                    ${commentHeaderHTML}
-                    <th>Descrição</th>
-                    <th>Prazo</th>
-                    <th>Ato de Origem</th>
-                    ${headerActionsCell}
-                  </tr>
-                </thead>
-                <tbody>${tableRows}</tbody>
-              </table>
+              ${montarTabelaDeEncaminhamentos(demanda, itens, true)}
             </div>`;
       }
     }
@@ -1711,16 +1661,13 @@ function renderAtosTimeline(atos) {
   );
 }
 
-function renderEncaminhamentosList(atoId, encaminhamentos) {
-  const container = document.getElementById(`encaminhamentos-list-${atoId}`);
-  if (!container) return;
-  if (encaminhamentos.length === 0) {
-    container.innerHTML = `<p style="font-size:14px; text-align:center; padding:10px;">Nenhum encaminhamento.</p>`;
-    return;
-  }
-  const demanda = demandasCache.find(
-    (d) => d.id === activeDemandaState.demandaId
-  );
+/**
+ * Tabela de encaminhamentos das abas Encaminhamentos e Eixos.
+ * @param {object} demanda
+ * @param {{enc: object, atoId: string, origem?: string}[]} itens
+ * @param {boolean} mostrarOrigem - Se inclui a coluna "Ato de Origem".
+ */
+function montarTabelaDeEncaminhamentos(demanda, itens, mostrarOrigem = false) {
   const isEditing = activeDemandaState.isEditingEncaminhamentos;
 
   // Cria as colunas de cabeçalho condicionalmente
@@ -1731,8 +1678,8 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
     ? `<th class="actions-cell">Ações</th>`
     : "";
 
-  const tableRows = encaminhamentos
-    .map((enc) => {
+  const tableRows = itens
+    .map(({ enc, atoId, origem }) => {
       const responsaveisDisplay = getNomesDosResponsaveis(demanda, enc);
 
       // Cria a célula de comentário condicionalmente
@@ -1769,23 +1716,41 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
         escaparTexto(enc.descricao)
       }</span>${comentarioHTML}</td>
                       <td>${montarPrazoHTML(enc)}</td>
+                      ${mostrarOrigem ? `<td>${escaparTexto(origem)}</td>` : ""}
                       ${actionsCell}
                     </tr>`;
     })
     .join("");
 
-  container.innerHTML = `<table class="encaminhamentos-table">
+  return `<table class="encaminhamentos-table">
                             <thead>
                               <tr>
                                 <th style="width:40px;">Status</th>
                                 ${commentHeaderHTML}
                                 <th>Descrição</th>
                                 <th>Prazo</th>
+                                ${mostrarOrigem ? "<th>Ato de Origem</th>" : ""}
                                 ${headerActionsCell}
                               </tr>
                             </thead>
                             <tbody>${tableRows}</tbody>
                           </table>`;
+}
+
+function renderEncaminhamentosList(atoId, encaminhamentos) {
+  const container = document.getElementById(`encaminhamentos-list-${atoId}`);
+  if (!container) return;
+  if (encaminhamentos.length === 0) {
+    container.innerHTML = `<p style="font-size:14px; text-align:center; padding:10px;">Nenhum encaminhamento.</p>`;
+    return;
+  }
+  const demanda = demandasCache.find(
+    (d) => d.id === activeDemandaState.demandaId
+  );
+  container.innerHTML = montarTabelaDeEncaminhamentos(
+    demanda,
+    encaminhamentos.map((enc) => ({ enc, atoId }))
+  );
 }
 
 function renderAtoModal(ato = null) {
