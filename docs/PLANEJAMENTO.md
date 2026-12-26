@@ -2,7 +2,7 @@
 
 *Iniciado em 21/12/2026. Atualizado em 26/12/2026.*
 
-**Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade. Último número usado: P44.
+**Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade. Último número usado: P45.
 
 - **Decidido:** a regra já foi aprovada pelo usuário.
 - **A alinhar:** ponto que precisa de resposta antes da implementação.
@@ -71,7 +71,6 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 
 ## Etapa 6: melhorias
 
-- **P27. Backup mais completo:** avaliar os backups programados do Firebase e uma forma de copiar os anexos.
 - **P29. Ícone de exportação** da página de Relatórios igual ao das demais telas.
 - **P30. Unificação das regras repetidas** (seção 11 da contextualização), uma de cada vez, começando pelo valor da dívida.
 - **P31. Código sem uso:** importações nunca usadas em `auth.js` e `processos.js` e comentários de edição esquecidos. Seguir a seção "Remoção de código" do `CLAUDE.md`.

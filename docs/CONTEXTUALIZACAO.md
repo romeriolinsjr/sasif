@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup e versão fixa das bibliotecas de PDF).*
+*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF e aviso de backup antigo).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -141,7 +141,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 
 | Menu | Conteúdo |
 |---|---|
-| Dashboard | Cinco quadros: Próximas Tarefas, Análises Pendentes, Investigações Fiscais, Próximas Audiências e Encaminhamentos |
+| Dashboard | Aviso de backup antigo (só administrador) e cinco quadros: Próximas Tarefas, Análises Pendentes, Investigações Fiscais, Próximas Audiências e Encaminhamentos |
 | Grandes Devedores | Lista, cadastro, "Visto", exportação em CSV e PDF; detalhes com resumo financeiro e processos |
 | Investigação Fiscal | Lista das ativas, janela única para criar, ver e editar, audiências próprias e arquivadas |
 | Demandas Estruturais | Lista e detalhes em cinco abas |
@@ -259,6 +259,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 
 - **Backup:** gera `backup-sasif-AAAA-MM-DD.json` com todas as coleções de `COLLECTIONS_SCHEMA` e, em `_info`, a data, o banco de origem e as quantidades. Sem internet, dá erro. **Não inclui** os arquivos anexos (só os endereços), as contas nem as regras do Firebase.
 - **Data do último backup:** gravada em `controle/ultimoBackup` e exibida no menu lateral só para o administrador. Fica fora do backup e da restauração, para que restaurar um arquivo antigo não mostre a data errada. O backup automático da restauração não a altera.
+- **Aviso de backup antigo:** no topo do Dashboard, só para o administrador, quando o último backup tem mais de 7 (sete) dias ou não há registro dele. O limite fica só em `getAvisoDeBackup` (`utils.js`), usada também na cor da data no menu. Se a data não puder ser lida, não há aviso, para não dar alarme falso.
 - **Restauração:** substitui o conteúdo do banco pelo do arquivo, nesta ordem, que não deve mudar: conferir o arquivo; mostrar o resumo; gerar um backup automático do estado atual; gravar; conferir; apagar o que não consta do arquivo; conferir de novo. Se falhar, basta repetir com o mesmo arquivo ou restaurar o backup automático.
 - **O que a restauração mantém:** os perfis de acesso (`usuarios`), as coleções ausentes do arquivo e o histórico de valores que ele não informar.
 - **Arquivo recusado:** vazio, danificado, com quantidades divergentes de `_info`, sem devedores, processos ou exequentes, ou gerado em outro banco. Os backups anteriores a 22/12/2026 não têm `_info`; neles, a origem e as quantidades não são conferidas.
@@ -340,6 +341,7 @@ Ao alterar uma destas regras, alterar **todos** os pontos ou propor a unificaç�
 - **Motivo "Outro" descartado (21/12/2026):** em vez dele, há um atalho para cadastrar novo motivo, que fica disponível nos demais processos e nos relatórios.
 - **Ator excluído é marcado, e não apagado (23/12/2026):** impedir a exclusão não atenderia à saída por decisão judicial, e apagar o ator tiraria o nome dos encaminhamentos antigos.
 - **Importação em lote retirada, e não adaptada (23/12/2026):** o objetivo passou a ser saber o que mudou no PJe, com aprovação do usuário antes de gravar. O código antigo está no histórico do GitHub.
+- **Backup programado do Google descartado (26/12/2026):** é cobrado à parte, e o usuário não quer custo adicional. Pela mesma razão, a recuperação de arquivos apagados do Storage foi desativada: o anexo excluído não pode ser recuperado. Não propor de novo recursos pagos sem informar o custo.
 - **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
 - **Storage não ativado no projeto de teste (22/12/2026):** exigiria o plano pago. Por isso, os anexos são simulados.
 

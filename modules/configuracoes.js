@@ -260,7 +260,7 @@ export function explicarErro(error) {
 
 // ---- Funções de Backup ----
 
-async function startBackupProcess() {
+export async function startBackupProcess() {
   if (
     !confirm(
       "Você deseja criar um backup completo do sistema? O processo pode levar alguns minutos."

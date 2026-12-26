@@ -30,6 +30,7 @@ import {
   getSafeDate,
 } from "./utils.js";
 import { showDevedorPage } from "./devedores.js";
+import { renderAvisoDeBackup } from "./dashboard.js";
 
 /**
  * Inicializa a aplicação principal após o login do usuário.
@@ -105,6 +106,7 @@ function setupListeners() {
   const mostrarUltimoBackup = (data) => {
     state.setUltimoBackup(data);
     updateLastBackupTime();
+    renderAvisoDeBackup();
   };
   db.doc("controle/ultimoBackup").onSnapshot(
     { includeMetadataChanges: true },

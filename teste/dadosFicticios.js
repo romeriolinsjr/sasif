@@ -762,6 +762,9 @@ function montarDadosFicticios(uids) {
     criadoEm: emDias(-200),
   });
 
+  // --- Último backup, antigo, para mostrar o aviso no Dashboard ---
+  add("controle/ultimoBackup", { data: emDias(-12, 9) });
+
   // --- Tarefas do mês: um conjunto para cada conta de teste ---
   uids.forEach((userId) => {
     const tarefa = (id, titulo, dataAlvo, extras = {}) =>
