@@ -1790,13 +1790,8 @@ body {
   display: none;
 }
 
-/* ...o botão de adicionar novo encaminhamento... */
+/* ...e o botão de adicionar novo encaminhamento. */
 .encaminhamentos-header .action-icon[data-action="add-encaminhamento"] {
-  display: none;
-}
-
-/* ...e a coluna de ações da tabela. */
-.encaminhamentos-table .actions-cell {
   display: none;
 }
 
@@ -1806,10 +1801,6 @@ body {
   .encaminhamentos-header
   .action-icon[data-action="add-encaminhamento"] {
   display: inline-flex; /* ou flex, dependendo do elemento */
-}
-
-.timeline-event-content.edit-mode .encaminhamentos-table .actions-cell {
-  display: table-cell;
 }
 
 /* --- ESTILOS PARA SELETOR MÚLTIPLO DE ENTIDADES --- */
