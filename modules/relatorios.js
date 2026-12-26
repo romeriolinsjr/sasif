@@ -185,12 +185,20 @@ async function gerarRelatorioProcessos() {
         "==",
         tipo === "autonomo" ? "autônomo" : tipo
       );
-    if (status) query = query.where("status", "==", status);
+    // Processo antigo sem status vale como Ativo, mas o banco não procura campo
+    // ausente: os ativos são separados depois da leitura.
+    if (status && status !== "Ativo")
+      query = query.where("status", "==", status);
     if (exequenteId) query = query.where("exequenteId", "==", exequenteId);
     if (devedorId) query = query.where("devedorId", "==", devedorId);
 
     const snapshot = await query.get();
     let processos = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+
+    if (status === "Ativo")
+      processos = processos.filter(
+        (proc) => (proc.status || "Ativo") === "Ativo"
+      );
 
     if (valorFiltro !== null && !isNaN(valorFiltro)) {
       processos = processos.filter((proc) => {

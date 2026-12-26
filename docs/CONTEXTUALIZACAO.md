@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos e gravação das demandas por mais de uma pessoa).*
+*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação e filtro "Ativo" dos relatórios).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -56,6 +56,7 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 - **Botão "Atualizar":** o usuário informa o valor e a data do cálculo. **Edição do processo:** se o valor mudar, grava a data do dia e registra no histórico; se não mudar, não toca no valor nem na data.
 - `valorDivida` é o **formato antigo**: o app lê, mas não grava mais. Para obter o valor, usar sempre `getValorDaDivida` (`utils.js`).
 - **Soma do devedor** ("Valor Total (Gerencial)"): os **extintos** não entram no valor nem na quantidade; o quadro informa à parte quantos são. Exequente só com extintos não aparece no quadro. Baixados **devem** entrar, porque os apensos são baixados e a dívida continua sendo cobrada no piloto; continuam somados mesmo que o piloto esteja extinto.
+- **Filtro "Ativo" dos Relatórios:** inclui os processos sem `status`. Como o banco não procura campo ausente, os ativos são separados depois da leitura.
 - **Total da tela Relatórios:** soma tudo o que o filtro trouxe, inclusive extintos, para corresponder às linhas listadas. Por isso, pode ser maior que o da página do devedor.
 
 ### 3.3 Análise dos devedores (`utils.js`, `getAnaliseStatus`)
@@ -92,7 +93,8 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - Não há vínculo com `grandes_devedores`.
 
 ### 3.6 Demandas Estruturais (`demandasEstruturais.js`)
-- Uma por grande devedor, que precisa já estar cadastrado. Tudo fica num único documento.
+- Uma por grande devedor, que precisa já estar cadastrado; o app confere os dois pontos no banco ao salvar. Tudo fica num único documento.
+- **Identificador:** o do devedor, para que dois cadastros ao mesmo tempo não criem duas demandas. As anteriores a 26/12/2026 têm identificador sorteado. Por isso, procurar a demanda sempre pelo campo `devedorId`.
 - Abas: Visão Geral, Atores, Histórico, Encaminhamentos e Eixos.
 - **Gravação:** toda alteração de uma demanda já cadastrada passa por `gravar` ou, nos eventos, por `alterarComPergunta` e `alterarDemanda`, que leem a demanda no banco e aplicam só o que mudou. Nunca gravar as listas da memória. Sem internet, o app avisa e não grava.
 - **Mesmo item alterado por duas pessoas:** o app mostra como ele está no banco e pergunta se deve gravar a versão de quem salva por último. Só contam os campos que a janela edita. O app não sabe quem fez a outra alteração.
@@ -277,6 +279,7 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Leitura da demanda no banco ao gravar (`alterarDemanda`, em `demandasEstruturais.js`) | Tudo fica num só documento, com listas. Regravar a lista da memória apagaria o que outra pessoa incluiu, e, sem internet, a gravação ficaria pendente e faria isso depois |
 | Identificador do item novo criado ao abrir a janela (`prepararJanela`) | Se fosse criado ao salvar, tentar de novo depois de uma falha duplicaria o item |
 | Anexo novo do evento mantido quando o banco não responde (`handleSaveEvento`) | O evento pode ter sido gravado; apagar o arquivo deixaria um link sem arquivo |
+| Demanda nova gravada sem ler antes o documento com `transacao.get` (`criarDemanda`) | O Firebase 9.6.1 recusaria a gravação se o devedor já teve uma demanda, depois excluída |
 | Hora do envio no endereço do anexo do evento (`handleSaveEvento`) | Com o mesmo nome, o arquivo novo substituiria o antigo, e a exclusão do antigo apagaria o novo |
 | `if (!container) return` no início das funções de tela | O banco pode responder depois que o usuário trocou de página |
 | Desligar as escutas em `navigation.js` (`unsubscribeAllListeners`) e de novo antes de criar outra | Evita escutas duplicadas. Em Demandas e Investigação, desliga também os cliques, que ficam na página inteira e usam nomes de ação iguais |

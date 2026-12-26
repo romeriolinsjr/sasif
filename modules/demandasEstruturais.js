@@ -85,26 +85,20 @@ function prepararJanela(item) {
 }
 
 /**
- * Altera a demanda a partir do que está no banco. Sem internet, dá erro, em vez
- * de deixar a gravação pendente. Se outra pessoa gravar ao mesmo tempo, o
- * Firebase chama "alterar" de novo, com os dados novos.
- * @param {(demanda: object) => object|null} alterar Recebe a demanda e devolve
- * os campos a gravar, ou null, se não houver nada a fazer.
+ * Lê e grava numa só operação. Sem internet, dá erro, em vez de deixar a
+ * gravação pendente. Se outra pessoa gravar ao mesmo tempo, o Firebase chama
+ * "operacao" de novo, com os dados novos.
  */
-async function alterarDemanda(demandaId, alterar) {
+async function executarTransacao(operacao) {
   if (!navigator.onLine)
     throw new Aviso(
       "Sem internet: nada foi gravado. Tente de novo quando a conexão voltar."
     );
-  const ref = db.collection("demandasEstruturais").doc(demandaId);
   let desistiu = false;
   const gravacao = db.runTransaction(async (transacao) => {
-    const doc = await transacao.get(ref);
+    await operacao(transacao);
+    // O Firebase só grava depois daqui.
     if (desistiu) throw new Error("Tempo de espera esgotado.");
-    if (!doc.exists)
-      throw new Aviso("Esta demanda foi excluída por outra pessoa. Nada foi gravado.");
-    const alteracoes = alterar(doc.data());
-    if (alteracoes) transacao.update(ref, alteracoes);
   });
   let relogio;
   const limite = new Promise((_, reject) => {
@@ -118,6 +112,22 @@ async function alterarDemanda(demandaId, alterar) {
     }, LIMITE_DE_ESPERA_MS);
   });
   return Promise.race([gravacao, limite]).finally(() => clearTimeout(relogio));
+}
+
+/**
+ * Altera a demanda a partir do que está no banco.
+ * @param {(demanda: object) => object|null} alterar Recebe a demanda e devolve
+ * os campos a gravar, ou null, se não houver nada a fazer.
+ */
+function alterarDemanda(demandaId, alterar) {
+  const ref = db.collection("demandasEstruturais").doc(demandaId);
+  return executarTransacao(async (transacao) => {
+    const doc = await transacao.get(ref);
+    if (!doc.exists)
+      throw new Aviso("Esta demanda foi excluída por outra pessoa. Nada foi gravado.");
+    const alteracoes = alterar(doc.data());
+    if (alteracoes) transacao.update(ref, alteracoes);
+  });
 }
 
 /** O mesmo que alterarDemanda(), mas pergunta o que fazer no conflito. */
@@ -151,18 +161,30 @@ function mensagemDaGravacao(error, mensagem) {
 }
 
 /**
- * Grava uma alteração da demanda aberta. Se houver janela, ela fica travada
- * durante a gravação e só fecha se der certo.
+ * Grava uma alteração da demanda aberta.
  * @param {string} mensagem Aviso de sucesso; vazio para não avisar.
  * @param {string} falha Mensagem para as falhas sem explicação própria.
  * @returns {Promise<boolean>} Se gravou.
  */
-async function gravar(
+function gravar(
   alterar,
   mensagem,
   falha,
   demandaId = activeDemandaState.demandaId
 ) {
+  return executarNaJanela(
+    () => alterarComPergunta(demandaId, alterar),
+    mensagem,
+    falha
+  );
+}
+
+/**
+ * Executa uma gravação e mostra o resultado. Se houver janela, ela fica travada
+ * durante a gravação e só fecha se der certo.
+ * @param {() => Promise<boolean>} gravacao Devolve se gravou.
+ */
+async function executarNaJanela(gravacao, mensagem, falha) {
   const janela = document.querySelector(".modal-overlay");
   const botoes = janela
     ? [...janela.querySelectorAll('.form-buttons button:not([data-janela="fechar"])')]
@@ -173,8 +195,7 @@ async function gravar(
   botoes.forEach((botao) => (botao.disabled = true));
   if (janela) travarJanela(janela, true);
   try {
-    if (!(await alterarComPergunta(demandaId, alterar)))
-      return false;
+    if (!(await gravacao())) return false;
     if (mensagem) showToast(mensagem);
     janela?.remove();
     return true;
@@ -455,8 +476,40 @@ async function handleSaveDemanda() {
       "Selecione um devedor.";
     return;
   }
-  try {
-    await db.collection("demandasEstruturais").add({
+  await executarNaJanela(
+    async () => {
+      await criarDemanda(devedorId);
+      return true;
+    },
+    "Demanda cadastrada!",
+    "Erro."
+  );
+}
+
+/**
+ * Cria a demanda do devedor, com o identificador dele: assim, dois cadastros ao
+ * mesmo tempo não criam duas. As anteriores a 26/12/2026 têm identificador
+ * sorteado e, por isso, são procuradas pelo devedor.
+ * Não ler "ref" com transacao.get: o Firebase 9.6.1 recusaria a gravação se o
+ * devedor já teve uma demanda, depois excluída.
+ */
+function criarDemanda(devedorId) {
+  const demandas = db.collection("demandasEstruturais");
+  const ref = demandas.doc(devedorId);
+  return executarTransacao(async (transacao) => {
+    const { empty } = await demandas
+      .where("devedorId", "==", devedorId)
+      .get({ source: "server" });
+    if (!empty)
+      throw new Aviso(
+        "Este devedor já tem uma demanda estrutural. Feche a janela e abra-a pela lista."
+      );
+    const devedor = await transacao.get(
+      db.collection("grandes_devedores").doc(devedorId)
+    );
+    if (!devedor.exists)
+      throw new Aviso("Este devedor foi excluído por outra pessoa. Nada foi gravado.");
+    transacao.set(ref, {
       devedorId,
       descricaoGeral: "",
       eixos: [],
@@ -465,11 +518,7 @@ async function handleSaveDemanda() {
       atosDeAudiencia: [],
       criadoEm: firebase.firestore.FieldValue.serverTimestamp(),
     });
-    showToast("Demanda cadastrada!");
-    document.body.removeChild(document.querySelector(".modal-overlay"));
-  } catch (error) {
-    document.getElementById("error-message").textContent = mensagemDeFalha(error, "Erro.");
-  }
+  });
 }
 
 async function handleDeleteDemanda(demandaId) {
