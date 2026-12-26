@@ -2,7 +2,7 @@
 
 *Iniciado em 21/12/2026. Atualizado em 26/12/2026.*
 
-**Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade.
+**Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade. Último número usado: P43.
 
 - **Decidido:** a regra já foi aprovada pelo usuário.
 - **A alinhar:** ponto que precisa de resposta antes da implementação.
@@ -61,14 +61,6 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
   - a solução técnica;
   - se a verificação é automática ou por botão;
   - como as alterações pendentes chegam ao SASIF.
-
-### P43. Demanda estrutural duplicada no cadastro
-**Hoje:** o cadastro de demanda nova não confere no banco se o devedor já tem uma. Sem internet, a janela não responde, e clicar de novo em "Salvar" pode criar duas quando a conexão voltar. O mesmo pode ocorrer se duas pessoas cadastrarem a demanda do mesmo devedor ao mesmo tempo.
-**Onde:** `demandasEstruturais.js` (`handleSaveDemanda`). As alterações de demandas já cadastradas não têm essa falha.
-
-### P40. Filtro de status "Ativo" nos Relatórios
-**Hoje:** o filtro "Ativo" não traz os processos antigos sem `status`, embora o app os exiba como Ativos nas outras telas.
-**Onde:** `relatorios.js` (`gerarRelatorioProcessos`). O banco não consulta campo ausente; é preciso filtrar depois da leitura.
 
 ### P41. Retirar o botão "Completar CDAs para a Busca"
 **Quando:** depois que o usuário o usar no banco real.
