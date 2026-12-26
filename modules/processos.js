@@ -25,6 +25,7 @@ import {
   getSafeDate,
   escaparTexto,
   getProblemaDeVinculo,
+  ordenarProcessos,
   hrefDoAnexo,
   getValorDaDivida,
   getCdasNormalizadas,
@@ -41,26 +42,6 @@ import { apagarArquivo, excluirProcessoComVinculos } from "./exclusoes.js";
 // ==================================================================
 // SEÇÃO: LISTAGEM E FORMULÁRIO PRINCIPAL DE PROCESSOS
 // ==================================================================
-
-/**
- * Renderiza a lista de processos na página de detalhes de um devedor.
- * @param {Array} processos - Lista de processos do devedor.
- * @param {Array} incidentesDoDevedor - Lista de incidentes para marcar os processos.
- */
-/**
- * Helper para extrair o ano e a cabeça de um número de processo de 20 dígitos.
- * @param {string} numero - O número do processo (20 dígitos).
- * @returns {{ano: string, cabeca: string}}
- */
-function getNumeroProcessoParts(numero) {
-  if (!numero || numero.length !== 20) {
-    return { ano: "0", cabeca: "0" }; // Retorno seguro para dados inválidos
-  }
-  return {
-    ano: numero.substring(9, 13),
-    cabeca: numero.substring(0, 7),
-  };
-}
 
 /**
  * Renderiza la lista de processos na página de detalhes de um devedor.
@@ -129,59 +110,10 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
 
   // --- 2. Lógica de Ordenação ---
 
-  // Separa os processos por tipo
-  const itemsParaOrdenar = processos.filter(
-    (p) => p.tipoProcesso === "autônomo" || p.tipoProcesso === "piloto"
+  const { principais, apensosPorPiloto } = ordenarProcessos(
+    processos,
+    state.exequentesCache
   );
-  const apensos = processos.filter((p) => p.tipoProcesso === "apenso");
-
-  // Ordena a lista principal (pilotos e autônomos)
-  itemsParaOrdenar.sort((a, b) => {
-    // Nível 1: Ordena por Exequente (A-Z)
-    const exequenteA =
-      state.exequentesCache.find((ex) => ex.id === a.exequenteId)?.nome || "";
-    const exequenteB =
-      state.exequentesCache.find((ex) => ex.id === b.exequenteId)?.nome || "";
-    if (exequenteA.localeCompare(exequenteB) !== 0) {
-      return exequenteA.localeCompare(exequenteB);
-    }
-
-    // Nível 2: Ordena por Tipo (Piloto > Autônomo)
-    const tipoValor = { piloto: 1, autônomo: 2 };
-    const valorA = tipoValor[a.tipoProcesso] || 3;
-    const valorB = tipoValor[b.tipoProcesso] || 3;
-    if (valorA !== valorB) {
-      return valorA - valorB;
-    }
-
-    // Nível 3: Ordena por Número do Processo (Mais novo primeiro)
-    const partsA = getNumeroProcessoParts(a.numeroProcesso);
-    const partsB = getNumeroProcessoParts(b.numeroProcesso);
-    if (partsB.ano !== partsA.ano) {
-      return partsB.ano.localeCompare(partsA.ano); // Ano descendente
-    }
-    return partsB.cabeca.localeCompare(partsA.cabeca); // Cabeça descendente
-  });
-
-  // Cria um mapa de apensos e já ordena cada lista de apensos
-  const apensosMap = apensos.reduce((map, apenso) => {
-    const pilotoId = apenso.processoPilotoId;
-    if (!map.has(pilotoId)) map.set(pilotoId, []);
-    map.get(pilotoId).push(apenso);
-    return map;
-  }, new Map());
-
-  // Ordena a lista de apensos dentro de cada piloto
-  apensosMap.forEach((apensosDoPiloto) => {
-    apensosDoPiloto.sort((a, b) => {
-      const partsA = getNumeroProcessoParts(a.numeroProcesso);
-      const partsB = getNumeroProcessoParts(b.numeroProcesso);
-      if (partsB.ano !== partsA.ano) {
-        return partsB.ano.localeCompare(partsA.ano); // Ano descendente
-      }
-      return partsB.cabeca.localeCompare(partsA.cabeca); // Cabeça descendente
-    });
-  });
 
   // --- 3. Lógica de Renderização ---
   if (processos.length === 0) {
@@ -262,10 +194,10 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
     });
   }
 
-  itemsParaOrdenar.forEach((item) => {
+  principais.forEach((item) => {
     tableHTML += renderRow(item);
-    if (item.tipoProcesso === "piloto" && apensosMap.has(item.id)) {
-      apensosMap.get(item.id).forEach((apenso) => {
+    if (item.tipoProcesso === "piloto" && apensosPorPiloto.has(item.id)) {
+      apensosPorPiloto.get(item.id).forEach((apenso) => {
         tableHTML += renderRow(apenso, true);
       });
     }

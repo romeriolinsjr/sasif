@@ -24,6 +24,7 @@ import {
   loadImageAsBase64,
   escaparTexto,
   getProblemaDeVinculo,
+  ordenarProcessos,
   getValorDaDivida,
 } from "./utils.js";
 import * as state from "./state.js";
@@ -51,12 +52,6 @@ async function getProcessosDoDevedorParaExportacao(devedorId) {
  * @param {object[]} exequentes - Os exequentes cadastrados.
  */
 export function ordenarProcessosParaExportacao(processosData, exequentes) {
-  // Helper para extrair partes do número do processo para ordenação
-  const getNumeroProcessoParts = (numero) => {
-    if (!numero || numero.length !== 20) return { ano: "0", cabeca: "0" };
-    return { ano: numero.substring(9, 13), cabeca: numero.substring(0, 7) };
-  };
-
   // Etapa de enriquecimento: Garante que todos os processos tenham o objeto exequente completo
   for (const proc of processosData) {
     if (proc.exequenteId) {
@@ -67,67 +62,21 @@ export function ordenarProcessosParaExportacao(processosData, exequentes) {
     }
   }
 
-  // --- LÓGICA DE ORDENAÇÃO REPLICADA DO PROCESSOS.JS ---
-
-  // 1. Separa os processos por tipo
-  // Atenção: 'autônomo' é gravado com acento
-  const mainItems = processosData.filter(
-    (p) => p.tipoProcesso === "autônomo" || p.tipoProcesso === "piloto"
+  const { principais, apensosPorPiloto } = ordenarProcessos(
+    processosData,
+    exequentes
   );
-  const apensos = processosData.filter((p) => p.tipoProcesso === "apenso");
 
-  // 2. Ordena a lista principal (pilotos e autônomos)
-  mainItems.sort((a, b) => {
-    const exequenteA = a.exequente.nome || "";
-    const exequenteB = b.exequente.nome || "";
-    if (exequenteA.localeCompare(exequenteB) !== 0) {
-      return exequenteA.localeCompare(exequenteB);
-    }
-
-    const tipoValor = { piloto: 1, autônomo: 2 };
-    const valorA = tipoValor[a.tipoProcesso] || 3;
-    const valorB = tipoValor[b.tipoProcesso] || 3;
-    if (valorA !== valorB) {
-      return valorA - valorB;
-    }
-
-    const partsA = getNumeroProcessoParts(a.numeroProcesso);
-    const partsB = getNumeroProcessoParts(b.numeroProcesso);
-    if (partsB.ano !== partsA.ano) {
-      return partsB.ano.localeCompare(partsA.ano);
-    }
-    return partsB.cabeca.localeCompare(partsA.cabeca);
-  });
-
-  // 3. Cria um mapa de apensos e ordena cada lista de apensos
-  const apensosMap = apensos.reduce((map, apenso) => {
-    const pilotoId = apenso.processoPilotoId;
-    if (!map.has(pilotoId)) map.set(pilotoId, []);
-    map.get(pilotoId).push(apenso);
-    return map;
-  }, new Map());
-
-  apensosMap.forEach((apensosDoPiloto) => {
-    apensosDoPiloto.sort((a, b) => {
-      const partsA = getNumeroProcessoParts(a.numeroProcesso);
-      const partsB = getNumeroProcessoParts(b.numeroProcesso);
-      if (partsB.ano !== partsA.ano) {
-        return partsB.ano.localeCompare(partsA.ano);
-      }
-      return partsB.cabeca.localeCompare(partsA.cabeca);
-    });
-  });
-
-  // 4. Monta a lista final na ordem correta
+  // Monta a lista final na ordem correta
   const sortedForExport = [];
-  mainItems.forEach((item) => {
+  principais.forEach((item) => {
     sortedForExport.push(item);
-    if (item.tipoProcesso === "piloto" && apensosMap.has(item.id)) {
-      sortedForExport.push(...apensosMap.get(item.id));
+    if (item.tipoProcesso === "piloto" && apensosPorPiloto.has(item.id)) {
+      sortedForExport.push(...apensosPorPiloto.get(item.id));
     }
   });
 
-  // 5. Apensos sem piloto válido e tipos desconhecidos vão ao final, com aviso
+  // Apensos sem piloto válido e tipos desconhecidos vão ao final, com aviso
   processosData.forEach((proc) => {
     proc.problemaDeVinculo = getProblemaDeVinculo(proc, processosData);
     if (proc.problemaDeVinculo) sortedForExport.push(proc);

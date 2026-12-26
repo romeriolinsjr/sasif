@@ -323,6 +323,56 @@ export function loadImageAsBase64(url) {
 }
 
 /**
+ * Põe os processos de um devedor na ordem da lista: por exequente, com os
+ * pilotos antes dos autônomos e os mais novos primeiro. Os que não têm
+ * exequente válido vêm no início. Regra única, usada na lista e nas exportações.
+ * @param {object[]} processos - Todos os processos do mesmo devedor.
+ * @param {object[]} exequentes - Os exequentes cadastrados.
+ * @returns {{principais: object[], apensosPorPiloto: Map<string, object[]>}}
+ */
+export function ordenarProcessos(processos, exequentes) {
+  const getNomeDoExequente = (processo) =>
+    exequentes.find((ex) => ex.id === processo.exequenteId)?.nome || "";
+
+  const getPartesDoNumero = ({ numeroProcesso: numero }) =>
+    !numero || numero.length !== 20
+      ? { ano: "0", cabeca: "0" } // Retorno seguro para dados inválidos
+      : { ano: numero.substring(9, 13), cabeca: numero.substring(0, 7) };
+
+  const compararNumeros = (a, b) => {
+    const partesA = getPartesDoNumero(a);
+    const partesB = getPartesDoNumero(b);
+    return (
+      partesB.ano.localeCompare(partesA.ano) ||
+      partesB.cabeca.localeCompare(partesA.cabeca)
+    );
+  };
+
+  // Atenção: 'autônomo' é gravado com acento
+  const ordemDoTipo = { piloto: 1, autônomo: 2 };
+  const principais = processos
+    .filter((p) => ordemDoTipo[p.tipoProcesso])
+    .sort(
+      (a, b) =>
+        getNomeDoExequente(a).localeCompare(getNomeDoExequente(b)) ||
+        ordemDoTipo[a.tipoProcesso] - ordemDoTipo[b.tipoProcesso] ||
+        compararNumeros(a, b)
+    );
+
+  const apensosPorPiloto = new Map();
+  processos
+    .filter((p) => p.tipoProcesso === "apenso")
+    .sort(compararNumeros)
+    .forEach((apenso) => {
+      const pilotoId = apenso.processoPilotoId;
+      if (!apensosPorPiloto.has(pilotoId)) apensosPorPiloto.set(pilotoId, []);
+      apensosPorPiloto.get(pilotoId).push(apenso);
+    });
+
+  return { principais, apensosPorPiloto };
+}
+
+/**
  * Informa por que um processo não tem lugar na lista do devedor: apenso sem
  * piloto válido ou tipo desconhecido. Regra única, usada na lista e nas
  * exportações.
