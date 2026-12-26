@@ -4,8 +4,7 @@
 // ==================================================================
 
 import { auth } from "./firebase.js"; // Importa a instância de autenticação do Firebase
-import { appContainer, loginContainer } from "./ui.js";
-import { initApp } from "./main.js";
+import { loginContainer } from "./ui.js";
 
 /**
  * Renderiza o formulário de login na tela.

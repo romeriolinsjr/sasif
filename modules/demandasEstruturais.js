@@ -1,7 +1,6 @@
 // ==================================================================
 // Módulo: demandasEstruturais.js
 // Responsabilidade: Lógica da página "Demandas Estruturais".
-// (Versão com funcionalidade de comentários nos encaminhamentos - CORRIGIDA)
 // ==================================================================
 
 import { foiRecusado, mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
@@ -1056,8 +1055,7 @@ function renderEixosUI(demanda) {
     const descricaoLimpa = (activeEixo.descricao || "").trim();
     const temDescricao = descricaoLimpa.length > 0;
 
-    // ****** A CORREÇÃO ESTÁ AQUI ******
-    // O texto foi movido para a mesma linha do `<div>` para remover a quebra de linha e os espaços fantasmas.
+    // O texto fica na mesma linha do `<div>` para não exibir quebra de linha nem espaços a mais.
     finalHTML += `
       <div class="description-card eixo-description-card">
         <div class="description-header">
@@ -1725,7 +1723,7 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
   );
   const isEditing = activeDemandaState.isEditingEncaminhamentos;
 
-  // CORREÇÃO: Cria as colunas de cabeçalho condicionalmente
+  // Cria as colunas de cabeçalho condicionalmente
   const commentHeaderHTML = isEditing
     ? `<th class="comment-cell-header"></th>`
     : "";
@@ -1737,7 +1735,7 @@ function renderEncaminhamentosList(atoId, encaminhamentos) {
     .map((enc) => {
       const responsaveisDisplay = getNomesDosResponsaveis(demanda, enc);
 
-      // CORREÇÃO: Cria a célula de comentário condicionalmente
+      // Cria a célula de comentário condicionalmente
       const commentCellHTML = isEditing
         ? `<td class="comment-cell">
                 <button class="action-icon icon-comment" title="Adicionar/Editar Comentário" data-action="add-comment-encaminhamento" data-ato-id="${escaparTexto(atoId)}" data-enc-id="${escaparTexto(enc.id)}">
@@ -2112,7 +2110,7 @@ async function handleToggleEncaminhamentoStatus(atoId, encId) {
 }
 
 // ==================================================================
-// NOVAS FUNÇÕES PARA COMENTÁRIOS
+// FUNÇÕES PARA COMENTÁRIOS
 // ==================================================================
 function renderComentarioModal(atoId, encId) {
   const demanda = demandasCache.find(

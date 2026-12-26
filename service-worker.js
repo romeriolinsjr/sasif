@@ -34,7 +34,7 @@ const URLS_TO_CACHE = [
   "modules/utils.js",
 ];
 
-// Evento de Instalação (sem alterações)
+// Evento de Instalação
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -51,18 +51,16 @@ self.addEventListener("install", (event) => {
   );
 });
 
-// Evento de Fetch (COM A CORREÇÃO)
+// Evento de Fetch
 self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
         return caches.open(CACHE_NAME).then((cache) => {
-          // --- INÍCIO DA CORREÇÃO ---
           // SÓ ARMAZENA EM CACHE SE A REQUISIÇÃO FOR DO TIPO GET
           if (event.request.method === "GET") {
             cache.put(event.request, networkResponse.clone());
           }
-          // --- FIM DA CORREÇÃO ---
 
           return networkResponse;
         });
@@ -73,7 +71,7 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Evento de Ativação (sem alterações)
+// Evento de Ativação
 self.addEventListener("activate", (event) => {
   const cacheWhitelist = [CACHE_NAME];
   event.waitUntil(

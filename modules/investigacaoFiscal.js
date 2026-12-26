@@ -1,7 +1,6 @@
 // ==================================================================
 // Módulo: investigacaoFiscal.js
 // Responsabilidade: Lógica da página "Investigação Fiscal".
-// (Versão com Layout de 2 Colunas no Modal - 02/08/2025)
 // ==================================================================
 
 import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
@@ -128,7 +127,7 @@ function renderInvestigacaoList(investigacoes) {
   const tableRows = investigacoes
     .map((item) => {
       const prazoInfo = getPrazoStatus(item.prazoRetorno);
-      // ADICIONADO: Se o processo já foi julgado, ignora o prazo e exibe um status neutro.
+      // Se o processo já foi julgado, ignora o prazo e exibe um status neutro.
       if (item.faseAtual === "Julgado") {
         prazoInfo.text = "—"; // Usa um traço para indicar "não aplicável"
         prazoInfo.statusClass = "status-baixado"; // Usa a cor cinza

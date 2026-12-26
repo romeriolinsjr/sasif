@@ -990,7 +990,7 @@ body {
 }
 /* --- PÁGINA TAREFAS DO MÊS --- */
 
-/* ===== Bloco de Alinhamento do Cabeçalho de Mês (Nova Tentativa) ===== */
+/* ===== Bloco de Alinhamento do Cabeçalho de Mês ===== */
 .tasks-month-header {
   display: flex;
   justify-content: center;
@@ -2021,7 +2021,7 @@ select.form-input[multiple] {
 }
 
 /* ================================================================== */
-/* INFORMAÇÕES ADICIONAIS NA BARRA LATERAL (BACKUP) - CORRIGIDO
+/* INFORMAÇÕES ADICIONAIS NA BARRA LATERAL (BACKUP)
 /* ================================================================== */
 
 #main-nav {
@@ -2044,20 +2044,20 @@ select.form-input[multiple] {
   font-size: 10px;
 }
 
-/* CORRIGIDO: Cor do rótulo para fundo escuro */
+/* Cor do rótulo para fundo escuro */
 .sidebar-info-label {
   color: rgba(255, 255, 255, 0.7); /* Branco com transparência */
   font-weight: 500;
 }
 
-/* CORRIGIDO: Cor padrão do status para fundo escuro */
+/* Cor padrão do status para fundo escuro */
 #last-backup-status {
   color: #fff; /* Branco sólido */
   font-weight: 500;
 }
 
 /* ================================================================== */
-/* ESTILOS PARA ÍCONES DO MENU LATERAL (VERSÃO FINAL COM ANTI-QUEBRA)
+/* ESTILOS PARA ÍCONES DO MENU LATERAL
 /* ================================================================== */
 
 .nav-link {
@@ -2066,7 +2066,6 @@ select.form-input[multiple] {
   padding: 12px 20px;
   box-sizing: border-box;
 
-  /* A MÁGICA ACONTECE AQUI */
   white-space: nowrap; /* Impede que o conteúdo quebre para a próxima linha */
   overflow: hidden; /* Esconde qualquer conteúdo que exceda a largura */
 }
@@ -2091,7 +2090,7 @@ select.form-input[multiple] {
   max-width: calc(100% - 40px); /* (100% - largura do ícone - margem) */
 }
 
-/* Regras de cor para os estados ativo e hover (sem alterações) */
+/* Regras de cor para os estados ativo e hover */
 .nav-link.active .sidebar-icon,
 .nav-link:hover .sidebar-icon {
   fill: #ffffff;
@@ -2253,9 +2252,12 @@ select.form-input[multiple] {
   font-size: 16px;
 }
 
-/* --- CORREÇÃO E MELHORIA PARA O ÍCONE DE EXPORTAÇÃO --- */
+/* --- ÍCONE DE EXPORTAÇÃO --- */
 #export-devedores-btn,
-#export-processos-btn {
+#export-processos-btn,
+#download-pdf-btn,
+#download-pdf-penhora-btn,
+#download-pdf-incidente-btn {
   background-color: var(--cor-secundaria);
   border-radius: 50%;
   width: 36px;
@@ -2267,14 +2269,20 @@ select.form-input[multiple] {
 }
 
 #export-devedores-btn svg,
-#export-processos-btn svg {
+#export-processos-btn svg,
+#download-pdf-btn svg,
+#download-pdf-penhora-btn svg,
+#download-pdf-incidente-btn svg {
   fill: #ffffff;
   width: 20px;
   height: 20px;
 }
 
 #export-devedores-btn:hover,
-#export-processos-btn:hover {
+#export-processos-btn:hover,
+#download-pdf-btn:hover,
+#download-pdf-penhora-btn:hover,
+#download-pdf-incidente-btn:hover {
   background-color: var(--cor-primaria);
 }
 
@@ -2302,7 +2310,7 @@ select.form-input[multiple] {
   color: #555; /* Cor de texto mais suave */
   line-height: 1.5;
   white-space: pre-wrap; /* Respeita quebras de linha */
-  text-align: justify; /* NOVO: Justifica o texto do comentário */
+  text-align: justify; /* Justifica o texto do comentário */
 }
 
 /* Justifica o texto da descrição principal do encaminhamento */

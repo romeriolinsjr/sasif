@@ -322,14 +322,12 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
 }
 
 // --- Ponto de Partida da Aplicação ---
-// --- Ponto de Partida da Aplicação ---
 // Este listener é acionado quando o HTML está totalmente carregado.
 document.addEventListener("DOMContentLoaded", () => {
   let appIniciado = false;
 
   // O Firebase verifica se o usuário já está logado (sessão persistente).
   auth.onAuthStateChanged(async (user) => {
-    // Tornando a função assíncrona
     // Saída ou troca de conta: recarrega a página, o que desliga todas as
     // escutas e cliques e limpa da memória os dados da conta anterior.
     if (appIniciado) {
@@ -338,7 +336,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (user) {
       appIniciado = true;
-      // --- INÍCIO DA NOVA LÓGICA DE PERFIL ---
+      // --- INÍCIO DA LÓGICA DE PERFIL ---
       try {
         const userDocRef = db.collection("usuarios").doc(user.uid);
         const userDoc = await userDocRef.get();
@@ -364,7 +362,7 @@ document.addEventListener("DOMContentLoaded", () => {
           perfil: "usuario",
         });
       }
-      // --- FIM DA NOVA LÓGICA DE PERFIL ---
+      // --- FIM DA LÓGICA DE PERFIL ---
 
       ajustarTelaAoPerfil();
 

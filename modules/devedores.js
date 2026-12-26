@@ -1,7 +1,6 @@
 // ==================================================================
 // Módulo: devedores.js
 // Responsabilidade: Gerenciamento completo da entidade "Grandes Devedores".
-// (Versão com exportação de processos por devedor - FINAL E CORRIGIDA)
 // ==================================================================
 
 import { mensagemDeFalha, tratarFalhaDeLeitura } from "./acesso.js";
@@ -70,7 +69,7 @@ export function ordenarProcessosParaExportacao(processosData, exequentes) {
   // --- LÓGICA DE ORDENAÇÃO REPLICADA DO PROCESSOS.JS ---
 
   // 1. Separa os processos por tipo
-  // CORREÇÃO CRÍTICA: Adicionado o acento em 'autônomo'
+  // Atenção: 'autônomo' é gravado com acento
   const mainItems = processosData.filter(
     (p) => p.tipoProcesso === "autônomo" || p.tipoProcesso === "piloto"
   );
@@ -697,11 +696,11 @@ async function exportDevedoresToPDF() {
     // 1. Adiciona a logo centralizada no topo
     doc.addImage(logoBase64, "PNG", page_width / 2 - 20, 15, 40, 0);
 
-    // 2. Adiciona o título centralizado abaixo da logo (COM NOVO TÍTULO E ESPAÇAMENTO)
+    // 2. Adiciona o título centralizado abaixo da logo
     doc.setFontSize(18);
     doc.text("Lista de Grandes Devedores", page_width / 2, 45, {
       align: "center",
-    }); // Y aumentado de 40 para 45
+    });
 
     const tableRows = state.devedoresCache.map((devedor, index) => {
       return [
@@ -711,7 +710,7 @@ async function exportDevedoresToPDF() {
       ];
     });
 
-    // 3. Inicia a tabela mais abaixo (COM NOVO ESPAÇAMENTO)
+    // 3. Inicia a tabela mais abaixo
     doc.autoTable({
       head: [["#", "Razão Social", "CNPJ"]],
       body: tableRows,
@@ -860,16 +859,16 @@ async function exportProcessosToPDF(devedor) {
     // 1. Adiciona a logo centralizada no topo
     doc.addImage(logoBase64, "PNG", page_width / 2 - 20, 15, 40, 0);
 
-    // 2. Adiciona o novo cabeçalho alinhado à esquerda, abaixo da logo
+    // 2. Adiciona o cabeçalho alinhado à esquerda, abaixo da logo
     // Nome do devedor (destacado)
     doc.setFontSize(16);
     doc.setTextColor(40);
-    doc.text(devedor.razaoSocial, margin_left, 45); // Posição Y aumentada para dar espaço
+    doc.text(devedor.razaoSocial, margin_left, 45);
 
     // CNPJ (abaixo do nome)
     doc.setFontSize(12);
     doc.setTextColor(100);
-    doc.text(`CNPJ: ${formatCNPJForDisplay(devedor.cnpj)}`, margin_left, 51); // Posição Y aumentada
+    doc.text(`CNPJ: ${formatCNPJForDisplay(devedor.cnpj)}`, margin_left, 51);
 
     const tableBody = [];
     const processosAgrupados = processos.reduce((acc, proc) => {
@@ -906,7 +905,7 @@ async function exportProcessosToPDF(devedor) {
       });
     }
 
-    // 3. Inicia a tabela abaixo do novo cabeçalho
+    // 3. Inicia a tabela abaixo do cabeçalho
     doc.autoTable({
       startY: 60,
       head: [["Número do Processo", "Tipo", "Status", "Valor"]],
