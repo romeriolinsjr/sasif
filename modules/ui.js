@@ -5,7 +5,7 @@
 
 import { navigateTo } from "./navigation.js";
 import * as state from "./state.js";
-import { escaparTexto } from "./utils.js";
+import { escaparTexto, getAvisoDeBackup } from "./utils.js";
 
 // --- Referências aos Elementos DOM Principais ---
 export const appContainer = document.getElementById("app-container");
@@ -335,8 +335,10 @@ export function updateLastBackupTime() {
       minute: "2-digit",
     });
     statusElement.textContent = `${formattedDate}, ${formattedTime}`;
-    // CORREÇÃO: Usando uma cor verde clara e brilhante para bom contraste
-    statusElement.style.color = "#81C784";
+    // Verde, se estiver em dia; amarelo, se estiver antigo
+    statusElement.style.color = getAvisoDeBackup(backupDate)
+      ? "#FFD54F"
+      : "#81C784";
   } else {
     statusElement.textContent =
       backupDate === null ? "Nunca realizado" : "Não disponível";

@@ -2348,3 +2348,17 @@ select.form-input[multiple] {
 tr.tarefa-verificacao {
   background-color: #fffde7 !important; /* Amarelo bem claro */
 }
+
+/* Aviso de backup antigo, no topo do Dashboard */
+#aviso-de-backup:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+  padding: 14px 20px;
+  background-color: #fff8e1;
+  border-left: 4px solid #ffa000;
+  border-radius: 4px;
+}

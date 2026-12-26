@@ -10,6 +10,7 @@ import { contentArea, pageTitle } from "./ui.js";
 import * as state from "./state.js";
 import {
   getAnaliseStatus,
+  getAvisoDeBackup,
   formatProcessoForDisplay,
   getSafeDate,
   escaparTexto,
@@ -21,11 +22,13 @@ import {
 } from "./utils.js";
 import { navigateTo } from "./navigation.js";
 import { getNomesDosResponsaveis } from "./demandasEstruturais.js";
+import { startBackupProcess } from "./configuracoes.js";
 
 export function renderDashboard() {
   pageTitle.textContent = "Dashboard";
   document.title = "SASIF | Dashboard";
   contentArea.innerHTML = `
+        <div id="aviso-de-backup"></div>
         <div id="dashboard-widgets-container">
             <div id="diligencias-widget-container"></div>
             <div id="analises-widget-container"></div>
@@ -34,7 +37,25 @@ export function renderDashboard() {
             <div id="encaminhamentos-widget-container"></div>
         </div>
     `;
+  renderAvisoDeBackup();
   setupDashboardWidgets();
+}
+
+/**
+ * Avisa que o backup está antigo. A data só é lida para o administrador; nos
+ * outros perfis, não há aviso.
+ */
+export function renderAvisoDeBackup() {
+  const container = document.getElementById("aviso-de-backup");
+  if (!container) return;
+  const aviso = getAvisoDeBackup(state.ultimoBackup);
+  container.innerHTML = aviso
+    ? `<span><strong>${aviso}</strong> Em caso de problema, o que não estiver no backup se perde.</span>
+       <button class="btn-primary">Fazer backup</button>`
+    : "";
+  container
+    .querySelector("button")
+    ?.addEventListener("click", startBackupProcess);
 }
 
 export function setupDashboardWidgets() {
