@@ -62,11 +62,6 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
   - se a verificação é automática ou por botão;
   - como as alterações pendentes chegam ao SASIF.
 
-### P44. Arquivos do Storage sem registro no banco
-**Hoje:** as exclusões de devedores e de demandas feitas antes de 23/12/2026 podem ter deixado arquivos no Storage sem registro no banco. A limpeza das sobras não os encontra.
-**A alinhar:** se vale a pena procurá-los e como testar, porque o ambiente de teste não tem Storage.
-**Cuidado:** o arquivo apagado não pode ser recuperado. Só considerar pastas de processos e de demandas que não existem mais.
-
 ---
 
 ## Conferências do usuário nos dados reais

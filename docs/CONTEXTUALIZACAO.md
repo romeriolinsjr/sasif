@@ -138,7 +138,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **Só lista:** incidentes cujo processo não está cadastrado no devedor, porque o cadastro aceita isso e podem estar certos; demandas e processos sem devedor; e registros sem indicação do dono.
 - **Cópia:** ao clicar em "Continuar", antes da confirmação, o app baixa um `.json` com os registros marcados. Serve só para consulta, e a restauração o recusa. É necessária porque o backup não inclui o histórico de valores de processos excluídos.
 - Se o arquivo de um anexo não puder ser apagado, o registro é mantido, para repetir a limpeza.
-- Não procura arquivos do Storage sem registro no banco (ver P44).
+- Não procura arquivos do Storage sem registro no banco (ver "Registro de decisões").
 
 ## 4. Telas
 
@@ -345,6 +345,7 @@ Usar sempre estas funções, sem repetir a regra em outra tela. Não há, hoje, 
 - **Ator excluído é marcado, e não apagado (23/12/2026):** impedir a exclusão não atenderia à saída por decisão judicial, e apagar o ator tiraria o nome dos encaminhamentos antigos.
 - **Importação em lote retirada, e não adaptada (23/12/2026):** o objetivo passou a ser saber o que mudou no PJe, com aprovação do usuário antes de gravar. O código antigo está no histórico do GitHub.
 - **Backup programado do Google descartado (26/12/2026):** é cobrado à parte, e o usuário não quer custo adicional. Pela mesma razão, a recuperação de arquivos apagados do Storage foi desativada: o anexo excluído não pode ser recuperado. Não propor de novo recursos pagos sem informar o custo.
+- **Arquivos do Storage sem registro no banco (26/12/2026):** as exclusões anteriores a 23/12/2026 podem ter deixado alguns. O usuário decidiu não os procurar: não atrapalham o uso, e um programa para apagá-los não poderia ser testado antes nos dados fictícios. Se for preciso, conferir à mão, no console do Firebase: é sobra a pasta de `anexos/` ou `demandas/` cujo nome não aparece num backup novo.
 - **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
 - **Storage não ativado no projeto de teste (22/12/2026):** exigiria o plano pago. Por isso, os anexos são simulados.
 
