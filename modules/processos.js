@@ -23,6 +23,7 @@ import {
   maskDocument,
   formatDocumentForDisplay,
   getSafeDate,
+  getDataDoCalculoInformada,
   escaparTexto,
   getProblemaDeVinculo,
   ordenarProcessos,
@@ -782,7 +783,7 @@ export function renderProcessoDetailPage(processoId) {
                       escaparTexto((processo.tipoProcesso || "Não informado").slice(1))
                     }</p><div class="valor-divida-container"><p><strong>Valor da Dívida:</strong> ${formatCurrency(
         getValorDaDivida(processo)
-      )}</p><div class="valor-divida-actions"><button id="update-valor-btn" class="action-btn btn-edit">Atualizar</button><button id="view-history-btn" class="action-btn btn-secondary">Histórico</button></div></div></div>
+      )} <span id="data-do-calculo"></span></p><div class="valor-divida-actions"><button id="update-valor-btn" class="action-btn btn-edit">Atualizar</button><button id="view-history-btn" class="action-btn btn-secondary">Histórico</button></div></div></div>
                 </div>
                 <div class="detail-full-width"><strong>CDA(s):</strong><p>${
                   processo.cdas
@@ -796,6 +797,8 @@ export function renderProcessoDetailPage(processoId) {
             <div class="content-section"><div class="section-header"><h2>Incidentes Processuais Vinculados</h2></div><div id="incidentes-list-container"></div></div>
             <div class="content-section"><div class="section-header"><h2>Anexos</h2><div id="anexos-actions-container"></div></div><div id="anexos-list-container"><p class="empty-list-message">Nenhum anexo para este processo.</p></div></div>
         `;
+
+      mostrarDataDoCalculo(processo);
 
       document
         .getElementById("back-to-devedor-btn")
@@ -1084,6 +1087,49 @@ async function handleUnattachProcesso(processoId) {
 // ==================================================================
 // SEÇÃO: HISTÓRICO DE VALORES
 // ==================================================================
+
+/** Mostra, ao lado do valor da dívida, a data do cálculo ou a do registro. */
+async function mostrarDataDoCalculo(processo) {
+  const elemento = document.getElementById("data-do-calculo");
+  const dataGravada = getSafeDate(processo.valorAtual?.data);
+  if (!elemento || !dataGravada) return;
+
+  let dataDoCalculo = getDataDoCalculoInformada(processo.valorAtual.data);
+  if (!dataDoCalculo) {
+    try {
+      dataDoCalculo = await buscarDataDoCalculoNoHistorico(processo);
+    } catch (error) {
+      // Sem o histórico, vale a data do registro.
+      console.error("Erro ao consultar o histórico de valores:", error);
+    }
+  }
+  elemento.textContent = dataDoCalculo
+    ? `(cálculo de ${dataDoCalculo.toLocaleDateString("pt-BR")})`
+    : `(registrado em ${dataGravada.toLocaleDateString(
+        "pt-BR"
+      )}, sem data do cálculo)`;
+}
+
+/**
+ * As edições anteriores a 22/12/2026 trocavam a data do cálculo pela da edição.
+ * Procura a data certa no histórico, pelo mesmo valor. Se esse valor também foi
+ * registrado por edição, não dá para saber a data, e retorna null.
+ */
+async function buscarDataDoCalculoNoHistorico(processo) {
+  const snapshot = await db
+    .collection("processos")
+    .doc(processo.id)
+    .collection("historicoValores")
+    .where("valor", "==", processo.valorAtual.valor)
+    .get();
+  const datas = snapshot.docs.map((doc) =>
+    doc.data().tipo === "Atualização Manual"
+      ? getDataDoCalculoInformada(doc.data().data)
+      : null
+  );
+  if (datas.length === 0 || datas.includes(null)) return null;
+  return new Date(Math.max(...datas));
+}
 
 function renderValorUpdateModal(processoId) {
   const modalOverlay = document.createElement("div");

@@ -499,6 +499,21 @@ export function getDataDaRecorrente(tarefa, mes) {
   return new Date(ano, mes.getMonth(), Math.min(dia, ultimoDia));
 }
 
+/**
+ * Data do cálculo informada em "Atualizar", que é gravada à meia-noite em ponto.
+ * Nas demais gravações do valor (cadastro, edição e antiga importação), a data
+ * é o momento da gravação, e não a do cálculo.
+ * @param {*} data - A data gravada com o valor.
+ * @returns {Date|null} A data, ou null, se não tiver sido informada.
+ */
+export function getDataDoCalculoInformada(data) {
+  const dataObj = getSafeDate(data);
+  if (!dataObj) return null;
+  const meiaNoite = new Date(dataObj);
+  meiaNoite.setHours(0, 0, 0, 0);
+  return dataObj.getTime() === meiaNoite.getTime() ? dataObj : null;
+}
+
 /** Valor da dívida do processo. "valorDivida" é o formato antigo. */
 export function getValorDaDivida(processo) {
   return (

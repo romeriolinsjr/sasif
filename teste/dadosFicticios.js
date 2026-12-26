@@ -262,7 +262,9 @@ function montarDadosFicticios(uids) {
   );
   // Segundo grupo da Fazenda: execuções novas, exigíveis
   processo(
-    "proc-4", "dev-exemplo", "exeq-a", N.pilotoAtivo, "piloto", 800000
+    "proc-4", "dev-exemplo", "exeq-a", N.pilotoAtivo, "piloto", 800000,
+    // Data do cálculo trocada por uma edição antiga; a certa está no histórico
+    { valorAtual: { valor: 800000, data: emDias(-3, 14, 20) } }
   );
   processo(
     "proc-5", "dev-exemplo", "exeq-a", numero(5, 2021), "apenso", 120000,
@@ -275,7 +277,11 @@ function montarDadosFicticios(uids) {
     apensoDe("proc-6")
   );
   // Autônomos
-  processo("proc-8", "dev-exemplo", "exeq-a", N.autonomo, "autônomo", 300000);
+  processo(
+    "proc-8", "dev-exemplo", "exeq-a", N.autonomo, "autônomo", 300000,
+    // Valor registrado sem data do cálculo
+    { valorAtual: { valor: 300000, data: emDias(-3, 10, 15) } }
+  );
   processo(
     "proc-9", "dev-exemplo", "exeq-c", numero(9, 2014), "autônomo", 5000,
     { status: "Extinto" }
