@@ -18,7 +18,7 @@ import { ordenarProcessosParaExportacao } from "./devedores.js";
 import {
   formatCNPJForDisplay,
   formatProcessoForDisplay,
-  getSafeDate,
+  getDataDoCalculoInformada,
   getValorDaDivida,
 } from "./utils.js";
 
@@ -152,7 +152,8 @@ function montarLinha(proc, devedor, contexto) {
     proc.tipoProcesso === "apenso" && !proc.problemaDeVinculo
       ? contexto.processosPorId.get(proc.processoPilotoId)
       : null;
-  const dataDoCalculo = getSafeDate(proc.valorAtual?.data);
+  // Só a informada: o dia da gravação do valor não é a data do cálculo.
+  const dataDoCalculo = getDataDoCalculoInformada(proc.valorAtual?.data);
 
   const observacoes = [];
   if (!devedor) observacoes.push("devedor não encontrado");

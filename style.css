@@ -629,6 +629,10 @@ body {
 .valor-divida-container p {
   margin: 0;
 }
+#data-do-calculo {
+  font-size: 13px;
+  color: #555;
+}
 .valor-divida-actions {
   display: flex;
   gap: 8px;
