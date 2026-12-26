@@ -71,7 +71,6 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 
 ## Etapa 6: melhorias
 
-- **P45. Aviso de backup antigo:** avisar o administrador quando o último backup tiver mais dias do que o limite. **A alinhar:** o limite e onde o aviso aparece.
 - **P29. Ícone de exportação** da página de Relatórios igual ao das demais telas.
 - **P30. Unificação das regras repetidas** (seção 11 da contextualização), uma de cada vez, começando pelo valor da dívida.
 - **P31. Código sem uso:** importações nunca usadas em `auth.js` e `processos.js` e comentários de edição esquecidos. Seguir a seção "Remoção de código" do `CLAUDE.md`.
