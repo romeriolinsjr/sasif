@@ -24,7 +24,6 @@ import {
   formatProcessoForDisplay,
   maskProcesso,
   escaparTexto,
-  getCdasNormalizadas,
   getStatusDoIncidente,
   simplificarTexto,
 } from "./utils.js";
@@ -109,10 +108,6 @@ function renderGerenciamentoDadosPage() {
                 <h3>Limpar Dados de Teste</h3>
                 <p>Remove as coleções temporárias criadas pelo "Modo de Teste".</p>
             </div>
-            <div class="setting-card" id="completar-cdas">
-                <h3>Completar CDAs para a Busca</h3>
-                <p>Permite encontrar pela CDA os processos importados. Uso único.</p>
-            </div>
             <div class="setting-card cleanup-card" id="limpar-sobras">
                 <h3>Limpar Sobras de Exclusões</h3>
                 <p>Lista e apaga registros de processos, devedores e investigações já excluídos.</p>
@@ -132,9 +127,6 @@ function renderGerenciamentoDadosPage() {
   document
     .getElementById("cleanup-test-data")
     .addEventListener("click", cleanupTestData);
-  document
-    .getElementById("completar-cdas")
-    .addEventListener("click", completarCdas);
   document
     .getElementById("limpar-sobras")
     .addEventListener("click", limparSobras);
@@ -931,57 +923,6 @@ async function cleanupTestData() {
     console.error("Erro ao limpar dados de teste:", error);
     showToast(
       `Erro ao limpar dados de teste: ${explicarErro(error)}`,
-      "error",
-      null
-    );
-  } finally {
-    hideLoadingOverlay();
-  }
-}
-
-// ---- Completar CDAs (temporário: remover depois do uso no banco real) ----
-
-/** Processos com CDA no texto, mas sem o campo que a busca procura. */
-async function listarProcessosSemCdasNormalizadas() {
-  const { docs } = await lerDoServidor(db.collection("processos"));
-  return docs
-    .filter((doc) => !doc.data().cdasNormalizadas?.length)
-    .map((doc) => ({
-      ref: doc.ref,
-      cdasNormalizadas: getCdasNormalizadas(doc.data().cdas),
-      tamanho: 0,
-    }))
-    .filter((item) => item.cdasNormalizadas.length > 0);
-}
-
-async function completarCdas() {
-  showLoadingOverlay("Procurando os processos...");
-  try {
-    const quantidade = (await listarProcessosSemCdasNormalizadas()).length;
-    hideLoadingOverlay();
-    if (quantidade === 0) {
-      showToast("Nenhum processo a completar.", "success");
-      return;
-    }
-    if (
-      !confirm(
-        `${quantidade} processo(s) com CDA ainda não são encontrados pela busca. O campo usado por ela será preenchido a partir do texto das CDAs, que não será alterado.\n\nFaça antes um backup. Deseja continuar?`
-      )
-    )
-      return;
-    showLoadingOverlay("Completando as CDAs...");
-    // Lê de novo: alguém pode ter alterado um processo durante a confirmação.
-    const itens = await listarProcessosSemCdasNormalizadas();
-    await gravarEmLotes(itens, "Completando", (lote, item) =>
-      lote.update(item.ref, { cdasNormalizadas: item.cdasNormalizadas })
-    );
-    showToast(`${itens.length} processo(s) completado(s).`, "success");
-  } catch (error) {
-    console.error("Erro ao completar as CDAs:", error);
-    showToast(
-      `Não foi possível completar as CDAs: ${explicarErro(
-        error
-      )} Basta tentar de novo.`,
       "error",
       null
     );

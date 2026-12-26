@@ -62,10 +62,6 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
   - se a verificação é automática ou por botão;
   - como as alterações pendentes chegam ao SASIF.
 
-### P41. Retirar o botão "Completar CDAs para a Busca"
-**Quando:** depois que o usuário o usar no banco real.
-**Onde:** `configuracoes.js` (o cartão, `completarCdas` e `listarProcessosSemCdasNormalizadas`). Manter `getCdasNormalizadas`, que o cadastro de processos usa.
-
 ### P44. Arquivos do Storage sem registro no banco
 **Hoje:** as exclusões de devedores e de demandas feitas antes de 23/12/2026 podem ter deixado arquivos no Storage sem registro no banco. A limpeza das sobras não os encontra.
 **A alinhar:** se vale a pena procurá-los e como testar, porque o ambiente de teste não tem Storage.
@@ -89,7 +85,6 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 
 - Audiências de processo editadas antes da correção de 22/12/2026: o horário pode estar adiantado em 3, 6 ou 9 horas e, por isso, cair no dia seguinte.
 - Processos que continuam com valor zero nas exportações: são os que estão sem valor informado.
-- Completar as CDAs no banco real, depois de um backup: Configurações → Gerenciamento de Dados → "Completar CDAs para a Busca". Ao terminar, avisar, para o P41.
 - Limpar as sobras no banco real, depois de um backup: Configurações → Gerenciamento de Dados → "Limpar Sobras de Exclusões". Conferir também a parte "Só para conferência".
 - Devedores com a faixa "Processos a corrigir" no topo da lista de processos.
 - Processos com o mesmo número em mais de um devedor: a exportação da conferência com o PJe os indica na coluna Observação.
