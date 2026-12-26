@@ -4,6 +4,7 @@
 // ==================================================================
 
 import { navigateTo } from "./navigation.js";
+import * as state from "./state.js";
 import { escaparTexto } from "./utils.js";
 
 // --- Referências aos Elementos DOM Principais ---
@@ -111,7 +112,12 @@ export function renderSidebar(activePage) {
     )
     .join("");
 
-  const backupInfoHTML = `
+  // Só o administrador faz backup e tem acesso à data.
+  const ehAdministrador =
+    state.currentUserProfile?.perfil === "administrador";
+  const backupInfoHTML = !ehAdministrador
+    ? ""
+    : `
     <div class="sidebar-info-container">
         <div class="sidebar-info-item">
             <span class="sidebar-info-label">Último Backup:</span>
@@ -314,19 +320,15 @@ export function hideLoadingOverlay() {
 }
 
 /**
- * Lê o timestamp do último backup do localStorage e atualiza a UI na barra lateral.
- */
-/**
- * Lê o timestamp do último backup do localStorage e atualiza a UI na barra lateral.
+ * Mostra a data do último backup na barra lateral.
  */
 export function updateLastBackupTime() {
   const statusElement = document.getElementById("last-backup-status");
   if (!statusElement) return;
 
-  const timestamp = localStorage.getItem("sasif_last_backup_timestamp");
+  const backupDate = state.ultimoBackup;
 
-  if (timestamp) {
-    const backupDate = new Date(timestamp);
+  if (backupDate) {
     const formattedDate = backupDate.toLocaleDateString("pt-BR");
     const formattedTime = backupDate.toLocaleTimeString("pt-BR", {
       hour: "2-digit",
@@ -336,7 +338,8 @@ export function updateLastBackupTime() {
     // CORREÇÃO: Usando uma cor verde clara e brilhante para bom contraste
     statusElement.style.color = "#81C784";
   } else {
-    statusElement.textContent = "Nunca realizado";
+    statusElement.textContent =
+      backupDate === null ? "Nunca realizado" : "Não disponível";
     // CORREÇÃO: Usando uma cor amarela brilhante para bom contraste
     statusElement.style.color = "#FFD54F";
   }

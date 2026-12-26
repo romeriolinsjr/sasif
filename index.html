@@ -62,9 +62,17 @@
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-storage-compat.js"></script>
 
-    <!-- Bibliotecas para gerar PDF -->
-    <script src="https://unpkg.com/jspdf@latest/dist/jspdf.umd.min.js"></script>
-    <script src="https://unpkg.com/jspdf-autotable@latest/dist/jspdf.plugin.autotable.js"></script>
+    <!-- Bibliotecas para gerar PDF. Ao trocar a versão, trocar também o "integrity" -->
+    <script
+      src="https://unpkg.com/jspdf@4.2.1/dist/jspdf.umd.min.js"
+      integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://unpkg.com/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.js"
+      integrity="sha384-E2mva7TB1rGY0coMOwi+FONxk+uDirYasmHvVPqkkja3PB+lPh7To0YKP4PeAQ+W"
+      crossorigin="anonymous"
+    ></script>
 
     <!-- CORREÇÃO: Nosso Script de Ponto de Entrada -->
     <!-- Aponta para a nova pasta 'modules' e é o ÚNICO módulo necessário aqui -->

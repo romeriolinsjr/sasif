@@ -149,6 +149,8 @@ function renderGerenciamentoDadosPage() {
 
 // Dentro de configuracoes.js
 
+// A coleção "controle" (data do último backup) fica fora: restaurar um arquivo
+// antigo faria o menu mostrar a data errada.
 const COLLECTIONS_SCHEMA = {
   grandes_devedores: {},
   exequentes: {},
@@ -268,18 +270,27 @@ async function startBackupProcess() {
 
   showLoadingOverlay("Calculando o total de itens para o backup...");
   try {
-    const timestamp = new Date().toISOString().slice(0, 10);
-    downloadBackupFile(await gerarBackup(), `backup-sasif-${timestamp}.json`);
+    const conteudo = await gerarBackup();
+    const dia = carimboDeHora().slice(0, 10);
+    downloadBackupFile(conteudo, `backup-sasif-${dia}.json`);
 
-    // ALTERAÇÃO: Salva o timestamp do backup bem-sucedido no localStorage
-    localStorage.setItem(
-      "sasif_last_backup_timestamp",
-      new Date().toISOString()
-    );
-    // Dispara um evento customizado para que a UI possa ser atualizada em tempo real
-    window.dispatchEvent(new CustomEvent("backupCompleted"));
-
-    showToast("Backup gerado com sucesso!", "success");
+    try {
+      await comLimiteDeEspera(
+        db.doc("controle/ultimoBackup").set({
+          data: firebase.firestore.FieldValue.serverTimestamp(),
+        })
+      );
+      showToast("Backup gerado com sucesso!", "success");
+    } catch (error) {
+      console.error("Erro ao gravar a data do backup:", error);
+      showToast(
+        `O backup foi gerado, mas a data dele não foi gravada: ${explicarErro(
+          error
+        )}`,
+        "warning",
+        null
+      );
+    }
   } catch (error) {
     console.error("Erro ao gerar backup:", error);
     showToast(`Erro ao gerar backup: ${explicarErro(error)}`, "error", null);

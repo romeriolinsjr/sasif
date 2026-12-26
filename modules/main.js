@@ -27,6 +27,7 @@ import {
   escaparTexto,
   formatCNPJForDisplay,
   formatProcessoForDisplay,
+  getSafeDate,
 } from "./utils.js";
 import { showDevedorPage } from "./devedores.js";
 
@@ -41,11 +42,6 @@ export function initApp(user) {
   setupGlobalSearch();
   setupListeners();
   setupSidebarListener();
-
-  // A chamada 'updateLastBackupTime()' foi REMOVIDA daqui.
-
-  // Este listener continua aqui, pois ele é para atualizações em tempo real.
-  window.addEventListener("backupCompleted", updateLastBackupTime);
 
   navigateTo("dashboard");
 }
@@ -103,6 +99,28 @@ function setupListeners() {
         navigateTo("motivos");
       }
     }, (error) => tratarFalhaDeLeitura(error, "motivos-list-container"));
+
+  // Listener para a data do último backup, que só o administrador pode ler
+  if (state.currentUserProfile?.perfil !== "administrador") return;
+  const mostrarUltimoBackup = (data) => {
+    state.setUltimoBackup(data);
+    updateLastBackupTime();
+  };
+  db.doc("controle/ultimoBackup").onSnapshot(
+    { includeMetadataChanges: true },
+    (doc) => {
+      if (doc.exists)
+        mostrarUltimoBackup(
+          getSafeDate(doc.data({ serverTimestamps: "estimate" }).data)
+        );
+      // Sem internet, o banco responde que o documento não existe.
+      else mostrarUltimoBackup(doc.metadata.fromCache ? undefined : null);
+    },
+    (error) => {
+      console.error("Erro ao ler a data do último backup:", error);
+      mostrarUltimoBackup(undefined);
+    }
+  );
 }
 
 /**

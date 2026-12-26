@@ -9,6 +9,8 @@ export let devedoresCache = [];
 export let exequentesCache = [];
 export let diligenciasCache = [];
 export let motivosSuspensaoCache = [];
+// Data do último backup. null: nunca feito; undefined: não foi possível ler.
+export let ultimoBackup;
 
 // --- Estado da Interface (UI State) ---
 // Controlam informações específicas de páginas ou componentes.
@@ -40,6 +42,10 @@ export function setDiligenciasCache(data) {
 }
 export function setMotivosSuspensaoCache(data) {
   motivosSuspensaoCache = data;
+}
+
+export function setUltimoBackup(data) {
+  ultimoBackup = data;
 }
 
 export function setCurrentTasksPageDate(date) {
