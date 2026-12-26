@@ -268,7 +268,7 @@ export function getPrazoStatus(firestoreDate) {
     const diasAbs = Math.abs(diffDays);
     const plural = diasAbs === 1 ? "dia" : "dias";
     return {
-      text: `Pendente há ${diasAbs} ${plural}`,
+      text: `Vencido há ${diasAbs} ${plural}`,
       statusClass: "status-expired",
     };
   }
@@ -279,7 +279,7 @@ export function getPrazoStatus(firestoreDate) {
 
   const plural = diffDays === 1 ? "dia" : "dias";
   return {
-    text: `Faltam ${diffDays} ${plural}`,
+    text: `Retorno em ${diffDays} ${plural}`,
     statusClass: "status-ok",
   };
 }
