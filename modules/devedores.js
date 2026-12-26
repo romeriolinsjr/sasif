@@ -18,6 +18,7 @@ import { navigateTo, unsubscribeAllListeners } from "./navigation.js";
 import {
   formatCNPJForDisplay,
   getAnaliseStatus,
+  PRAZOS_DE_ANALISE,
   formatProcessoForDisplay,
   maskCNPJ,
   loadImageAsBase64,
@@ -196,7 +197,7 @@ function renderDevedoresList(devedores) {
                             <div class="info-tooltip-container">
                                 <span>Prioridade</span>
                                 <span class="info-icon">i</span>
-                                <div class="info-tooltip-text">Executados com prioridade 1 devem ser analisados, no máximo, a cada 30 dias. Executados com prioridade 2, a cada 45 dias. E executados com prioridade 3, a cada 60 dias.</div>
+                                <div class="info-tooltip-text">Executados com prioridade 1 devem ser analisados, no máximo, a cada ${PRAZOS_DE_ANALISE[1]} dias. Executados com prioridade 2, a cada ${PRAZOS_DE_ANALISE[2]} dias. E executados com prioridade 3, a cada ${PRAZOS_DE_ANALISE[3]} dias.</div>
                             </div>
                         </th>
                         <th>Análise</th>
@@ -348,7 +349,7 @@ function renderDevedorForm(devedor = null) {
             <div class="form-group"><label for="razao-social">Razão Social (Obrigatório)</label><input type="text" id="razao-social" value="${escaparTexto(razaoSocial)}" required></div>
             <div class="form-group"><label for="cnpj">CNPJ (Obrigatório)</label><input type="text" id="cnpj" value="${escaparTexto(cnpj)}" required></div>
             <div class="form-group"><label for="nome-fantasia">Nome Fantasia</label><input type="text" id="nome-fantasia" value="${escaparTexto(nomeFantasia)}"></div>
-            <div class="form-group"><label for="nivel-prioridade">Nível de Prioridade</label><select id="nivel-prioridade"><option value="1">Nível 1 (30 dias)</option><option value="2">Nível 2 (45 dias)</option><option value="3">Nível 3 (60 dias)</option></select></div>
+            <div class="form-group"><label for="nivel-prioridade">Nível de Prioridade</label><select id="nivel-prioridade"><option value="1">Nível 1 (${PRAZOS_DE_ANALISE[1]} dias)</option><option value="2">Nível 2 (${PRAZOS_DE_ANALISE[2]} dias)</option><option value="3">Nível 3 (${PRAZOS_DE_ANALISE[3]} dias)</option></select></div>
             <div class="form-group"><label for="observacoes">Observações</label><textarea id="observacoes">${escaparTexto(observacoes)}</textarea></div>
             <div id="error-message"></div>
             <div class="form-buttons">

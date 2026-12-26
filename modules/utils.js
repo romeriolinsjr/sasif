@@ -129,6 +129,9 @@ export function formatCurrency(value) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+/** Prazo entre análises, em dias, de cada nível de prioridade (regra única). */
+export const PRAZOS_DE_ANALISE = { 1: 30, 2: 45, 3: 60 };
+
 /**
  * Calcula o status da análise de um devedor com base na data da última análise e nível de prioridade.
  * @param {object} devedor O objeto do devedor.
@@ -167,8 +170,7 @@ export function getAnaliseStatus(devedor) {
     return { status: "status-expired", text: "Pendente" };
   }
 
-  const prazos = { 1: 30, 2: 45, 3: 60 };
-  const prazoDias = prazos[devedor.nivelPrioridade];
+  const prazoDias = PRAZOS_DE_ANALISE[devedor.nivelPrioridade];
 
   const dataUltima = zerarHora(dataUltimaAnaliseObj);
   const dataVencimento = new Date(dataUltima);
