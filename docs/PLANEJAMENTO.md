@@ -2,7 +2,7 @@
 
 *Iniciado em 21/12/2026. Atualizado em 26/12/2026.*
 
-**Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade. Último número usado: P45.
+**Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade. Último número usado: P46.
 
 - **Decidido:** a regra já foi aprovada pelo usuário.
 - **A alinhar:** ponto que precisa de resposta antes da implementação.
@@ -73,6 +73,5 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 
 - Audiências de processo editadas antes da correção de 22/12/2026: o horário pode estar adiantado em 3, 6 ou 9 horas e, por isso, cair no dia seguinte.
 - Processos que continuam com valor zero nas exportações: são os que estão sem valor informado.
-- Limpar as sobras no banco real, depois de um backup: Configurações → Gerenciamento de Dados → "Limpar Sobras de Exclusões". Conferir também a parte "Só para conferência".
 - Devedores com a faixa "Processos a corrigir" no topo da lista de processos.
 - Processos com o mesmo número em mais de um devedor: a exportação da conferência com o PJe os indica na coluna Observação.
