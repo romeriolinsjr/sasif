@@ -129,6 +129,9 @@ export function formatCurrency(value) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+/** Prazo entre análises, em dias, de cada nível de prioridade (regra única). */
+export const PRAZOS_DE_ANALISE = { 1: 30, 2: 45, 3: 60 };
+
 /**
  * Calcula o status da análise de um devedor com base na data da última análise e nível de prioridade.
  * @param {object} devedor O objeto do devedor.
@@ -167,8 +170,7 @@ export function getAnaliseStatus(devedor) {
     return { status: "status-expired", text: "Pendente" };
   }
 
-  const prazos = { 1: 30, 2: 45, 3: 60 };
-  const prazoDias = prazos[devedor.nivelPrioridade];
+  const prazoDias = PRAZOS_DE_ANALISE[devedor.nivelPrioridade];
 
   const dataUltima = zerarHora(dataUltimaAnaliseObj);
   const dataVencimento = new Date(dataUltima);
@@ -266,7 +268,7 @@ export function getPrazoStatus(firestoreDate) {
     const diasAbs = Math.abs(diffDays);
     const plural = diasAbs === 1 ? "dia" : "dias";
     return {
-      text: `Pendente há ${diasAbs} ${plural}`,
+      text: `Vencido há ${diasAbs} ${plural}`,
       statusClass: "status-expired",
     };
   }
@@ -277,7 +279,7 @@ export function getPrazoStatus(firestoreDate) {
 
   const plural = diffDays === 1 ? "dia" : "dias";
   return {
-    text: `Faltam ${diffDays} ${plural}`,
+    text: `Retorno em ${diffDays} ${plural}`,
     statusClass: "status-ok",
   };
 }
@@ -318,6 +320,56 @@ export function loadImageAsBase64(url) {
     xhr.responseType = "blob";
     xhr.send();
   });
+}
+
+/**
+ * Põe os processos de um devedor na ordem da lista: por exequente, com os
+ * pilotos antes dos autônomos e os mais novos primeiro. Os que não têm
+ * exequente válido vêm no início. Regra única, usada na lista e nas exportações.
+ * @param {object[]} processos - Todos os processos do mesmo devedor.
+ * @param {object[]} exequentes - Os exequentes cadastrados.
+ * @returns {{principais: object[], apensosPorPiloto: Map<string, object[]>}}
+ */
+export function ordenarProcessos(processos, exequentes) {
+  const getNomeDoExequente = (processo) =>
+    exequentes.find((ex) => ex.id === processo.exequenteId)?.nome || "";
+
+  const getPartesDoNumero = ({ numeroProcesso: numero }) =>
+    !numero || numero.length !== 20
+      ? { ano: "0", cabeca: "0" } // Retorno seguro para dados inválidos
+      : { ano: numero.substring(9, 13), cabeca: numero.substring(0, 7) };
+
+  const compararNumeros = (a, b) => {
+    const partesA = getPartesDoNumero(a);
+    const partesB = getPartesDoNumero(b);
+    return (
+      partesB.ano.localeCompare(partesA.ano) ||
+      partesB.cabeca.localeCompare(partesA.cabeca)
+    );
+  };
+
+  // Atenção: 'autônomo' é gravado com acento
+  const ordemDoTipo = { piloto: 1, autônomo: 2 };
+  const principais = processos
+    .filter((p) => ordemDoTipo[p.tipoProcesso])
+    .sort(
+      (a, b) =>
+        getNomeDoExequente(a).localeCompare(getNomeDoExequente(b)) ||
+        ordemDoTipo[a.tipoProcesso] - ordemDoTipo[b.tipoProcesso] ||
+        compararNumeros(a, b)
+    );
+
+  const apensosPorPiloto = new Map();
+  processos
+    .filter((p) => p.tipoProcesso === "apenso")
+    .sort(compararNumeros)
+    .forEach((apenso) => {
+      const pilotoId = apenso.processoPilotoId;
+      if (!apensosPorPiloto.has(pilotoId)) apensosPorPiloto.set(pilotoId, []);
+      apensosPorPiloto.get(pilotoId).push(apenso);
+    });
+
+  return { principais, apensosPorPiloto };
 }
 
 /**

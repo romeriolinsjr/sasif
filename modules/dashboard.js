@@ -11,6 +11,7 @@ import {
   getAnaliseStatus,
   getAvisoDeBackup,
   formatProcessoForDisplay,
+  getPrazoStatus,
   getSafeDate,
   escaparTexto,
   tarefaValeNoMes,
@@ -242,37 +243,20 @@ function renderInvestigacoesWidget(investigacoes, audiencias) {
     contentHTML =
       '<p class="empty-list-message">Nenhum processo com prazo de retorno definido.</p>';
   } else {
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
     investigacoes.forEach((item) => {
-      const prazoDate = getSafeDate(item.prazoRetorno);
-      const diffDays = Math.ceil(
-        (prazoDate.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24)
-      );
-      let prazoStatus = "",
-        statusClass = "";
-      if (diffDays < 0) {
-        prazoStatus = `Vencido há ${Math.abs(diffDays)} dia(s)`;
-        statusClass = "status-expired";
-      } else if (diffDays === 0) {
-        prazoStatus = "Retorno hoje";
-        statusClass = "status-warning";
-      } else {
-        prazoStatus = `Retorno em ${diffDays} dia(s)`;
-        statusClass = "status-ok";
-      }
+      const prazo = getPrazoStatus(item.prazoRetorno);
       const faseDisplay = getFaseDaInvestigacao(item, audiencias);
       contentHTML += `
           <div class="analise-item" data-id="${
             escaparTexto(item.id)
           }" title="Ir para a página de Investigação Fiscal">
-              <div class="analise-item-devedor"><span class="status-dot ${statusClass}" style="margin-right: 10px;"></span>${escaparTexto(formatProcessoForDisplay(
+              <div class="analise-item-devedor"><span class="status-dot ${prazo.statusClass}" style="margin-right: 10px;"></span>${escaparTexto(formatProcessoForDisplay(
         item.numeroProcesso
       ))}</div>
               <div class="analise-item-detalhes">
                   <strong>Suscitado:</strong> ${escaparTexto(item.suscitado)} <br>
                   <strong>Fase:</strong> ${escaparTexto(faseDisplay)} <br>
-                  <strong>Prazo:</strong> ${prazoStatus}
+                  <strong>Prazo:</strong> ${prazo.text}
               </div>
           </div>`;
     });

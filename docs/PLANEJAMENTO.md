@@ -71,7 +71,6 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 
 ## Etapa 6: melhorias
 
-- **P30. Unificação das regras repetidas** (seção 11 da contextualização), uma de cada vez, começando pelo valor da dívida.
 - **P35. Exibir a data do cálculo** ao lado do valor da dívida, na página do processo. **A alinhar:** o que fazer com as datas trocadas por edições anteriores a 22/12/2026. Quando a última atualização foi feita pelo botão "Atualizar", a data certa está em `historicoValores`.
 
 ---
