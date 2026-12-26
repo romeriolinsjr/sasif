@@ -11,8 +11,7 @@ import {
   showToast,
   exibirJanela,
   travarJanela,
-  renderReadOnlyTextModal,
-  renderSidebar, // <-- ADICIONE ESTA LINHA
+  renderSidebar,
 } from "./ui.js";
 import { navigateTo } from "./navigation.js";
 import { renderDevedorDetailPage } from "./devedores.js";
@@ -32,9 +31,8 @@ import {
   getStatusDoIncidente,
 } from "./utils.js";
 
-// Importa a função de renderização do formulário de incidentes do módulo de configurações
+// Ações dos incidentes e cadastro de motivo, do módulo de configurações
 import {
-  renderIncidenteFormModal,
   handleIncidenteAction,
   cadastrarMotivo,
 } from "./configuracoes.js";
@@ -129,7 +127,7 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
   const container = document.getElementById("processos-list-container");
   if (!container) return;
 
-  // --- 2. NOVA LÓGICA DE ORDENAÇÃO ---
+  // --- 2. Lógica de Ordenação ---
 
   // Separa os processos por tipo
   const itemsParaOrdenar = processos.filter(
@@ -185,7 +183,7 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
     });
   });
 
-  // --- 3. Lógica de Renderização (sem alterações na estrutura) ---
+  // --- 3. Lógica de Renderização ---
   if (processos.length === 0) {
     container.innerHTML = `<p class="empty-list-message">Nenhum processo cadastrado.</p>`;
     return;

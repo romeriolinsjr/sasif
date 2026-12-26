@@ -8,7 +8,6 @@ import { renderGrandesDevedoresPage } from "./devedores.js";
 import { renderProcessoDetailPage } from "./processos.js";
 import { renderDiligenciasPage } from "./tarefas.js";
 import { renderRelatoriosPage } from "./relatorios.js";
-// Adicione esta linha junto com os outros imports de páginas
 import {
   renderInvestigacaoFiscalPage,
   desligarInvestigacaoFiscal,
@@ -91,7 +90,6 @@ export function navigateTo(page, params = {}) {
     case "grandesDevedores":
       renderGrandesDevedoresPage();
       break;
-    // AQUI ESTÁ A ADIÇÃO
     case "investigacaoFiscal":
       renderInvestigacaoFiscalPage();
       break;

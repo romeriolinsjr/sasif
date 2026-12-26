@@ -283,7 +283,7 @@ export function getPrazoStatus(firestoreDate) {
 }
 
 // ==================================================================
-// NOVA FUNÇÃO PARA CARREGAR IMAGEM PARA PDF
+// CARREGAMENTO DE IMAGEM PARA PDF
 // ==================================================================
 
 /**

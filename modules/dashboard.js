@@ -1,7 +1,6 @@
 // ==================================================================
 // Módulo: dashboard.js
 // Responsabilidade: Lógica de renderização e funcionamento do Dashboard.
-// (Versão com container de rolagem nos widgets - 07/08/2025)
 // ==================================================================
 
 import { tratarFalhaDeLeitura } from "./acesso.js";
@@ -91,7 +90,7 @@ export function setupDashboardWidgets() {
     });
   db.collection("investigacoesFiscais")
     .where("status", "==", "ativo")
-    .where("prazoRetorno", "!=", null) // 1. Mantemos a consulta original que sabemos que funciona.
+    .where("prazoRetorno", "!=", null) // 1. Só as que têm previsão.
     .orderBy("prazoRetorno", "asc")
     .get()
     .then(async (snapshot) => {
@@ -100,7 +99,7 @@ export function setupDashboardWidgets() {
         ...doc.data(),
       }));
 
-      // 2. AQUI A MÁGICA ACONTECE: Filtramos a lista para remover os processos julgados.
+      // 2. Filtramos a lista para remover os processos julgados.
       const investigacoesFiltradas = todasInvestigacoes.filter(
         (inv) => inv.fasesStatus?.julgamento !== "feito"
       );

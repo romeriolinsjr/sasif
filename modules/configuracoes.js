@@ -34,8 +34,6 @@ import { limparSobras } from "./sobras.js";
 /**
  * Renderiza a página principal de "Configurações" com os cards de navegação.
  */
-// Apenas a função renderConfiguracoesPage precisa ser alterada.
-
 export function renderConfiguracoesPage() {
   pageTitle.textContent = "Configurações";
   document.title = "SASIF | Configurações";
@@ -52,7 +50,6 @@ export function renderConfiguracoesPage() {
     </div>`
     : "";
 
-  // O bloco <style> foi REMOVIDO daqui.
   contentArea.innerHTML = `
     <div class="settings-grid" id="settings-grid-container">
         <div class="setting-card" data-action="goto-exequentes"><h3>Gerenciar Exequentes</h3><p>Adicione, edite ou remova os entes exequentes.</p></div>
@@ -147,8 +144,6 @@ function renderGerenciamentoDadosPage() {
 // SEÇÃO: BACKUP E RESTAURAÇÃO
 // ==================================================================
 
-// Dentro de configuracoes.js
-
 // A coleção "controle" (data do último backup) fica fora: restaurar um arquivo
 // antigo faria o menu mostrar a data errada.
 const COLLECTIONS_SCHEMA = {
@@ -156,9 +151,7 @@ const COLLECTIONS_SCHEMA = {
   exequentes: {},
   motivos_suspensao: {},
   diligenciasMensais: {},
-  // --- AQUI ESTÁ A ADIÇÃO ---
   investigacoesFiscais: {},
-  // -------------------------
   incidentesProcessuais: {},
   demandasEstruturais: {},
   corresponsaveis: {},
@@ -168,7 +161,7 @@ const COLLECTIONS_SCHEMA = {
   processos: {
     historicoValores: {},
   },
-  usuarios: {}, // <-- ADICIONE ESTA LINHA
+  usuarios: {},
 };
 
 // Nome de cada coleção nas janelas da restauração.
@@ -943,7 +936,7 @@ async function cleanupTestData() {
 }
 
 // ==================================================================
-// SEÇÕES DE GERENCIAMENTO (CÓDIGO INALTERADO)
+// SEÇÕES DE GERENCIAMENTO
 // ==================================================================
 
 export function renderExequentesPage() {

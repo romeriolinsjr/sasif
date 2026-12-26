@@ -107,8 +107,6 @@ export function renderDiligenciasPage(date = new Date()) {
   setupDiligenciasListener(date);
 }
 
-// ... (O restante do arquivo permanece exatamente o mesmo)
-// ... (Copie e cole o resto do seu arquivo original a partir daqui)
 
 /**
  * Renderiza o modal para adicionar ou editar uma tarefa.
@@ -137,14 +135,12 @@ function renderDiligenciaFormModal(diligencia = null) {
           isEditing && diligencia.isRecorrente ? "checked" : ""
         } style="width: auto;"> <label for="diligencia-recorrente" style="margin-bottom: 0; font-weight: normal;">Tarefa Recorrente (repete todo mês)</label> </div>
 
-        <!-- INÍCIO DO CÓDIGO ADICIONADO -->
         <div class="form-group" style="display: flex; align-items: center; gap: 10px; justify-content: flex-start;">
             <input type="checkbox" id="diligencia-verificacao" ${
               isEditing && diligencia.requerVerificacao ? "checked" : ""
             } style="width: auto;">
             <label for="diligencia-verificacao" style="margin-bottom: 0; font-weight: normal;">Requer verificação posterior</label>
         </div>
-        <!-- FIM DO CÓDIGO ADICIONADO -->        
         <div class="form-group"> <label for="diligencia-data-alvo">Data Alvo (Obrigatório)</label> <input type="date" id="diligencia-data-alvo" value="${dataAlvoFormatada}" required> </div>
         <div class="form-group"> <label for="diligencia-processo">Processo Vinculado (Opcional)</label> <input type="text" id="diligencia-processo" placeholder="Formato: 0000000-00.0000.0.00.0000" value="${
           isEditing && diligencia.processoVinculado
@@ -304,7 +300,7 @@ async function handleSaveDiligencia(
     titulo,
     dataAlvo: firebase.firestore.Timestamp.fromDate(dataAlvo),
     isRecorrente,
-    requerVerificacao, // <-- ADICIONE ESTA LINHA
+    requerVerificacao,
     processoVinculado: processoVinculado || null,
     descricao,
     userId: auth.currentUser.uid,
@@ -390,7 +386,6 @@ function renderDiligenciasList(diligencias, date) {
   const anoMesSelecionado = getChaveDoMes(date);
 
   const tarefasDoMes = diligencias.filter((item) => {
-    // ... (o código de filtragem original permanece o mesmo) ...
     const dataAlvoObj = getSafeDate(item.dataAlvo);
     if (!dataAlvoObj) return false;
     if (!tarefaValeNoMes(item, date)) return false;
@@ -402,7 +397,6 @@ function renderDiligenciasList(diligencias, date) {
   });
 
   tarefasDoMes.sort((a, b) => {
-    // ... (o código de ordenação original permanece o mesmo) ...
     const dataAObj = getSafeDate(a.dataAlvo);
     const dataBObj = getSafeDate(b.dataAlvo);
     if (!dataAObj || !dataBObj) return 0;
@@ -469,12 +463,10 @@ function renderDiligenciasList(diligencias, date) {
 
   tableHTML += `</tbody></table>`;
   container.innerHTML = tableHTML;
-  // --- INÍCIO DA CORREÇÃO ---
   // Reanexa o listener principal para garantir que os botões de navegação do mês
   // e o botão de "Adicionar Tarefa" continuem funcionando após a atualização da lista.
   contentArea.removeEventListener("click", handleTarefasPageClick);
   contentArea.addEventListener("click", handleTarefasPageClick);
-  // --- FIM DA CORREÇÃO ---
 }
 
 /**

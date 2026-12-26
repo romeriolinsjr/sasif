@@ -1,7 +1,6 @@
 // ==================================================================
 // Módulo: relatorios.js
 // Responsabilidade: Lógica de geração de todos os relatórios da aplicação.
-// (Versão com exportação de PDF padronizada e com logo)
 // ==================================================================
 
 import { db } from "./firebase.js";

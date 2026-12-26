@@ -68,7 +68,6 @@ export function renderSidebar(activePage) {
       name: "Grandes Devedores",
       icon: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
     },
-    // AQUI ESTÁ A ADIÇÃO:
     {
       id: "investigacaoFiscal",
       name: "Investigação Fiscal",
@@ -342,7 +341,7 @@ export function updateLastBackupTime() {
   } else {
     statusElement.textContent =
       backupDate === null ? "Nunca realizado" : "Não disponível";
-    // CORREÇÃO: Usando uma cor amarela brilhante para bom contraste
+    // Cor amarela brilhante, para bom contraste
     statusElement.style.color = "#FFD54F";
   }
 }
