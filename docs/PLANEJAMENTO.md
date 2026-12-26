@@ -2,7 +2,7 @@
 
 *Iniciado em 21/12/2026. Atualizado em 26/12/2026.*
 
-**Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade. Último número usado: P43.
+**Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade. Último número usado: P44.
 
 - **Decidido:** a regra já foi aprovada pelo usuário.
 - **A alinhar:** ponto que precisa de resposta antes da implementação.
@@ -66,11 +66,10 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 **Quando:** depois que o usuário o usar no banco real.
 **Onde:** `configuracoes.js` (o cartão, `completarCdas` e `listarProcessosSemCdasNormalizadas`). Manter `getCdasNormalizadas`, que o cadastro de processos usa.
 
-### P37. Limpeza das sobras de exclusões antigas
-**Hoje:** as exclusões feitas antes de 23/12/2026 deixaram no banco registros sem dono, que não aparecem nas telas, salvo as audiências, que continuam no Dashboard. Também podem ter ficado arquivos no Storage.
-**Objetivo:** ferramenta em Configurações, só para administrador, que liste as sobras (corresponsáveis, constrições, audiências, anexos com os arquivos, incidentes e histórico de valores de processos inexistentes; audiências de investigações inexistentes; e demandas de devedores inexistentes) e as apague depois da conferência do usuário.
-**A alinhar:** apagar tudo de uma vez ou por tipo; e o que fazer com arquivos do Storage sem registro no banco, que exigem outra forma de busca.
-**Cuidado:** recomendar um backup antes e nunca apagar se a leitura do banco falhar.
+### P44. Arquivos do Storage sem registro no banco
+**Hoje:** as exclusões de devedores e de demandas feitas antes de 23/12/2026 podem ter deixado arquivos no Storage sem registro no banco. A limpeza das sobras não os encontra.
+**A alinhar:** se vale a pena procurá-los e como testar, porque o ambiente de teste não tem Storage.
+**Cuidado:** o arquivo apagado não pode ser recuperado. Só considerar pastas de processos e de demandas que não existem mais.
 
 ---
 
@@ -91,5 +90,6 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
 - Audiências de processo editadas antes da correção de 22/12/2026: o horário pode estar adiantado em 3, 6 ou 9 horas e, por isso, cair no dia seguinte.
 - Processos que continuam com valor zero nas exportações: são os que estão sem valor informado.
 - Completar as CDAs no banco real, depois de um backup: Configurações → Gerenciamento de Dados → "Completar CDAs para a Busca". Ao terminar, avisar, para o P41.
+- Limpar as sobras no banco real, depois de um backup: Configurações → Gerenciamento de Dados → "Limpar Sobras de Exclusões". Conferir também a parte "Só para conferência".
 - Devedores com a faixa "Processos a corrigir" no topo da lista de processos.
 - Processos com o mesmo número em mais de um devedor: a exportação da conferência com o PJe os indica na coluna Observação.

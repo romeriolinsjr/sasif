@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação e filtro "Ativo" dos relatórios).*
+*Atualizada em 26/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios e limpeza das sobras de exclusões).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -128,7 +128,14 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **Exequente ou motivo em uso:** impedida, com a quantidade de processos.
 - **Eixo:** permitida; os encaminhamentos ficam sem eixo.
 - Arquivo que já não existe no Storage não impede a exclusão.
-- As exclusões anteriores a 23/12/2026 deixaram sobras no banco (ver P37).
+
+### 3.9 Limpeza das sobras (`sobras.js`)
+- As exclusões anteriores a 23/12/2026 deixaram registros sem dono. "Limpar Sobras de Exclusões" (Gerenciamento de Dados, só administrador) os lista e apaga os tipos que o usuário marcar.
+- **Apaga:** corresponsáveis, constrições, audiências, anexos (com os arquivos) e histórico de valores de processos inexistentes; audiências de investigações inexistentes; e incidentes de devedores inexistentes.
+- **Só lista:** incidentes cujo processo não está cadastrado no devedor, porque o cadastro aceita isso e podem estar certos; demandas e processos sem devedor; e registros sem indicação do dono.
+- **Cópia:** ao clicar em "Continuar", antes da confirmação, o app baixa um `.json` com os registros marcados. Serve só para consulta, e a restauração o recusa. É necessária porque o backup não inclui o histórico de valores de processos excluídos.
+- Se o arquivo de um anexo não puder ser apagado, o registro é mantido, para repetir a limpeza.
+- Não procura arquivos do Storage sem registro no banco (ver P44).
 
 ## 4. Telas
 
@@ -237,6 +244,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `configuracoes.js` | Exequentes, motivos, incidentes, backup e restauração |
 | `conferenciaPje.js` | Exportação dos processos para a conferência com o PJe |
 | `exclusoes.js` | Exclusão de um registro com tudo o que está ligado a ele |
+| `sobras.js` | Limpeza dos registros sem dono, deixados por exclusões antigas |
 | `investigacaoFiscal.js` | Investigação Fiscal |
 | `demandasEstruturais.js` | Demandas Estruturais |
 
@@ -263,7 +271,7 @@ São **quatro** providências. Se uma faltar, a falha pode passar despercebida:
 3. registrá-la na seção 5 deste documento, com os índices que exigir;
 4. incluir exemplos em `teste/dadosFicticios.js`.
 
-Se a coleção for ligada a processo, devedor ou investigação, incluí-la também em `exclusoes.js`. Um módulo novo precisa constar da lista de `service-worker.js`. Uma pasta nova no Storage também precisa constar das regras do Storage.
+Se a coleção for ligada a processo, devedor ou investigação, incluí-la também em `exclusoes.js` e em `sobras.js`. Um módulo novo precisa constar da lista de `service-worker.js`. Uma pasta nova no Storage também precisa constar das regras do Storage.
 
 ## 10. Proteções que não devem ser removidas
 
@@ -276,6 +284,8 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Leitura do processo no servidor antes de promover, desapensar, apensar ou salvar audiência (`buscarProcesso`, em `processos.js`) | O processo pode ser aberto por qualquer caminho e alterado por outra pessoa. Uma lista em memória já causou falhas e pilotos de outro devedor |
 | Conferência do tipo e do devedor ao buscar os apensos de um piloto (`buscarApensosDoPiloto`, em `processos.js`) | Há autônomos que guardam um vínculo antigo em `processoPilotoId`, gravado pela antiga importação em lote; sem ela, seriam excluídos com o piloto |
 | Exclusão do registro principal por último e consultas no servidor (`exclusoes.js`) | Na ordem inversa, uma falha deixaria sobras que nenhuma tela mostra |
+| Leitura dos vinculados antes dos donos e nova conferência antes de apagar (`sobras.js`) | Na ordem inversa, o acessório de um processo cadastrado durante a leitura pareceria sem dono e seria apagado |
+| Conferência do caminho `processos/` no histórico de valores (`sobras.js`) | A consulta alcança também as cópias do Modo de Teste (`processos_TESTE`) |
 | Leitura da demanda no banco ao gravar (`alterarDemanda`, em `demandasEstruturais.js`) | Tudo fica num só documento, com listas. Regravar a lista da memória apagaria o que outra pessoa incluiu, e, sem internet, a gravação ficaria pendente e faria isso depois |
 | Identificador do item novo criado ao abrir a janela (`prepararJanela`) | Se fosse criado ao salvar, tentar de novo depois de uma falha duplicaria o item |
 | Anexo novo do evento mantido quando o banco não responde (`handleSaveEvento`) | O evento pode ter sido gravado; apagar o arquivo deixaria um link sem arquivo |
