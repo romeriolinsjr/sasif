@@ -62,6 +62,10 @@ Substitui a antiga Importação em Lote, feita para planilhas do PJe 1.x e retir
   - se a verificação é automática ou por botão;
   - como as alterações pendentes chegam ao SASIF.
 
+### P43. Demanda estrutural duplicada no cadastro
+**Hoje:** o cadastro de demanda nova não confere no banco se o devedor já tem uma. Sem internet, a janela não responde, e clicar de novo em "Salvar" pode criar duas quando a conexão voltar. O mesmo pode ocorrer se duas pessoas cadastrarem a demanda do mesmo devedor ao mesmo tempo.
+**Onde:** `demandasEstruturais.js` (`handleSaveDemanda`). As alterações de demandas já cadastradas não têm essa falha.
+
 ### P40. Filtro de status "Ativo" nos Relatórios
 **Hoje:** o filtro "Ativo" não traz os processos antigos sem `status`, embora o app os exiba como Ativos nas outras telas.
 **Onde:** `relatorios.js` (`gerarRelatorioProcessos`). O banco não consulta campo ausente; é preciso filtrar depois da leitura.
