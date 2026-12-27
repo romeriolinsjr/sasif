@@ -532,10 +532,13 @@ export function simplificarTexto(texto) {
     .toLowerCase();
 }
 
-/** Números das CDAs, sem pontuação, como a busca os procura. */
+/**
+ * Números das CDAs, sem pontuação, como a busca os procura. O "e" só separa se
+ * tiver espaço dos dois lados; sem isso, pode ser letra do próprio número.
+ */
 export function getCdasNormalizadas(cdas) {
   return String(cdas || "")
-    .split(/[,;\n]/)
+    .split(/[,;\n]|\s+e\s+/i)
     .map((cda) => cda.replace(/\D/g, ""))
     .filter((cda) => cda.length > 0);
 }
