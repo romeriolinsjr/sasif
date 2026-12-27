@@ -279,8 +279,13 @@ function montarDadosFicticios(uids) {
   // Autônomos
   processo(
     "proc-8", "dev-exemplo", "exeq-a", N.autonomo, "autônomo", 300000,
-    // Valor registrado sem data do cálculo
-    { valorAtual: { valor: 300000, data: emDias(-3, 10, 15) } }
+    {
+      // Valor registrado sem data do cálculo
+      valorAtual: { valor: 300000, data: emDias(-3, 10, 15) },
+      // CDAs ligadas por "e", gravadas antes de a busca as separar
+      cdas: "CDA 0000008-01 e CDA 0000008-02",
+      cdasNormalizadas: ["000000801000000802"],
+    }
   );
   processo(
     "proc-9", "dev-exemplo", "exeq-c", numero(9, 2014), "autônomo", 5000,

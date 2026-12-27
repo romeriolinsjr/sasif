@@ -1,6 +1,6 @@
 # SASIF: planejamento
 
-*Iniciado em 21/12/2026. Atualizado em 26/12/2026.*
+*Iniciado em 21/12/2026. Atualizado em 27/12/2026.*
 
 **Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade. Último número usado: P47.
 
@@ -27,8 +27,3 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 - **Regra:** só avisar quando houver mudança ou quando a consulta falhar. Não deve gerar aviso de "nada novo", porque avisos vazios acabariam ignorados.
 - **A alinhar:** a frequência e o que será verificado.
 - Em princípio, não exige alteração no SASIF.
-
-### P47. Busca por CDA quando há "e" entre os números
-**Hoje:** `getCdasNormalizadas` (`utils.js`) separa as CDAs só por vírgula, ponto e vírgula ou quebra de linha. Em "número 1 e número 2", as duas viram um número só, e a busca não encontra nenhuma delas.
-**Decidido:** reconhecer também o "e" isolado entre as CDAs, maiúsculo ou minúsculo, sem afetar letras que façam parte do número (como em "FGRN").
-**Dados já gravados:** não fazer regravação em massa. O campo da busca é refeito quando o processo é salvo, o que ocorrerá na conferência dos devedores.
