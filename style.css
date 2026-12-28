@@ -2365,3 +2365,81 @@ tr.tarefa-verificacao {
   border-left: 4px solid #ffa000;
   border-radius: 4px;
 }
+
+/* Painel com os números gerais, no topo dos Grandes Devedores */
+#painel-devedores:not(:empty) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+/* Os quadros dos processos entram na mesma grade dos demais */
+#painel-processos {
+  display: contents;
+}
+.painel-quadro {
+  padding: 16px 20px;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: var(--sombra);
+}
+.painel-quadro h3,
+.painel-quadro p,
+.painel-quadro dl,
+.painel-quadro dd {
+  margin: 0;
+}
+.painel-quadro h3 {
+  font-size: 14px;
+  font-weight: 500;
+  color: #555;
+}
+.painel-quadro .painel-destaque {
+  margin: 4px 0 10px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--cor-primaria);
+}
+.painel-quadro .painel-destaque:empty {
+  margin-bottom: 6px;
+}
+.painel-quadro dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 14px;
+}
+.painel-quadro dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.painel-quadro dd {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.painel-quadro .painel-nota {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #555;
+}
+/* Faixa de largura inteira, com os exequentes lado a lado */
+.painel-exequentes {
+  grid-column: 1 / -1;
+}
+.painel-exequentes dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  column-gap: 40px;
+}
+.painel-avisos {
+  grid-column: 1 / -1;
+  padding: 12px 20px;
+  font-size: 14px;
+  background-color: #fff8e1;
+  border-left: 4px solid #ffa000;
+  border-radius: 4px;
+}
+.painel-avisos p {
+  margin: 4px 0;
+}

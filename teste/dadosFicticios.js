@@ -344,6 +344,11 @@ function montarDadosFicticios(uids) {
     apensoDe("proc-antigo-1")
   );
 
+  // Sem valor cadastrado
+  processo(
+    "proc-56", "dev-comercio", "exeq-b", numero(56, 2022), "autônomo", 0
+  );
+
   // Construtora: piloto extinto, com apenso que pode ser promovido
   processo(
     "proc-41", "dev-construtora", "exeq-a", N.pilotoExtinto, "piloto", 60000,

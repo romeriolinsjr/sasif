@@ -29,6 +29,7 @@ import {
   ordenarProcessos,
   hrefDoAnexo,
   getValorDaDivida,
+  somarDividas,
   getCdasNormalizadas,
   getStatusDoIncidente,
 } from "./utils.js";
@@ -51,43 +52,25 @@ import { apagarArquivo, excluirProcessoComVinculos } from "./exclusoes.js";
  */
 export function renderProcessosList(processos, incidentesDoDevedor = []) {
   // --- 1. Lógica de Resumo Financeiro ---
-  // Os extintos ficam fora do valor e da quantidade. Os baixados entram: são os
-  // apensos, cuja dívida continua sendo cobrada no piloto.
-  const processosSomados = processos.filter((p) => p.status !== "Extinto");
-  const totalProcessos = processosSomados.length;
-  const totalExtintos = processos.length - totalProcessos;
-  const totaisPorExequente = {};
-  const contagemPorExequente = {};
+  const {
+    total: valorTotalGeral,
+    quantidade: totalProcessos,
+    extintos: totalExtintos,
+    porExequente,
+  } = somarDividas(processos);
   const numerosProcessosComIncidentes = new Set(
     incidentesDoDevedor.map((inc) => inc.numeroProcessoPrincipal)
   );
 
-  processosSomados.forEach((processo) => {
-    const valor = getValorDaDivida(processo);
-    const exequenteId = processo.exequenteId;
-    if (exequenteId) {
-      totaisPorExequente[exequenteId] =
-        (totaisPorExequente[exequenteId] || 0) + valor;
-      contagemPorExequente[exequenteId] =
-        (contagemPorExequente[exequenteId] || 0) + 1;
-    }
-  });
-
-  const valorTotalGeral = Object.values(totaisPorExequente).reduce(
-    (total, valor) => total + valor,
-    0
-  );
-
   let detalhamentoHTML = "";
-  for (const exequenteId in totaisPorExequente) {
+  for (const { exequenteId, valor, quantidade } of porExequente) {
     const exequente = state.exequentesCache.find((e) => e.id === exequenteId);
     const nomeExequente = exequente
       ? exequente.nome
       : "Exequente não identificado";
-    const contagem = contagemPorExequente[exequenteId] || 0;
     detalhamentoHTML += `<p style="margin-left: 20px; margin-top: 8px;">↳ <strong>${escaparTexto(nomeExequente)}:</strong> ${formatCurrency(
-      totaisPorExequente[exequenteId]
-    )} <span style="font-weight: 500; color: #555;">(${contagem})</span></p>`;
+      valor
+    )} <span style="font-weight: 500; color: #555;">(${quantidade})</span></p>`;
   }
 
   const avisoExtintos =

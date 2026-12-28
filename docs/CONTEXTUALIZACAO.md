@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 27/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo, ícone de exportação dos Relatórios, unificação das regras repetidas, exibição da data do cálculo, edição dos encaminhamentos na aba Eixos e busca de CDAs ligadas por "e").*
+*Atualizada em 28/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo, ícone de exportação dos Relatórios, unificação das regras repetidas, exibição da data do cálculo, edição dos encaminhamentos na aba Eixos, busca de CDAs ligadas por "e" e painel dos Grandes Devedores).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -58,6 +58,7 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 - **Botão "Atualizar":** o usuário informa o valor e a data do cálculo. **Edição do processo:** se o valor mudar, grava a data do dia e registra no histórico; se não mudar, não toca no valor nem na data.
 - `valorDivida` é o **formato antigo**: o app lê, mas não grava mais. Para obter o valor, usar sempre `getValorDaDivida` (`utils.js`).
 - **Soma do devedor** ("Valor Total (Gerencial)"): os **extintos** não entram no valor nem na quantidade; o quadro informa à parte quantos são. Exequente só com extintos não aparece no quadro. Baixados **devem** entrar, porque os apensos são baixados e a dívida continua sendo cobrada no piloto; continuam somados mesmo que o piloto esteja extinto.
+- **Situação da cobrança** (`getSituacaoDaCobranca`, em `utils.js`): "Em cobrança", "Suspenso" ou "Situação a conferir". O apenso segue o piloto, porque é baixado e a dívida é cobrada lá. Ficam a conferir o apenso sem piloto válido ou de piloto extinto ou baixado e o processo baixado que não é apenso.
 - **Filtro "Ativo" dos Relatórios:** inclui os processos sem `status`. Como o banco não procura campo ausente, os ativos são separados depois da leitura.
 - **Total da tela Relatórios:** soma tudo o que o filtro trouxe, inclusive extintos, para corresponder às linhas listadas. Por isso, pode ser maior que o da página do devedor.
 
@@ -70,6 +71,12 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 | 3 | 60 (sessenta) dias |
 
 O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últimos 7 (sete) dias e vermelho depois de vencido. Devedor nunca analisado fica pendente, com contagem desde o cadastro.
+
+**Painel dos Grandes Devedores** (`devedores.js`, `renderPainel`), acima da lista:
+- Mostra os devedores por prioridade, as análises pendentes, os processos por status e tipo e o valor total, por situação da cobrança e por exequente. "Em tramitação" é o status Ativo.
+- Conta só os processos de devedores cadastrados, para que o total seja igual à soma das páginas dos devedores. O processo sem exequente entra na quantidade, mas não no valor, como na página do devedor.
+- **Faixa amarela:** processos sem valor, processos a corrigir e situação a conferir, com os devedores. Cada processo só consta de um dos dois últimos; por isso, a quantidade a conferir pode não corresponder à linha do valor, que inclui os dois casos.
+- **Custo:** cada abertura da página lê todos os processos, no servidor. Quando ela é só redesenhada (ex.: "Visto"), aproveita a leitura anterior, para não gastar leituras do Firebase.
 
 ### 3.4 Tarefas do Mês (`tarefas.js`; coleção `diligenciasMensais`)
 - São pessoais: toda consulta filtra por `userId`. As regras do banco também exigem isso.
@@ -145,7 +152,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 | Menu | Conteúdo |
 |---|---|
 | Dashboard | Aviso de backup antigo (só administrador) e cinco quadros: Próximas Tarefas, Análises Pendentes, Investigações Fiscais, Próximas Audiências e Encaminhamentos |
-| Grandes Devedores | Lista, cadastro, "Visto", exportação em CSV e PDF; detalhes com resumo financeiro e processos |
+| Grandes Devedores | Painel com os números gerais (ver 3.3), lista, cadastro, "Visto", exportação em CSV e PDF; detalhes com resumo financeiro e processos |
 | Investigação Fiscal | Lista das ativas, janela única para criar, ver e editar, audiências próprias e arquivadas |
 | Demandas Estruturais | Lista e detalhes em cinco abas |
 | Tarefas do Mês | Tarefas do usuário, mês a mês |
@@ -331,6 +338,7 @@ Usar sempre estas funções, sem repetir a regra em outra tela. Não há, hoje, 
 |---|---|---|
 | Prazos de análise | `PRAZOS_DE_ANALISE` (`utils.js`) | Cálculo, texto de ajuda e formulário do devedor |
 | Ordem dos processos | `ordenarProcessos` (`utils.js`) | Tela do devedor, exportações e conferência com o PJe |
+| Soma das dívidas | `somarDividas` (`utils.js`) | Página do devedor e painel dos Grandes Devedores |
 | Prazo da investigação | `getPrazoStatus` (`utils.js`) | Investigação Fiscal e Dashboard |
 | Tabela de encaminhamentos | `montarTabelaDeEncaminhamentos` (`demandasEstruturais.js`) | Abas Encaminhamentos e Eixos |
 
