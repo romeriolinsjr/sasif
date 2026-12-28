@@ -101,10 +101,6 @@ function renderGerenciamentoDadosPage() {
                 <h3>Restauração de Dados</h3>
                 <p>Restaure o sistema a partir de um arquivo de backup.</p>
             </div>
-            <div class="setting-card cleanup-card" id="cleanup-test-data">
-                <h3>Limpar Dados de Teste</h3>
-                <p>Remove as coleções temporárias criadas pelo "Modo de Teste".</p>
-            </div>
             <div class="setting-card cleanup-card" id="limpar-sobras">
                 <h3>Limpar Sobras de Exclusões</h3>
                 <p>Lista e apaga registros de processos, devedores e investigações já excluídos.</p>
@@ -121,9 +117,6 @@ function renderGerenciamentoDadosPage() {
   document
     .getElementById("start-restore")
     .addEventListener("click", startRestoreProcess);
-  document
-    .getElementById("cleanup-test-data")
-    .addEventListener("click", cleanupTestData);
   document
     .getElementById("limpar-sobras")
     .addEventListener("click", limparSobras);
@@ -189,7 +182,6 @@ const COLECOES_ESSENCIAIS = ["grandes_devedores", "processos", "exequentes"];
 // poderia devolver acesso a quem o perdeu ou retirar o do administrador.
 const COLECAO_DE_PERFIS = "usuarios";
 
-const SUFIXO_MODO_TESTE = "_TESTE";
 const TAMANHO_DO_LOTE = 400; // O limite do Firebase é 500 gravações
 const LIMITE_DE_CARACTERES_DO_LOTE = 4000000; // O limite do Firebase é 10 MB
 const LIMITE_DE_ESPERA_MS = 60000;
@@ -428,7 +420,6 @@ async function conduzirRestauracao(file) {
   };
   // "andamento.etapa" diz até onde se chegou, para a mensagem de erro.
   const andamento = { etapa: "preparo" };
-  let modoTeste = false;
   let backupAutomatico = "";
 
   try {
@@ -437,29 +428,25 @@ async function conduzirRestauracao(file) {
     const atuais = await listarCaminhos(Object.keys(COLLECTIONS_SCHEMA));
     hideLoadingOverlay();
 
-    const escolha = await mostrarResumoDaRestauracao(file, backup, atuais);
-    if (!escolha) {
+    if (!(await mostrarResumoDaRestauracao(file, backup, atuais))) {
       showToast("Restauração cancelada pelo usuário.", "info");
       return;
     }
-    modoTeste = escolha === "teste";
     // Tudo é montado e convertido antes da primeira gravação.
-    const plano = montarPlanoDeRestauracao(backup.dados, modoTeste);
+    const plano = montarPlanoDeRestauracao(backup.dados);
 
-    if (!modoTeste) {
-      showLoadingOverlay("Gerando o backup automático do estado atual...");
-      const conteudo = await gerarBackup();
-      backupAutomatico = `backup-sasif-antes-da-restauracao-${carimboDeHora()}.json`;
-      downloadBackupFile(conteudo, backupAutomatico);
-      hideLoadingOverlay();
+    showLoadingOverlay("Gerando o backup automático do estado atual...");
+    const conteudo = await gerarBackup();
+    backupAutomatico = `backup-sasif-antes-da-restauracao-${carimboDeHora()}.json`;
+    downloadBackupFile(conteudo, backupAutomatico);
+    hideLoadingOverlay();
 
-      if (!(await confirmarRestauracaoReal(backupAutomatico))) {
-        showToast(
-          "Restauração cancelada pelo usuário. Nada foi alterado.",
-          "info"
-        );
-        return;
-      }
+    if (!(await confirmarRestauracaoReal(backupAutomatico))) {
+      showToast(
+        "Restauração cancelada pelo usuário. Nada foi alterado.",
+        "info"
+      );
+      return;
     }
 
     window.addEventListener("beforeunload", avisarSaida);
@@ -469,20 +456,14 @@ async function conduzirRestauracao(file) {
     hideLoadingOverlay();
 
     await abrirJanela({
-      titulo: modoTeste
-        ? "Modo de Teste concluído"
-        : "Restauração concluída com sucesso",
+      titulo: "Restauração concluída com sucesso",
       paragrafos: [
         `${plano.documentos.length} registros gravados e conferidos.`,
-        modoTeste
-          ? 'Os dados em uso não foram alterados. A cópia está nas coleções com o sufixo "_TESTE" e pode ser removida em "Limpar Dados de Teste".'
-          : "A página será recarregada para exibir os dados restaurados.",
+        "A página será recarregada para exibir os dados restaurados.",
       ],
-      botoes: [
-        { texto: modoTeste ? "Fechar" : "Recarregar a página", valor: true },
-      ],
+      botoes: [{ texto: "Recarregar a página", valor: true }],
     });
-    if (!modoTeste) window.location.reload();
+    window.location.reload();
   } catch (error) {
     console.error("Erro na restauração:", error);
     window.removeEventListener("beforeunload", avisarSaida);
@@ -495,7 +476,7 @@ async function conduzirRestauracao(file) {
         : "A restauração não foi iniciada",
       paragrafos: [
         explicarErro(error),
-        ...descreverSituacao(andamento.etapa, modoTeste, backupAutomatico),
+        ...descreverSituacao(andamento.etapa, backupAutomatico),
       ],
       botoes: [
         { texto: gravou ? "Recarregar a página" : "Fechar", valor: true },
@@ -507,12 +488,8 @@ async function conduzirRestauracao(file) {
 }
 
 /** Diz ao usuário como ficou o banco depois de uma falha. */
-function descreverSituacao(etapa, modoTeste, backupAutomatico) {
+function descreverSituacao(etapa, backupAutomatico) {
   if (etapa === "preparo") return ["Nenhum dado foi alterado."];
-  if (modoTeste)
-    return [
-      "Os dados em uso não foram alterados. Só a cópia do Modo de Teste ficou incompleta.",
-    ];
   const situacao = {
     gravacao:
       "Parte dos registros pode já ter voltado à versão do backup, mas nada foi apagado.",
@@ -599,12 +576,10 @@ function conferirItens(nome, itens, schema) {
  * Monta o que será gravado e define o que poderá ser apagado.
  * - Coleção ausente do arquivo: os dados atuais são mantidos.
  * - Perfis de acesso: os atuais são mantidos.
- * - Modo de Teste: a cópia reproduz o arquivo inteiro.
  */
-function montarPlanoDeRestauracao(dados, modoTeste) {
-  const sufixo = modoTeste ? SUFIXO_MODO_TESTE : "";
+function montarPlanoDeRestauracao(dados) {
   const colecoes = Object.keys(COLLECTIONS_SCHEMA).filter(
-    (nome) => modoTeste || (nome in dados && nome !== COLECAO_DE_PERFIS)
+    (nome) => nome in dados && nome !== COLECAO_DE_PERFIS
   );
   const documentos = [];
   // Subcoleções que o arquivo não informa: também são mantidas.
@@ -623,21 +598,21 @@ function montarPlanoDeRestauracao(dados, modoTeste) {
       for (const sub in schema) {
         if (sub in item)
           adicionar(`${caminho}/${sub}`, item[sub], schema[sub]);
-        else if (!modoTeste) mantidas.add(`${caminho}/${sub}`);
+        else mantidas.add(`${caminho}/${sub}`);
       }
     }
   };
   for (const nome of colecoes)
-    adicionar(nome + sufixo, dados[nome] || [], COLLECTIONS_SCHEMA[nome]);
+    adicionar(nome, dados[nome], COLLECTIONS_SCHEMA[nome]);
 
-  return { colecoes, sufixo, documentos, mantidas };
+  return { colecoes, documentos, mantidas };
 }
 
 /** Grava, confere, apaga o excedente e confere de novo. */
 async function executarRestauracao(plano, andamento) {
   const esperados = new Set(plano.documentos.map((d) => d.caminho));
   const comparar = async () => {
-    const existentes = await listarCaminhos(plano.colecoes, plano.sufixo);
+    const existentes = await listarCaminhos(plano.colecoes);
     const conjunto = new Set(existentes);
     return {
       faltantes: [...esperados].filter((c) => !conjunto.has(c)),
@@ -674,7 +649,7 @@ async function executarRestauracao(plano, andamento) {
 }
 
 /** Lista os caminhos dos documentos das coleções, com as subcoleções. */
-async function listarCaminhos(colecoes, sufixo = "") {
+async function listarCaminhos(colecoes) {
   const caminhos = [];
   const listar = async (colecaoRef, schema) => {
     const { docs } = await lerDoServidor(colecaoRef);
@@ -694,7 +669,7 @@ async function listarCaminhos(colecoes, sufixo = "") {
     }
   };
   for (const nome of colecoes)
-    await listar(db.collection(nome + sufixo), COLLECTIONS_SCHEMA[nome]);
+    await listar(db.collection(nome), COLLECTIONS_SCHEMA[nome]);
   return caminhos;
 }
 
@@ -806,7 +781,7 @@ export function abrirJanela({ titulo, paragrafos = [], conteudo = null, botoes }
 
 /**
  * Mostra o que há no arquivo e no banco.
- * @returns {Promise<"real"|"teste"|null>}
+ * @returns {Promise<boolean>} true se o usuário escolher "Restaurar".
  */
 function mostrarResumoDaRestauracao(file, backup, caminhosAtuais) {
   const { dados, info, quantidades, ignoradas } = backup;
@@ -849,7 +824,6 @@ function mostrarResumoDaRestauracao(file, backup, caminhosAtuais) {
     `Arquivo: ${file.name}`,
     `Data do backup: ${dataDoBackup}`,
     '"Restaurar" troca os dados em uso pelos do arquivo. Antes, o app gera um backup do estado atual e pede nova confirmação.',
-    '"Modo de Teste" grava o arquivo em uma cópia separada, sem alterar os dados em uso.',
   ];
   if (ignoradas.length > 0)
     paragrafos.push(
@@ -863,9 +837,8 @@ function mostrarResumoDaRestauracao(file, backup, caminhosAtuais) {
     paragrafos,
     conteudo: tabela,
     botoes: [
-      { texto: "Cancelar", valor: null, classe: "btn-secondary" },
-      { texto: "Modo de Teste", valor: "teste", classe: "btn-secondary" },
-      { texto: "Restaurar", valor: "real" },
+      { texto: "Cancelar", valor: false, classe: "btn-secondary" },
+      { texto: "Restaurar", valor: true },
     ],
   });
 }
@@ -906,33 +879,6 @@ function confirmarRestauracaoReal(nomeDoArquivo) {
       },
     ],
   });
-}
-
-async function cleanupTestData() {
-  if (
-    !confirm(
-      "ATENÇÃO: Esta ação removerá TODAS as coleções com o sufixo '_TESTE'. Deseja continuar?"
-    )
-  )
-    return;
-
-  showLoadingOverlay("Limpando dados de teste...");
-  try {
-    await apagarCaminhos(
-      await listarCaminhos(Object.keys(COLLECTIONS_SCHEMA), SUFIXO_MODO_TESTE),
-      "Limpando"
-    );
-    showToast("Dados de teste removidos com sucesso!", "success");
-  } catch (error) {
-    console.error("Erro ao limpar dados de teste:", error);
-    showToast(
-      `Erro ao limpar dados de teste: ${explicarErro(error)}`,
-      "error",
-      null
-    );
-  } finally {
-    hideLoadingOverlay();
-  }
 }
 
 // ==================================================================

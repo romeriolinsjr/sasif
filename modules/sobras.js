@@ -83,7 +83,7 @@ async function levantarSobras() {
   let historicoRecusado = false;
   try {
     // O histórico de um processo excluído só é encontrado por esta consulta,
-    // que alcança também as cópias do Modo de Teste ("processos_TESTE").
+    // que alcança também cópias do antigo Modo de Teste ("processos_TESTE").
     historico = (
       await lerDoServidor(db.collectionGroup("historicoValores"))
     ).docs.filter((doc) => doc.ref.path.startsWith("processos/"));

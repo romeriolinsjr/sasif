@@ -26,7 +26,7 @@ function exigirBancoDeTeste(db) {
 /** Acrescenta o cartão à página "Gerenciamento de Dados". */
 export function adicionarCartaoDadosFicticios(db, colecoes) {
   const grade = document
-    .getElementById("cleanup-test-data")
+    .getElementById("limpar-sobras")
     ?.closest(".settings-grid");
   if (!grade || document.getElementById("recriar-dados-ficticios")) return;
 
