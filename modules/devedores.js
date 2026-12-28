@@ -26,6 +26,9 @@ import {
   getProblemaDeVinculo,
   ordenarProcessos,
   getValorDaDivida,
+  formatCurrency,
+  somarDividas,
+  getSituacaoDaCobranca,
 } from "./utils.js";
 import * as state from "./state.js";
 import { renderProcessoForm, setupProcessosListener } from "./processos.js";
@@ -85,6 +88,9 @@ export function ordenarProcessosParaExportacao(processosData, exequentes) {
   return sortedForExport;
 }
 
+// Leitura de todos os processos, para o painel da página "Grandes Devedores".
+let leituraDosProcessos = null;
+
 /**
  * Renderiza a página principal de "Grandes Devedores".
  */
@@ -92,7 +98,12 @@ export function renderGrandesDevedoresPage() {
   pageTitle.textContent = "Grandes Devedores";
   document.title = "SASIF | Grandes Devedores";
 
+  // Cada "Visto" ou edição de devedor redesenha a página: se ela já estava
+  // aberta, aproveita os processos lidos, para não ler todos de novo.
+  if (!document.getElementById("painel-devedores")) leituraDosProcessos = null;
+
   contentArea.innerHTML = `
+        <div id="painel-devedores"></div>
         <div class="dashboard-actions">
             <button id="add-devedor-btn" class="btn-primary">Cadastrar Novo Devedor</button>
             <button id="export-devedores-btn" class="action-icon" title="Exportar Lista de Devedores">
@@ -110,7 +121,179 @@ export function renderGrandesDevedoresPage() {
     .getElementById("export-devedores-btn")
     .addEventListener("click", renderExportOptionsModal);
 
+  renderPainel(state.devedoresCache);
   renderDevedoresList(state.devedoresCache);
+}
+
+/**
+ * Monta um quadro do painel.
+ * @param {string} titulo
+ * @param {string|number} destaque - O número principal.
+ * @param {Array<[string, string|number]>} linhas - Descrição e valor.
+ * @param {string} [nota] - Texto ao final do quadro.
+ */
+function montarQuadro(titulo, destaque, linhas, nota = "") {
+  return `<section class="painel-quadro">
+            <h3>${titulo}</h3>
+            <p class="painel-destaque">${destaque}</p>
+            <dl>${linhas
+              .map(
+                ([descricao, valor]) =>
+                  `<div><dt>${escaparTexto(descricao)}</dt><dd>${valor}</dd></div>`
+              )
+              .join("")}</dl>
+            ${nota ? `<p class="painel-nota">${nota}</p>` : ""}
+        </section>`;
+}
+
+/**
+ * Mostra os números gerais, acima da lista. Os devedores já estão na memória;
+ * os processos são lidos do servidor, porque, sem internet, o banco responderia
+ * "zero processos", sem erro.
+ * @param {Array} devedores - A lista de devedores do cache.
+ */
+async function renderPainel(devedores) {
+  const painel = document.getElementById("painel-devedores");
+  if (!painel || devedores.length === 0) return;
+
+  const contarPrioridade = (nivel) =>
+    devedores.filter((d) => Number(d.nivelPrioridade) === nivel).length;
+  const analises = devedores.map((d) => getAnaliseStatus(d).status);
+  const vencidas = analises.filter((s) => s === "status-expired").length;
+  const aVencer = analises.filter((s) => s === "status-warning").length;
+
+  painel.innerHTML = `
+        ${montarQuadro("Devedores", devedores.length, [
+          ["Prioridade 1", contarPrioridade(1)],
+          ["Prioridade 2", contarPrioridade(2)],
+          ["Prioridade 3", contarPrioridade(3)],
+        ])}
+        ${montarQuadro("Análises pendentes", vencidas + aVencer, [
+          ["Vencidas ou nunca feitas", vencidas],
+          ["Vencem em até 7 dias", aVencer],
+        ])}
+        <div id="painel-processos"><p class="empty-list-message">Carregando processos...</p></div>`;
+
+  try {
+    leituraDosProcessos ??= db.collection("processos").get({ source: "server" });
+    const snapshot = await leituraDosProcessos;
+    // Enquanto o banco respondia, a página pode ter sido trocada ou redesenhada.
+    if (!painel.isConnected) return;
+    painel.querySelector("#painel-processos").innerHTML = montarQuadrosDosProcessos(
+      snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+      devedores
+    );
+  } catch (error) {
+    leituraDosProcessos = null;
+    if (painel.isConnected) tratarFalhaDeLeitura(error, "painel-processos");
+  }
+}
+
+/**
+ * Monta os quadros dos processos e dos valores e o aviso do que falta corrigir.
+ * @param {object[]} todos - Todos os processos do banco.
+ * @param {object[]} devedores - Os devedores cadastrados.
+ */
+function montarQuadrosDosProcessos(todos, devedores) {
+  // Só os processos de devedores cadastrados, para corresponder à lista.
+  const porDevedor = new Map(devedores.map((d) => [d.id, []]));
+  todos.forEach((proc) => porDevedor.get(proc.devedorId)?.push(proc));
+  const processos = [...porDevedor.values()].flat();
+
+  const contarStatus = (status) =>
+    processos.filter((p) => (p.status || "Ativo") === status).length;
+  const contarTipo = (tipo) =>
+    processos.filter((p) => p.tipoProcesso === tipo).length;
+
+  // --- Valores ---
+  const { total, extintos, porExequente } = somarDividas(processos);
+  const grupos = { cobranca: [], suspensa: [], outros: [] };
+  porDevedor.forEach((doDevedor) =>
+    doDevedor.forEach((proc) =>
+      grupos[getSituacaoDaCobranca(proc, doDevedor)].push(proc)
+    )
+  );
+  const valorDoGrupo = (grupo) => formatCurrency(somarDividas(grupo).total);
+
+  const exequentes = porExequente
+    .sort((a, b) => b.valor - a.valor)
+    .map(({ exequenteId, valor }) => [
+      state.exequentesCache.find((e) => e.id === exequenteId)?.nome ||
+        "Exequente não identificado",
+      valor,
+    ]);
+  // Com muitos exequentes, mostra os maiores e soma os demais.
+  if (exequentes.length > 5) {
+    const demais = exequentes.splice(4);
+    exequentes.push([
+      `Outros ${demais.length} exequentes`,
+      demais.reduce((soma, [, valor]) => soma + valor, 0),
+    ]);
+  }
+
+  // --- O que falta corrigir ---
+  const listarPendencia = (texto, temPendencia) => {
+    let quantidade = 0;
+    const nomes = [];
+    devedores.forEach((devedor) => {
+      const doDevedor = porDevedor.get(devedor.id);
+      const achados = doDevedor.filter((p) => temPendencia(p, doDevedor)).length;
+      if (achados === 0) return;
+      quantidade += achados;
+      nomes.push(`${escaparTexto(devedor.razaoSocial)} (${achados})`);
+    });
+    if (quantidade === 0) return "";
+    const visiveis = nomes.slice(0, 5).join("; ");
+    const resto = nomes.length > 5 ? `; e mais ${nomes.length - 5}` : "";
+    return `<p><strong>${texto}: ${quantidade}.</strong> ${visiveis}${resto}.</p>`;
+  };
+  const avisos =
+    listarPendencia(
+      "Processos sem valor cadastrado",
+      (p) => p.status !== "Extinto" && !getValorDaDivida(p)
+    ) +
+    listarPendencia(
+      "Processos a corrigir (apenso sem piloto válido ou tipo inválido)",
+      (p, doDevedor) => getProblemaDeVinculo(p, doDevedor)
+    );
+
+  const notaDosExtintos =
+    extintos > 0
+      ? ` ${extintos} ${
+          extintos === 1 ? "extinto não somado" : "extintos não somados"
+        }.`
+      : "";
+
+  return `
+        ${montarQuadro(
+          "Processos",
+          processos.length,
+          [
+            ["Em tramitação", contarStatus("Ativo")],
+            ["Suspensos", contarStatus("Suspenso")],
+            ["Baixados", contarStatus("Baixado")],
+            ["Extintos", contarStatus("Extinto")],
+          ],
+          `Pilotos: ${contarTipo("piloto")} · Apensos: ${contarTipo(
+            "apenso"
+          )} · Autônomos: ${contarTipo("autônomo")}`
+        )}
+        ${montarQuadro(
+          "Valor total das dívidas",
+          formatCurrency(total),
+          [
+            ["Em cobrança", valorDoGrupo(grupos.cobranca)],
+            ["Suspenso", valorDoGrupo(grupos.suspensa)],
+            ["Outros", valorDoGrupo(grupos.outros)],
+          ],
+          `O apenso segue a situação do piloto.${notaDosExtintos}`
+        )}
+        <div class="painel-exequentes">${montarQuadro(
+          "Valor por exequente",
+          "",
+          exequentes.map(([nome, valor]) => [nome, formatCurrency(valor)])
+        )}</div>
+        ${avisos ? `<div class="painel-avisos">${avisos}</div>` : ""}`;
 }
 
 /**

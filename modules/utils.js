@@ -522,6 +522,57 @@ export function getValorDaDivida(processo) {
   );
 }
 
+/**
+ * Soma as dívidas e conta os processos. Os extintos ficam fora do valor e da
+ * quantidade. Os baixados entram: são os apensos, cuja dívida continua sendo
+ * cobrada no piloto. Regra única, usada na página do devedor e no painel dos
+ * Grandes Devedores.
+ * @param {object[]} processos - Os processos a somar.
+ * @returns {{total: number, quantidade: number, extintos: number,
+ *   porExequente: {exequenteId: string, valor: number, quantidade: number}[]}}
+ */
+export function somarDividas(processos) {
+  const somados = processos.filter((p) => p.status !== "Extinto");
+  const porExequente = new Map();
+  somados.forEach((processo) => {
+    const { exequenteId } = processo;
+    if (!exequenteId) return;
+    if (!porExequente.has(exequenteId))
+      porExequente.set(exequenteId, { exequenteId, valor: 0, quantidade: 0 });
+    const soma = porExequente.get(exequenteId);
+    soma.valor += getValorDaDivida(processo);
+    soma.quantidade += 1;
+  });
+  const lista = [...porExequente.values()];
+  return {
+    total: lista.reduce((total, { valor }) => total + valor, 0),
+    quantidade: somados.length,
+    extintos: processos.length - somados.length,
+    porExequente: lista,
+  };
+}
+
+/**
+ * Situação da cobrança da dívida. O apenso segue o piloto, porque é baixado e a
+ * dívida dele é cobrada lá. Fica em "outros" o que não se enquadra: apenso sem
+ * piloto válido ou de piloto extinto e processo baixado que não é apenso.
+ * @param {object} processo - O processo, que não deve estar extinto.
+ * @param {object[]} processosDoDevedor - Todos os processos do mesmo devedor.
+ * @returns {"cobranca"|"suspensa"|"outros"}
+ */
+export function getSituacaoDaCobranca(processo, processosDoDevedor) {
+  const referencia =
+    processo.tipoProcesso === "apenso"
+      ? processosDoDevedor.find(
+          (p) => p.id === processo.processoPilotoId && p.tipoProcesso === "piloto"
+        )
+      : processo;
+  if (!referencia) return "outros";
+  const status = referencia.status || "Ativo";
+  if (status === "Ativo") return "cobranca";
+  return status === "Suspenso" ? "suspensa" : "outros";
+}
+
 /** Texto para comparar nomes: sem maiúsculas, acentos nem espaços a mais. */
 export function simplificarTexto(texto) {
   return String(texto || "")
