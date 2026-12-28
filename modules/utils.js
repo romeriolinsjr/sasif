@@ -554,11 +554,12 @@ export function somarDividas(processos) {
 
 /**
  * Situação da cobrança da dívida. O apenso segue o piloto, porque é baixado e a
- * dívida dele é cobrada lá. Fica em "outros" o que não se enquadra: apenso sem
- * piloto válido ou de piloto extinto e processo baixado que não é apenso.
+ * dívida dele é cobrada lá. Fica em "conferir" o que não se enquadra: apenso sem
+ * piloto válido ou de piloto extinto ou baixado e processo baixado que não é
+ * apenso.
  * @param {object} processo - O processo, que não deve estar extinto.
  * @param {object[]} processosDoDevedor - Todos os processos do mesmo devedor.
- * @returns {"cobranca"|"suspensa"|"outros"}
+ * @returns {"cobranca"|"suspensa"|"conferir"}
  */
 export function getSituacaoDaCobranca(processo, processosDoDevedor) {
   const referencia =
@@ -567,10 +568,10 @@ export function getSituacaoDaCobranca(processo, processosDoDevedor) {
           (p) => p.id === processo.processoPilotoId && p.tipoProcesso === "piloto"
         )
       : processo;
-  if (!referencia) return "outros";
+  if (!referencia) return "conferir";
   const status = referencia.status || "Ativo";
   if (status === "Ativo") return "cobranca";
-  return status === "Suspenso" ? "suspensa" : "outros";
+  return status === "Suspenso" ? "suspensa" : "conferir";
 }
 
 /** Texto para comparar nomes: sem maiúsculas, acentos nem espaços a mais. */

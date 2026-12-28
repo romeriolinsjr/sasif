@@ -207,13 +207,19 @@ function montarQuadrosDosProcessos(todos, devedores) {
 
   // --- Valores ---
   const { total, extintos, porExequente } = somarDividas(processos);
-  const grupos = { cobranca: [], suspensa: [], outros: [] };
+  const grupos = { cobranca: [], suspensa: [], conferir: [] };
   porDevedor.forEach((doDevedor) =>
     doDevedor.forEach((proc) =>
       grupos[getSituacaoDaCobranca(proc, doDevedor)].push(proc)
     )
   );
-  const valorDoGrupo = (grupo) => formatCurrency(somarDividas(grupo).total);
+  const linhasDoValor = [
+    ["Em cobrança", somarDividas(grupos.cobranca).total],
+    ["Suspenso", somarDividas(grupos.suspensa).total],
+  ];
+  const valorAConferir = somarDividas(grupos.conferir).total;
+  if (valorAConferir)
+    linhasDoValor.push(["Situação a conferir", valorAConferir]);
 
   const exequentes = porExequente
     .sort((a, b) => b.valor - a.valor)
@@ -255,6 +261,14 @@ function montarQuadrosDosProcessos(todos, devedores) {
     listarPendencia(
       "Processos a corrigir (apenso sem piloto válido ou tipo inválido)",
       (p, doDevedor) => getProblemaDeVinculo(p, doDevedor)
+    ) +
+    // Os que têm problema de vínculo já constam do aviso anterior.
+    listarPendencia(
+      "Situação a conferir (apenso de piloto extinto ou baixado, ou piloto ou autônomo baixado)",
+      (p, doDevedor) =>
+        p.status !== "Extinto" &&
+        !getProblemaDeVinculo(p, doDevedor) &&
+        getSituacaoDaCobranca(p, doDevedor) === "conferir"
     );
 
   const notaDosExtintos =
@@ -281,11 +295,7 @@ function montarQuadrosDosProcessos(todos, devedores) {
         ${montarQuadro(
           "Valor total das dívidas",
           formatCurrency(total),
-          [
-            ["Em cobrança", valorDoGrupo(grupos.cobranca)],
-            ["Suspenso", valorDoGrupo(grupos.suspensa)],
-            ["Outros", valorDoGrupo(grupos.outros)],
-          ],
+          linhasDoValor.map(([nome, valor]) => [nome, formatCurrency(valor)]),
           `O apenso segue a situação do piloto.${notaDosExtintos}`
         )}
         <div class="painel-exequentes">${montarQuadro(
