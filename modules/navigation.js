@@ -37,6 +37,10 @@ export function unsubscribeAllListeners() {
     state.processosListenerUnsubscribe();
     state.setProcessosListenerUnsubscribe(null);
   }
+  if (state.painelListenerUnsubscribe) {
+    state.painelListenerUnsubscribe();
+    state.setPainelListenerUnsubscribe(null);
+  }
   if (state.corresponsaveisListenerUnsubscribe) {
     state.corresponsaveisListenerUnsubscribe();
     state.setCorresponsaveisListenerUnsubscribe(null);
