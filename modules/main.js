@@ -29,7 +29,11 @@ import {
   formatProcessoForDisplay,
   getSafeDate,
 } from "./utils.js";
-import { showDevedorPage } from "./devedores.js";
+import {
+  atualizarGrandesDevedores,
+  renderPainel,
+  showDevedorPage,
+} from "./devedores.js";
 import { renderAvisoDeBackup } from "./dashboard.js";
 
 /**
@@ -62,7 +66,7 @@ function setupListeners() {
       state.setDevedoresCache(devedores);
       // Re-renderiza a página se o usuário estiver nela
       if (document.title.includes("Grandes Devedores")) {
-        navigateTo("grandesDevedores");
+        atualizarGrandesDevedores();
       }
       if (document.title.includes("Dashboard")) {
         navigateTo("dashboard");
@@ -82,6 +86,7 @@ function setupListeners() {
         ...doc.data(),
       }));
       state.setExequentesCache(exequentes);
+      renderPainel(); // Mostra os nomes dos exequentes
       if (document.title.includes("Exequentes")) {
         navigateTo("exequentes");
       }

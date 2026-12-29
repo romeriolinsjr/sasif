@@ -88,8 +88,9 @@ export function ordenarProcessosParaExportacao(processosData, exequentes) {
   return sortedForExport;
 }
 
-// Leitura de todos os processos, para o painel da página "Grandes Devedores".
-let leituraDosProcessos = null;
+// Todos os processos, para o painel da página "Grandes Devedores". null: o
+// servidor ainda não respondeu.
+let processosDoPainel = null;
 
 /**
  * Renderiza a página principal de "Grandes Devedores".
@@ -97,10 +98,6 @@ let leituraDosProcessos = null;
 export function renderGrandesDevedoresPage() {
   pageTitle.textContent = "Grandes Devedores";
   document.title = "SASIF | Grandes Devedores";
-
-  // Cada "Visto" ou edição de devedor redesenha a página: se ela já estava
-  // aberta, aproveita os processos lidos, para não ler todos de novo.
-  if (!document.getElementById("painel-devedores")) leituraDosProcessos = null;
 
   contentArea.innerHTML = `
         <div id="painel-devedores"></div>
@@ -121,8 +118,46 @@ export function renderGrandesDevedoresPage() {
     .getElementById("export-devedores-btn")
     .addEventListener("click", renderExportOptionsModal);
 
-  renderPainel(state.devedoresCache);
+  processosDoPainel = null;
+  atualizarGrandesDevedores();
+  escutarProcessosDoPainel();
+}
+
+/**
+ * Redesenha o painel e a lista, se a página estiver aberta. Não usa
+ * navigateTo(), que religaria a escuta e leria todos os processos de novo.
+ */
+export function atualizarGrandesDevedores() {
+  renderPainel();
   renderDevedoresList(state.devedoresCache);
+}
+
+/** Mantém o painel em dia enquanto a página estiver aberta. */
+function escutarProcessosDoPainel() {
+  if (state.painelListenerUnsubscribe) state.painelListenerUnsubscribe();
+
+  const unsubscribe = db.collection("processos").onSnapshot(
+    // Sem isto, o app não saberia quando o servidor confirma o que já tinha.
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      // Até o servidor responder, o banco informa só o que há na memória: sem
+      // internet, "zero processos", sem erro.
+      if (!processosDoPainel && snapshot.metadata.fromCache) {
+        const container = document.getElementById("painel-processos");
+        if (container)
+          container.innerHTML = `<p class="empty-list-message">Aguardando os processos. Se demorar, verifique a internet.</p>`;
+        return;
+      }
+      if (processosDoPainel && snapshot.docChanges().length === 0) return;
+      processosDoPainel = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+      renderPainel();
+    },
+    (error) => tratarFalhaDeLeitura(error, "painel-processos")
+  );
+  state.setPainelListenerUnsubscribe(unsubscribe);
 }
 
 /**
@@ -147,14 +182,23 @@ function montarQuadro(titulo, destaque, linhas, nota = "") {
 }
 
 /**
- * Mostra os números gerais, acima da lista. Os devedores já estão na memória;
- * os processos são lidos do servidor, porque, sem internet, o banco responderia
- * "zero processos", sem erro.
- * @param {Array} devedores - A lista de devedores do cache.
+ * Mostra os números gerais, acima da lista, se a página estiver aberta. Os
+ * processos vêm de escutarProcessosDoPainel().
  */
-async function renderPainel(devedores) {
+export function renderPainel() {
   const painel = document.getElementById("painel-devedores");
-  if (!painel || devedores.length === 0) return;
+  if (!painel) return;
+  const devedores = state.devedoresCache;
+  if (devedores.length === 0) {
+    painel.innerHTML = "";
+    return;
+  }
+
+  // Sem os processos, mantém o aviso que estiver na tela.
+  const quadrosDosProcessos = processosDoPainel
+    ? montarQuadrosDosProcessos(processosDoPainel, devedores)
+    : document.getElementById("painel-processos")?.innerHTML ||
+      `<p class="empty-list-message">Carregando processos...</p>`;
 
   const contarPrioridade = (nivel) =>
     devedores.filter((d) => Number(d.nivelPrioridade) === nivel).length;
@@ -172,21 +216,7 @@ async function renderPainel(devedores) {
           ["Vencidas ou nunca feitas", vencidas],
           ["Vencem em até 7 dias", aVencer],
         ])}
-        <div id="painel-processos"><p class="empty-list-message">Carregando processos...</p></div>`;
-
-  try {
-    leituraDosProcessos ??= db.collection("processos").get({ source: "server" });
-    const snapshot = await leituraDosProcessos;
-    // Enquanto o banco respondia, a página pode ter sido trocada ou redesenhada.
-    if (!painel.isConnected) return;
-    painel.querySelector("#painel-processos").innerHTML = montarQuadrosDosProcessos(
-      snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
-      devedores
-    );
-  } catch (error) {
-    leituraDosProcessos = null;
-    if (painel.isConnected) tratarFalhaDeLeitura(error, "painel-processos");
-  }
+        <div id="painel-processos">${quadrosDosProcessos}</div>`;
 }
 
 /**

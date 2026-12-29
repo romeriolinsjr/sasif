@@ -21,6 +21,7 @@ export let currentSortState = { key: null, direction: "asc" }; // Ordenação da
 // --- Funções de "Unsubscribe" dos Listeners ---
 // Armazenam as funções para "desligar" os listeners do Firebase e evitar vazamento de memória.
 export let processosListenerUnsubscribe = null;
+export let painelListenerUnsubscribe = null;
 export let corresponsaveisListenerUnsubscribe = null;
 export let penhorasListenerUnsubscribe = null;
 export let audienciasListenerUnsubscribe = null;
@@ -60,6 +61,9 @@ export function setCurrentSortState(state) {
 
 export function setProcessosListenerUnsubscribe(func) {
   processosListenerUnsubscribe = func;
+}
+export function setPainelListenerUnsubscribe(func) {
+  painelListenerUnsubscribe = func;
 }
 export function setCorresponsaveisListenerUnsubscribe(func) {
   corresponsaveisListenerUnsubscribe = func;
