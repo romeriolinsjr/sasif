@@ -27,6 +27,7 @@ import {
   escaparTexto,
   formatCNPJForDisplay,
   formatProcessoForDisplay,
+  getCdasNormalizadas,
   getSafeDate,
 } from "./utils.js";
 import {
@@ -130,6 +131,70 @@ function setupListeners() {
   );
 }
 
+const MINIMO_PARA_TRECHO_DE_CDA = 4; // Com menos dígitos, só a CDA inteira
+const MAXIMO_DE_CDAS = 10;
+
+// Processos com as suas CDAs, para a busca. O banco não procura parte de um
+// número dentro de uma lista; por isso, a procura é feita na memória.
+let processosDaBusca = null; // null: o servidor ainda não respondeu
+let cargaDaBusca = null;
+
+/**
+ * Carrega os processos na primeira busca por número e os mantém em dia por uma
+ * escuta, até o app ser fechado.
+ * @returns {Promise<void>} Resolvida quando o servidor responder.
+ */
+function carregarProcessosDaBusca() {
+  cargaDaBusca ??= new Promise((resolve, reject) => {
+    db.collection("processos").onSnapshot(
+      // Sem isto, o app não saberia quando o servidor confirma o que já tinha.
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        // Sem internet, o banco responde "zero processos", sem erro.
+        if (!processosDaBusca && snapshot.metadata.fromCache) return;
+        if (processosDaBusca && snapshot.docChanges().length === 0) return;
+        processosDaBusca = snapshot.docs.map((doc) => {
+          const processo = { ...doc.data(), id: doc.id };
+          return { processo, cdas: getCdasNormalizadas(processo.cdas) };
+        });
+        resolve();
+      },
+      (error) => {
+        // A escuta que falha é encerrada; a próxima busca cria outra.
+        processosDaBusca = null;
+        cargaDaBusca = null;
+        reject(error);
+      }
+    );
+  });
+  return cargaDaBusca;
+}
+
+/**
+ * Procura a CDA pelo número inteiro ou por um trecho. Vêm primeiro as iguais ao
+ * que foi digitado e, depois, as que começam por ele.
+ * @param {string} digitos - O que foi digitado, só com os números.
+ * @returns {object[]} Os processos, com a CDA encontrada em "cdaEncontrada".
+ */
+function procurarPorCda(digitos) {
+  const getOrdem = (cda) => {
+    if (cda === digitos) return 0;
+    if (digitos.length < MINIMO_PARA_TRECHO_DE_CDA) return -1;
+    const posicao = cda.indexOf(digitos);
+    return posicao > 0 ? 2 : posicao === 0 ? 1 : -1;
+  };
+  return (processosDaBusca || [])
+    .map(({ processo, cdas }) => {
+      const [melhor] = cdas
+        .map((cda) => ({ cda, ordem: getOrdem(cda) }))
+        .filter(({ ordem }) => ordem >= 0)
+        .sort((a, b) => a.ordem - b.ordem);
+      return melhor && { ...processo, cdaEncontrada: melhor.cda, ordem: melhor.ordem };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.ordem - b.ordem);
+}
+
 /**
  * Configura a funcionalidade de busca global.
  */
@@ -170,12 +235,6 @@ function setupGlobalSearch() {
         );
         promises.push(
           db
-            .collection("processos")
-            .where("cdasNormalizadas", "array-contains", searchTermNumerico)
-            .get()
-        );
-        promises.push(
-          db
             .collection("incidentesProcessuais")
             .where("numeroIncidente", ">=", searchTermNumerico)
             .where("numeroIncidente", "<=", searchTermNumerico + "\uf8ff")
@@ -183,25 +242,56 @@ function setupGlobalSearch() {
         );
       }
 
-      const [processosResult, cdasResult, incidentesResult] = await Promise.all(
+      const [processosResult, incidentesResult] = await Promise.all(
         promises
       );
       let processosFound = processosResult
         ? processosResult.docs.map((doc) => ({ ...doc.data(), id: doc.id }))
         : [];
-      let cdasFound = cdasResult
-        ? cdasResult.docs.map((doc) => ({ ...doc.data(), id: doc.id }))
-        : [];
       let incidentesFound = incidentesResult
         ? incidentesResult.docs.map((doc) => ({ ...doc.data(), id: doc.id }))
         : [];
 
-      renderSearchResults(
-        devedoresFound,
-        processosFound,
-        cdasFound,
-        incidentesFound
-      );
+      // Se o usuário já digitou outra coisa, estes resultados não servem mais.
+      const aindaVale = () => searchInput.value.trim() === searchTerm;
+      if (!aindaVale()) return;
+
+      const mostrar = (avisoDasCdas = "") => {
+        // Os já achados pelo número do processo não contam no limite.
+        const cdasFound = procurarPorCda(searchTermNumerico).filter(
+          ({ id }) => !processosFound.some((p) => p.id === id)
+        );
+        const excedentes = cdasFound.length - MAXIMO_DE_CDAS;
+        renderSearchResults(
+          devedoresFound,
+          processosFound,
+          cdasFound.slice(0, MAXIMO_DE_CDAS),
+          incidentesFound,
+          excedentes > 0
+            ? `Há mais ${excedentes} com esse trecho na CDA. Continue digitando.`
+            : avisoDasCdas
+        );
+      };
+
+      if (searchTermNumerico.length < 3 || processosDaBusca) {
+        mostrar();
+        return;
+      }
+
+      // Primeira busca por número: mostra o que já achou e completa depois, se
+      // o usuário não tiver fechado os resultados.
+      const completar = (aviso) => {
+        if (aindaVale() && resultsContainer.style.display === "block")
+          mostrar(aviso);
+      };
+      mostrar("Procurando nas CDAs. Se demorar, verifique a internet.");
+      try {
+        await carregarProcessosDaBusca();
+        completar();
+      } catch (error) {
+        console.error("Erro ao carregar as CDAs para a busca:", error);
+        completar("Não foi possível procurar nas CDAs.");
+      }
     }, 300);
   });
 
@@ -214,8 +304,9 @@ function setupGlobalSearch() {
 
 /**
  * Renderiza os resultados da busca global.
+ * @param {string} [aviso] - Texto ao final, sobre a procura nas CDAs.
  */
-function renderSearchResults(devedores, processos, cdas, incidentes) {
+function renderSearchResults(devedores, processos, cdas, incidentes, aviso = "") {
   const resultsContainer = document.getElementById("search-results-container");
   const searchInput = document.getElementById("global-search-input");
   resultsContainer.innerHTML = "";
@@ -226,7 +317,9 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
     cdas.length === 0 &&
     incidentes.length === 0
   ) {
-    resultsContainer.innerHTML = `<div class="search-result-item"><span class="search-result-subtitle">Nenhum resultado encontrado.</span></div>`;
+    resultsContainer.innerHTML = `<div class="search-result-item"><span class="search-result-subtitle">${
+      aviso || "Nenhum resultado encontrado."
+    }</span></div>`;
     resultsContainer.style.display = "block";
     return;
   }
@@ -252,7 +345,7 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
 
   const allProcessos = [
     ...processos,
-    ...cdas.map((processo) => ({ ...processo, achadoPelaCda: true })),
+    ...cdas,
     ...incidentes.map((inc) => ({
       ...inc,
       numeroProcesso: inc.numeroIncidente,
@@ -280,8 +373,10 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
       }</span><span class="search-result-subtitle">Devedor: ${
         devedor ? escaparTexto(devedor.razaoSocial) : "N/A"
       }</span>${
-        processo.achadoPelaCda
-          ? '<span class="search-result-subtitle">Encontrado pela CDA</span>'
+        processo.cdaEncontrada
+          ? `<span class="search-result-subtitle">Encontrado pela CDA ${escaparTexto(
+              processo.cdaEncontrada
+            )}</span>`
           : ""
       }`;
       item.addEventListener("click", async () => {
@@ -321,6 +416,13 @@ function renderSearchResults(devedores, processos, cdas, incidentes) {
       });
       resultsContainer.appendChild(item);
     });
+  }
+
+  if (aviso) {
+    const item = document.createElement("div");
+    item.className = "search-result-item";
+    item.innerHTML = `<span class="search-result-subtitle">${aviso}</span>`;
+    resultsContainer.appendChild(item);
   }
 
   resultsContainer.style.display = "block";
