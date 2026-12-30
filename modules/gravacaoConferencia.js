@@ -84,8 +84,20 @@ function comLimite(promessa, limite) {
   return Promise.race([promessa, espera]).finally(() => clearTimeout(relogio));
 }
 
-/** Para comparar datas e campos ausentes. */
-const normalizar = (valor) => JSON.stringify(marcarDatas(valor ?? null));
+/**
+ * Texto para comparar datas e campos ausentes. Os campos vão em ordem alfabética,
+ * porque o banco pode devolver o mesmo grupo de campos em ordens diferentes.
+ */
+const normalizar = (valor) =>
+  JSON.stringify(marcarDatas(valor ?? null), (_, parte) =>
+    parte && typeof parte === "object" && !Array.isArray(parte)
+      ? Object.fromEntries(
+          Object.keys(parte)
+            .sort()
+            .map((campo) => [campo, parte[campo]])
+        )
+      : parte
+  );
 const lerCampo = (processo, campo) =>
   campo === "status" ? processo.status || "Ativo" : processo[campo];
 
