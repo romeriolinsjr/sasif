@@ -107,7 +107,7 @@ export function adicionarCartaoDeFalhas(grade) {
     <h3>Simular Falha na Gravação</h3>
     <p>Só no ambiente de teste. <strong id="falha-armada">Nenhuma falha escolhida.</strong></p>`;
   cartao.addEventListener("click", async () => {
-    const falha = await abrirJanela({
+    const escolha = abrirJanela({
       titulo: "Simular Falha na Gravação",
       paragrafos: [
         'Escolha a falha que ocorrerá na próxima gravação. Depois, use "Abrir Arquivo Preenchido" com o arquivo "Situações variadas".',
@@ -117,6 +117,10 @@ export function adicionarCartaoDeFalhas(grade) {
         ...Object.entries(FALHAS).map(([valor, texto]) => ({ texto, valor })),
       ],
     });
+    // São muitos botões para uma linha só: um embaixo do outro.
+    const botoes = [...document.querySelectorAll(".form-buttons")].pop();
+    botoes.style.flexDirection = "column";
+    const falha = await escolha;
     await desarmar();
     if (falha) armar(falha);
     const aviso = document.getElementById("falha-armada");
