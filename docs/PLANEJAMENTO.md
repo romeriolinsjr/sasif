@@ -1,6 +1,6 @@
 # SASIF: planejamento
 
-*Iniciado em 21/12/2026. Atualizado em 27/12/2026.*
+*Iniciado em 21/12/2026. Atualizado em 30/12/2026.*
 
 **Nada aqui está implementado.** Os itens estão em ordem de prioridade. Cada um é alinhado com o usuário antes de qualquer alteração e feito num branch próprio (ver `CLAUDE.md`). Depois de aprovado nos testes, sai desta lista e passa a constar de `CONTEXTUALIZACAO.md`. A numeração não é reaproveitada: novos itens recebem o próximo número livre, qualquer que seja a prioridade. Último número usado: P47.
 
@@ -16,10 +16,33 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 ### P24. Conferência com o PJe 2.x
 **Problema a resolver:** lembrar de registrar no SASIF o que muda no PJe: processos ajuizados, apensados, desapensados, suspensos e extintos.
 
-**Situação em 26/12/2026:**
+**Situação em 30/12/2026:**
 - **Fase 1 (exportação única):** concluída em 24/12/2026 (seção 3.7 da contextualização).
-- **Fase 2 (tela de aprovação, a partir de um arquivo):** encerrada sem implementação. Ver "Registro de decisões" na contextualização.
-- **Dados em atualização:** a conferência é feita um devedor por vez, fora do SASIF, sem depender de alteração no app.
+- **Fase 2 (gravação em lote):** reaberta. Registrar as correções pelos formulários, processo por processo, é a parte mais lenta das conferências.
+- **Dados em atualização:** a conferência é feita um devedor por vez, fora do SASIF.
+
+**Fase 2: gravação em lote a partir de um arquivo de conferência**
+
+São três entregas, cada uma no seu branch e com aprovação própria:
+1. **Exportação do arquivo de conferência** de um devedor, função única da data do cálculo e `.gitignore`. Em teste.
+2. **Separação das regras do processo** num módulo próprio (`regrasProcessos.js`), para que formulário e lote usem as mesmas. `executarTransacao` vai para um módulo comum. Sem mudança na tela nem no que os formulários gravam.
+3. **Importação:** tela de aprovação, gravação e relatório. **Antes de programar,** apresentar proposta detalhada, inclusive de como tratar as consultas feitas fora da transação (número repetido e apensos vinculados): no mínimo, consultar o servidor logo antes de cada gravação e conferir de novo ao final, com aviso no relatório.
+
+**Decidido, para a Entrega 3:**
+- **Uso:** só o administrador importa. O backup automático vem depois da aprovação e antes da primeira gravação, com a confirmação de que foi salvo; se falhar, nada é gravado. Não altera a data do último backup.
+- **Entram no lote:** status e motivo; tipo e vínculo ao piloto; valor e data do cálculo; CDAs; e processo novo, inclusive piloto. Também o autônomo que passe a piloto, se nenhum apenso apontar para ele; o status não muda sozinho, e há aviso se não for Ativo.
+- **Continuam manuais:** exclusões, promoção de apenso, mudança de tipo de piloto com apensos, correção do número ou do exequente e os demais cadastros.
+- **Arquivo:** o mesmo da exportação, com `alteracoes` e `novos` preenchidos. Não se separam status e motivo; tipo, piloto e status; valor e data. Campo ausente significa "não alterar". Campo desconhecido, data futura, valor negativo, outra versão ou outro ambiente: recusa, com aviso. Fonte e observação não vão para o banco. O conteúdo é exibido como texto puro.
+- **Gravação:** uma transação por processo, só com os campos aprovados, os que dependem deles, `uidUsuario` e `atualizadoEm`. Não usar `gravarEmLotes`: sem internet, a gravação fica pendente e ocorre depois. Ordem: pilotos, demais e apensos.
+- **Status ao mudar o tipo:** o do arquivo, com aviso se for diferente do padrão; sem ele, a regra do SASIF. O motivo da suspensão só é exigido se o status ou o tipo for gravado.
+- **Valor:** como no botão "Atualizar", com registro no histórico, inclusive no processo novo e quando só a data muda. O `tipo` do histórico deve ser exatamente "Atualização Manual"; com outro texto, a data deixa de ser recuperada.
+- **Processo novo:** identificador interno igual ao número. Se já existir, mesmo que seja de processo com o número corrigido depois, recusar e avisar.
+- **Divergência:** só se a mudança atingir o campo a gravar ou outro de que ele dependa. Vem desmarcada, mostra os três valores e pode ser marcada. A comparação "já está assim" vem antes, para que reabrir o arquivo conclua só o que faltou.
+- **Falhas:** problema em um processo não impede os demais. Falta de internet, de resposta ou de permissão interrompe a gravação, e o restante consta como não tentado.
+- **CDAs:** a tela separa acrescentadas, retiradas, texto alterado, texto que não é CDA e só formatação. Vem desmarcado o que retire CDA ou perca ou mude texto. O espaço não é separador, porque o número pode tê-lo (`41 4 25 000001-01`). Gravação com `; `. Lista vazia é recusada.
+- **Formatos de CDA a reconhecer** (fictícios): `41 4 25 000001-01`, `41.4.25.000001-01` ou `4142500000101`; `35.000.001-1`; `FGRN202000001` e `CSRN202000001`; `00001/2020` e `0001/2020`; `1.041.000001/20-01`; `00001.000001/2020-01`. O formato desconhecido aparece com o texto original. Aspa solta no início é sobra de importação: retirá-la é só formatação.
+- **Relatório em CSV:** o que foi gravado, o que não foi, com o motivo, e o que foi desmarcado, com valor anterior, novo, fonte e observação; e o total do devedor antes e depois (`somarDividas`).
+- **Testes:** os dados fictícios devem ter todos os formatos de CDA acima. A simulação de falhas fica na pasta `teste/` e não funciona no endereço publicado.
 
 **Fase 3: verificação periódica das mudanças**
 - **Não iniciar:** só depois que todos os devedores estiverem em dia e o usuário retomar o assunto.
