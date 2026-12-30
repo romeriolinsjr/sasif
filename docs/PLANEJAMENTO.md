@@ -23,15 +23,15 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 **Fase 2: gravação em lote a partir de um arquivo de conferência**
 
-São três entregas, cada uma no seu branch e com aprovação própria. A **Entrega 1** (exportação do arquivo de conferência) foi concluída em 30/12/2026 (seção 3.7 da contextualização). Faltam:
-- **Entrega 2: separação das regras do processo** num módulo próprio (`regrasProcessos.js`), para que formulário e lote usem as mesmas. `executarTransacao` vai para um módulo comum. Sem mudança na tela nem no que os formulários gravam.
+São três entregas, cada uma no seu branch e com aprovação própria. As **Entregas 1** (exportação do arquivo de conferência) e **2** (separação das regras do processo em `regrasProcessos.js` e de `executarTransacao` em `transacao.js`) foram concluídas em 30/12/2026. Falta:
 - **Entrega 3: importação.** Tela de aprovação, gravação e relatório. **Antes de programar,** apresentar proposta detalhada, inclusive de como tratar as consultas feitas fora da transação (número repetido e apensos vinculados): no mínimo, consultar o servidor logo antes de cada gravação e conferir de novo ao final, com aviso no relatório.
 
 **Decidido, para a Entrega 3:**
 - **Uso:** só o administrador importa. O backup automático vem depois da aprovação e antes da primeira gravação, com a confirmação de que foi salvo; se falhar, nada é gravado. Não altera a data do último backup.
 - **Entram no lote:** status e motivo; tipo e vínculo ao piloto; valor e data do cálculo; CDAs; e processo novo, inclusive piloto. Também o autônomo que passe a piloto, se nenhum apenso apontar para ele; o status não muda sozinho, e há aviso se não for Ativo.
-- **Continuam manuais:** exclusões, promoção de apenso, mudança de tipo de piloto com apensos, correção do número ou do exequente e os demais cadastros.
+- **Continuam manuais:** exclusões, promoção de apenso, mudança de tipo de piloto com apensos, correção do número ou do exequente, observações do devedor e os demais cadastros.
 - **Arquivo:** o mesmo da exportação, com `alteracoes` e `novos` preenchidos. Não se separam status e motivo; tipo, piloto e status; valor e data. Campo ausente significa "não alterar". Campo desconhecido, data futura, valor negativo, outra versão ou outro ambiente: recusa, com aviso. Fonte e observação não vão para o banco. O conteúdo é exibido como texto puro.
+- **Observações do devedor:** a exportação passa a incluí-las no arquivo, só para leitura. A alteração delas continua manual.
 - **Gravação:** uma transação por processo, só com os campos aprovados, os que dependem deles, `uidUsuario` e `atualizadoEm`. Não usar `gravarEmLotes`: sem internet, a gravação fica pendente e ocorre depois. Ordem: pilotos, demais e apensos.
 - **Status ao mudar o tipo:** o do arquivo, com aviso se for diferente do padrão; sem ele, a regra do SASIF. O motivo da suspensão só é exigido se o status ou o tipo for gravado.
 - **Valor:** como no botão "Atualizar", com registro no histórico, inclusive no processo novo e quando só a data muda. O `tipo` do histórico deve ser exatamente "Atualização Manual"; com outro texto, a data deixa de ser recuperada.
