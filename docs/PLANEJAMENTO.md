@@ -25,18 +25,8 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 São três entregas, cada uma no seu branch e com aprovação própria. As **Entregas 1** (exportação do arquivo de conferência) e **2** (separação das regras do processo em `regrasProcessos.js` e de `executarTransacao` em `transacao.js`) foram concluídas em 30/12/2026. Falta:
 - **Entrega 3: importação**, dividida em duas partes:
-  - **3A, comparação sem gravação (em teste):** abre o arquivo preenchido, compara com o SASIF, permite marcar item a item e baixa a comparação em CSV. O formato está em `docs/ARQUIVO_DE_CONFERENCIA.md`.
+  - **3A, comparação sem gravação:** concluída em 30/12/2026 (seção 3.7 da contextualização). O formato está em `docs/ARQUIVO_DE_CONFERENCIA.md`. Falta, fora do SASIF, ajustar a rotina de conferência para preencher `alteracoes` e `novos`.
   - **3B, gravação e relatório:** só começa depois do uso real do 3A e de nova ordem do usuário.
-
-**Decidido, para o 3A:**
-- A comparação pode ser baixada em CSV, para registrar as correções pelos formulários enquanto não há gravação.
-- Vêm desmarcados, além da divergência e da perda ou mudança de CDA: vínculo novo a piloto suspenso ou extinto; data do cálculo anterior à atual; valor dez ou mais vezes maior ou menor (não se aplica se o atual for zero); valor que passa a zero; e passagem a Extinto, saída de Extinto e processo novo já Extinto.
-- As extinções têm filtro próprio, com a fonte e a observação à vista, e podem ser marcadas em conjunto, com a confirmação da quantidade.
-- CDA com mudança só de formatação vem marcada, com essa indicação.
-- A recusa do arquivo lista todos os problemas, com o processo, o campo e o motivo.
-- O app pergunta antes de sair da tela, se alguma marcação mudou.
-- A versão do formato continua 1, e `devedor.observacoes` é opcional.
-- Testes com 200 processos, porque há devedor com quase isso.
 
 **A decidir antes do 3B, depois do uso real:**
 - como mostrar o andamento da gravação e o que ocorre se o navegador for fechado;
