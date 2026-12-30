@@ -1,8 +1,9 @@
 // ==================================================================
 // Módulo: importacaoConferencia.js
-// Responsabilidade: Abrir o arquivo de conferência preenchido e mostrar a
-// comparação com o SASIF, para aprovação item a item. NÃO GRAVA NADA: a gravação
-// está prevista no P24 (entrega 3B).
+// Responsabilidade: Abrir o arquivo de conferência preenchido, mostrar a
+// comparação com o SASIF, para aprovação item a item, e conduzir a gravação:
+// backup, confirmação, andamento e resultado. Quem grava é
+// gravacaoConferencia.js.
 // ==================================================================
 
 import { auth } from "./firebase.js";
@@ -12,10 +13,16 @@ import {
   showToast,
   exibirJanela,
   showLoadingOverlay,
+  updateLoadingOverlay,
   hideLoadingOverlay,
 } from "./ui.js";
 import { definirPerguntaAoSair, podeSairDaPagina } from "./navigation.js";
-import { carimboDeHora, explicarErro } from "./configuracoes.js";
+import {
+  abrirJanela,
+  baixarBackupAutomatico,
+  carimboDeHora,
+  explicarErro,
+} from "./configuracoes.js";
 import { baixarCsv, renderConferenciaPjePage } from "./conferenciaPje.js";
 import {
   ALERTAS,
@@ -27,11 +34,19 @@ import {
   lerSituacaoNoBanco,
 } from "./comparacaoConferencia.js";
 import { descreverCda, digitoNaoConfere } from "./cdas.js";
+import { conferirGravacao, gravarItens } from "./gravacaoConferencia.js";
+import {
+  baixarRelatorio,
+  montarResultado,
+  semFormula,
+  tabelarTotais,
+} from "./relatorioConferencia.js";
 import * as state from "./state.js";
 import {
   escaparTexto,
   formatCurrency,
   formatProcessoForDisplay,
+  somarDividas,
 } from "./utils.js";
 
 const GRUPOS = {
@@ -47,6 +62,8 @@ const GRUPOS = {
  * que vieram marcados ("padrao") e o filtro em uso.
  */
 let tela = null;
+/** Enquanto grava, não se pode sair da página. */
+let gravando = false;
 
 // ==================================================================
 // ABERTURA DO ARQUIVO
@@ -140,6 +157,7 @@ const telaEstaAberta = () =>
   tela !== null && document.getElementById("conf-tela") !== null;
 
 function perguntarAntesDeSair() {
+  if (gravando) return false;
   return (
     !telaEstaAberta() ||
     !marcacaoMudou() ||
@@ -153,7 +171,7 @@ function avisarAoFechar(evento) {
     window.removeEventListener("beforeunload", avisarAoFechar);
     return;
   }
-  if (auth.currentUser && marcacaoMudou()) {
+  if (auth.currentUser && (gravando || marcacaoMudou())) {
     evento.preventDefault();
     evento.returnValue = "";
   }
@@ -163,7 +181,12 @@ function avisarAoFechar(evento) {
 // TELA
 // ==================================================================
 
-function renderComparacao(conteudo, comparacao) {
+/**
+ * Mostra a comparação.
+ * @param {Set<string>|null} [aprovados] - Depois de uma gravação, os itens que
+ * estavam marcados: o que o usuário tinha desmarcado continua assim.
+ */
+function renderComparacao(conteudo, comparacao, aprovados = null) {
   const itens = new Map(
     comparacao.linhas.flatMap((linha) =>
       linha.itens.map((item) => [item.id, item])
@@ -171,7 +194,12 @@ function renderComparacao(conteudo, comparacao) {
   );
   const padrao = new Set(
     [...itens.values()]
-      .filter((item) => item.estado === "pendente" && !item.pedeDecisao)
+      .filter(
+        (item) =>
+          item.estado === "pendente" &&
+          !item.pedeDecisao &&
+          (!aprovados || aprovados.has(item.id))
+      )
       .map((item) => item.id)
   );
   tela = {
@@ -196,12 +224,12 @@ function renderComparacao(conteudo, comparacao) {
       <div class="dashboard-actions">
         <button id="conf-voltar" class="btn-secondary">← Voltar</button>
       </div>
+      <p id="conf-orientacao" class="conf-orientacao"></p>
       <div class="detail-card">
         <h2>${escaparTexto(devedor.razaoSocial)}</h2>
         <p class="conf-nota">Arquivo gerado em ${
           Number.isNaN(geradoEm.getTime()) ? "data não informada" : formatarHora(geradoEm)
         }. Comparado com o SASIF em ${formatarHora(new Date())}.</p>
-        <p class="conf-nota"><strong>Esta versão só compara: nada é gravado.</strong> As correções são registradas nos formulários.</p>
         ${montarObservacoes(conteudo.devedor, devedor)}
       </div>
       <div id="conf-atencao" class="painel-avisos">${montarAtencao()}</div>
@@ -218,8 +246,9 @@ function renderComparacao(conteudo, comparacao) {
       <p id="conf-vazio" class="empty-list-message" hidden>Nenhum processo corresponde ao filtro.</p>
       <div class="conf-rodape">
         <span id="conf-contagem"></span>
-        <button id="conf-csv" class="btn-secondary">Baixar comparação (CSV)</button>
-        <button id="conf-resumo" class="btn-primary">Ver resumo</button>
+        <button id="conf-csv" class="btn-secondary" title="Opcional: a gravação não depende deste arquivo">Baixar comparação (CSV)</button>
+        <button id="conf-resumo" class="btn-secondary">Ver resumo</button>
+        <button id="conf-gravar" class="btn-primary">Gravar itens marcados</button>
       </div>
     </div>`;
 
@@ -264,13 +293,19 @@ function contarAlertas() {
   const itens = [...tela.itens.values()];
   const impedidos = itens.filter((i) => i.estado === "impedido").length;
   return [
-    ["impedidos", impedidos, "Itens impedidos"],
-    ...Object.entries(ALERTAS).map(([alerta, { nome }]) => [
+    [
+      "impedidos",
+      impedidos,
+      "Itens impedidos",
+      "O SASIF não pode gravar estes itens. O motivo está em cada um. Os demais podem ser gravados.",
+    ],
+    ...Object.entries(ALERTAS).map(([alerta, { nome, explicacao }]) => [
       alerta,
       alerta === "digito"
         ? linhas.reduce((total, linha) => total + getDigitos(linha).size, 0)
         : itens.filter((item) => temAlerta(item, alerta)).length,
       nome,
+      explicacao,
     ]),
   ].filter(([, quantidade]) => quantidade > 0);
 }
@@ -279,13 +314,13 @@ function montarAtencao() {
   const alertas = contarAlertas();
   return alertas.length === 0
     ? "<p><strong>Atenção:</strong> nada a destacar.</p>"
-    : `<p><strong>Atenção.</strong> Clique para ver só estes:</p>
-      <div class="conf-alertas">${alertas
+    : `<p><strong>Atenção.</strong> Clique num botão para ver só aqueles itens:</p>
+      <ul class="conf-alertas">${alertas
         .map(
-          ([id, quantidade, nome]) =>
-            `<button type="button" data-mostrar="${id}">${nome} (${quantidade})</button>`
+          ([id, quantidade, nome, explicacao]) =>
+            `<li><button type="button" data-mostrar="${id}">${nome} (${quantidade})</button> <span>${explicacao}</span></li>`
         )
-        .join("")}</div>`;
+        .join("")}</ul>`;
 }
 
 function montarOpcoesDoFiltro() {
@@ -395,6 +430,11 @@ function listarDiferencas(cdas) {
       `${descreverCda(de)} → ${descreverCda(para)}`,
       "conf-alterada",
     ]),
+    ...cdas.correcoesDeDigito.map(({ de, para }) => [
+      "~ correção de dígito",
+      `${descreverCda(de)} → ${descreverCda(para)}`,
+      "conf-alterada",
+    ]),
     ...cdas.acrescentadas.map((c) => ["+ acrescentada", comDigito(c), "conf-acrescentada"]),
     ...cdas.textosNovos.map((c) => ["+ texto que não é CDA", c.original, "conf-alterada"]),
     ...cdas.parecidas.map(({ de, para }) => [
@@ -467,6 +507,13 @@ function aplicarFiltro() {
     );
   });
   document.getElementById("conf-vazio").hidden = total > 0;
+  // Destaca no quadro Atenção o aviso que está em uso.
+  document.querySelectorAll("#conf-atencao [data-mostrar]").forEach((botao) => {
+    botao.setAttribute(
+      "aria-pressed",
+      botao.dataset.mostrar === tela.filtro.mostrar
+    );
+  });
 }
 
 const getItensVisiveis = () =>
@@ -540,6 +587,39 @@ function atualizarMarcacao() {
   });
   document.getElementById("conf-contagem").textContent =
     `${total} item(ns) marcado(s)`;
+  document.getElementById("conf-gravar").disabled = total === 0;
+  document.getElementById("conf-orientacao").innerHTML = montarOrientacao(total);
+}
+
+/** Diz, numa frase, como está o arquivo e o que fazer. */
+function montarOrientacao(marcados) {
+  const itens = [...tela.itens.values()];
+  const impedidos = itens.filter((i) => i.estado === "impedido").length;
+  const pendentes = itens.filter((i) => i.estado === "pendente");
+  const decisoes = pendentes.filter((i) => i.pedeDecisao).length;
+  const dizer = (quantidade, nenhum, um, varios) =>
+    quantidade === 0 ? nenhum : quantidade === 1 ? `1 ${um}` : `${quantidade} ${varios}`;
+  const situacao = [
+    dizer(impedidos, "Nenhum item impedido", "item impedido", "itens impedidos"),
+    dizer(
+      decisoes,
+      "Nenhum item precisa da sua decisão",
+      "item precisa da sua decisão",
+      "itens precisam da sua decisão"
+    ),
+    dizer(marcados, "Nenhum está marcado", "está marcado", "estão marcados"),
+  ].join(". ");
+  if (pendentes.length === 0)
+    return `<strong>Não há o que gravar.</strong> ${
+      impedidos > 0
+        ? `${dizer(impedidos, "", "item está impedido", "itens estão impedidos")}, e o motivo está em cada um.`
+        : "O SASIF já está como no arquivo."
+    }`;
+  return `<strong>${situacao}.</strong> ${
+    decisoes > 0
+      ? 'Veja os itens em "Precisam da sua decisão" e marque os que aceitar. Depois, clique'
+      : "Confira e clique"
+  } em "Gravar itens marcados", no fim da tela.`;
 }
 
 function ligarEventos() {
@@ -579,6 +659,7 @@ function ligarEventos() {
     .getElementById("conf-desmarcar")
     .addEventListener("click", desmarcarVisiveis);
   document.getElementById("conf-resumo").addEventListener("click", renderResumo);
+  document.getElementById("conf-gravar").addEventListener("click", iniciarGravacao);
   document.getElementById("conf-csv").addEventListener("click", baixarComparacao);
   document.getElementById("conf-voltar").addEventListener("click", () => {
     if (podeSairDaPagina()) renderConferenciaPjePage();
@@ -591,32 +672,22 @@ function ligarEventos() {
 
 const getMarcados = () => [...tela.itens.values()].filter(estaMarcado);
 
-/** Total de cada exequente e do devedor, antes e depois dos itens marcados. */
-function montarTotais() {
-  const { antes, depois } = calcularTotais(tela.comparacao, getMarcados());
-  const { exequentes } = tela.comparacao.banco;
-  const valorDe = ({ porExequente }, id) =>
-    porExequente.find((e) => e.exequenteId === id)?.valor || 0;
-  const ids = [
-    ...new Set(
-      [...antes.porExequente, ...depois.porExequente].map((e) => e.exequenteId)
-    ),
-  ];
-  const linhas = ids
-    .map((id) => ({
-      nome: exequentes.find((e) => e.id === id)?.nome || "Exequente não encontrado",
-      antes: valorDe(antes, id),
-      depois: valorDe(depois, id),
-    }))
-    .sort((a, b) => a.nome.localeCompare(b.nome));
-  linhas.push({ nome: "TOTAL", antes: antes.total, depois: depois.total });
-  return { linhas, antes, depois };
-}
-
 const formatarDiferenca = (valor) =>
   `${valor > 0.004 ? "+ " : ""}${formatCurrency(Math.abs(valor) < 0.005 ? 0 : valor)}`;
 
 function renderResumo() {
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay";
+  overlay.innerHTML = `
+    <div class="modal-content modal-large">
+      <h3>Resumo</h3>
+      ${montarResumo()}
+    </div>`;
+  exibirJanela(overlay, { soLeitura: true });
+}
+
+/** O que está marcado e como ficaria a dívida. */
+function montarResumo() {
   const marcados = getMarcados();
   const pendentes = [...tela.itens.values()].filter(
     (item) => item.estado === "pendente"
@@ -627,7 +698,11 @@ function renderResumo() {
   const processos = tela.comparacao.linhas.filter((linha) =>
     linha.itens.some(estaMarcado)
   );
-  const { linhas, antes, depois } = montarTotais();
+  const { antes, depois } = calcularTotais(tela.comparacao, marcados);
+  const linhas = tabelarTotais(
+    [antes, depois],
+    tela.comparacao.banco.exequentes
+  );
   const comDecisao = Object.entries(ALERTAS)
     .filter(([, { decisao }]) => decisao)
     .map(([alerta, { nome }]) => [
@@ -640,11 +715,7 @@ function renderResumo() {
     ])
     .filter(([, numeros]) => numeros.length > 0);
 
-  const overlay = document.createElement("div");
-  overlay.className = "modal-overlay";
-  overlay.innerHTML = `
-    <div class="modal-content modal-large conf-resumo">
-      <h3>Resumo</h3>
+  return `<div class="conf-resumo">
       <p><strong>${marcados.length} item(ns) marcado(s), em ${
         processos.length
       } processo(s).</strong></p>
@@ -673,25 +744,20 @@ function renderResumo() {
         <thead><tr><th>Dívida</th><th>Antes</th><th>Depois</th><th>Diferença</th></tr></thead>
         <tbody>${linhas
           .map(
-            (l) => `<tr><td>${escaparTexto(l.nome)}</td><td>${formatCurrency(
-              l.antes
-            )}</td><td>${formatCurrency(l.depois)}</td><td>${formatarDiferenca(
-              l.depois - l.antes
-            )}</td></tr>`
+            ({ nome, valores: [a, d] }) =>
+              `<tr><td>${escaparTexto(nome)}</td><td>${formatCurrency(
+                a
+              )}</td><td>${formatCurrency(d)}</td><td>${formatarDiferenca(
+                d - a
+              )}</td></tr>`
           )
           .join("")}</tbody>
       </table>
       <p class="conf-nota">Processos na soma: ${antes.quantidade} → ${
         depois.quantidade
       }. Extintos, fora da soma: ${antes.extintos} → ${depois.extintos}.</p>
-      <p><strong>Esta versão não grava.</strong> O "depois" mostra como ficaria o total com os itens marcados.</p>
     </div>`;
-  exibirJanela(overlay, { soLeitura: true });
 }
-
-/** O que o Excel leria como fórmula entra como texto. */
-const semFormula = (valor) =>
-  /^[=+\-@\t\r]/.test(String(valor ?? "")) ? `'${valor}` : valor;
 
 function descreverSituacao(item) {
   if (item.estado === "impedido") return "Impedido";
@@ -739,10 +805,13 @@ function baixarComparacao() {
       ]);
     return doItem;
   });
-  const totais = montarTotais().linhas.map((l) => [
-    l.nome, "", "", "", "", formatCurrency(l.antes), formatCurrency(l.depois),
-    `Diferença: ${formatarDiferenca(l.depois - l.antes)}`, "", "",
-  ]);
+  const { antes, depois } = calcularTotais(tela.comparacao, getMarcados());
+  const totais = tabelarTotais([antes, depois], banco.exequentes).map(
+    ({ nome, valores: [a, d] }) => [
+      nome, "", "", "", "", formatCurrency(a), formatCurrency(d),
+      `Diferença: ${formatarDiferenca(d - a)}`, "", "",
+    ]
+  );
   baixarCsv(
     [
       ["Processo", "Item", "Situação", "Marcado", "No arquivo", "No SASIF", "Proposto", "Avisos", "Fonte", "Observação"],
@@ -753,5 +822,143 @@ function baixarComparacao() {
     ].map((linha) => linha.map(semFormula)),
     `comparacao-sasif-${carimboDeHora()}.csv`
   );
-  showToast("Comparação gerada. Nada foi gravado no SASIF.");
+  showToast("Comparação gerada.");
+}
+
+// ==================================================================
+// GRAVAÇÃO
+// ==================================================================
+
+/**
+ * Backup, confirmação, gravação, comparação final e relatório, nesta ordem, que
+ * não deve mudar. Sem o backup, nada é gravado.
+ */
+async function iniciarGravacao() {
+  if (gravando || state.currentUserProfile?.perfil !== "administrador") return;
+  const marcados = getMarcados();
+  if (marcados.length === 0) return;
+  gravando = true;
+  try {
+    const carimbo = carimboDeHora();
+    const nomeDoBackup = `backup-sasif-antes-da-importacao-${carimbo}.json`;
+    if (!(await fazerBackup(nomeDoBackup))) return;
+    if (!(await confirmarGravacao(marcados, nomeDoBackup))) {
+      showToast("Gravação cancelada. Nada foi alterado.", "info");
+      return;
+    }
+    await gravarEMostrar(marcados, carimbo, nomeDoBackup);
+  } finally {
+    hideLoadingOverlay();
+    gravando = false;
+  }
+}
+
+async function fazerBackup(nomeDoBackup) {
+  showLoadingOverlay("Gerando o backup antes da gravação...");
+  try {
+    await baixarBackupAutomatico(nomeDoBackup);
+    return true;
+  } catch (error) {
+    console.error("Erro no backup antes da gravação:", error);
+    hideLoadingOverlay();
+    await abrirJanela({
+      titulo: "A gravação não foi iniciada",
+      paragrafos: [
+        `Não foi possível gerar o backup: ${explicarErro(error)}`,
+        "Nada foi gravado. As suas marcações continuam na tela. Tente de novo.",
+      ],
+      botoes: [{ texto: "Fechar", valor: true }],
+    });
+    return false;
+  } finally {
+    hideLoadingOverlay();
+  }
+}
+
+/** O navegador não informa se o arquivo foi salvo; por isso, o usuário confirma. */
+function confirmarGravacao(marcados, nomeDoBackup) {
+  const conteudo = document.createElement("div");
+  conteudo.innerHTML = `${montarResumo()}
+    <p class="conf-backup"><strong>Backup:</strong> confira se o arquivo "${escaparTexto(
+      nomeDoBackup
+    )}" está na sua pasta de downloads. Se não estiver, clique em "Cancelar".</p>`;
+  return abrirJanela({
+    titulo: `Gravar ${marcados.length} item(ns)?`,
+    conteudo,
+    botoes: [
+      { texto: "Cancelar", valor: false, classe: "btn-secondary" },
+      { texto: "O backup foi salvo. Gravar", valor: true },
+    ],
+  });
+}
+
+async function gravarEMostrar(marcados, carimbo, nomeDoBackup) {
+  const { conteudo, comparacao } = tela;
+  const { banco, linhas } = comparacao;
+  const { antes, depois: esperado } = calcularTotais(comparacao, marcados);
+  const gravacao = {
+    linhas,
+    exequentes: banco.exequentes,
+    razaoSocial: banco.devedor.razaoSocial,
+    nomeDoBackup,
+    nomeDoRelatorio: `relatorio-importacao-${carimbo}.csv`,
+    inicio: new Date(),
+    avisos: [],
+    somas: [antes, esperado],
+    erroFinal: "",
+  };
+
+  showLoadingOverlay("Iniciando a gravação...");
+  Object.assign(
+    gravacao,
+    await gravarItens(comparacao, marcados, (feitos, total) =>
+      updateLoadingOverlay(
+        Math.round((feitos / total) * 100),
+        `Gravando: ${feitos} de ${total} processos. Não feche esta página.`
+      )
+    )
+  );
+
+  let nova = null;
+  showLoadingOverlay("Conferindo o que foi gravado. Não feche esta página.");
+  try {
+    const final = await conferirGravacao(conteudo, gravacao.resultados);
+    nova = final.comparacao;
+    gravacao.avisos = final.avisos;
+    gravacao.somas.push(somarDividas(nova.banco.processos));
+  } catch (error) {
+    console.error("Erro na comparação final:", error);
+    gravacao.erroFinal =
+      error instanceof ArquivoRecusado
+        ? "o cadastro do devedor mudou."
+        : explicarErro(error);
+  }
+  gravacao.somaDosGravados = calcularTotais(
+    comparacao,
+    marcados.filter(
+      (item) => gravacao.resultados.get(item).resultado === "gravado"
+    )
+  ).depois;
+  gravacao.fim = new Date();
+  baixarRelatorio(gravacao);
+  hideLoadingOverlay();
+
+  const tudoGravado = [...gravacao.resultados.values()].every(
+    ({ resultado }) => resultado === "gravado"
+  );
+  await abrirJanela({
+    titulo: gravacao.interrupcao
+      ? "A gravação foi interrompida"
+      : tudoGravado
+        ? "Gravação concluída"
+        : "Gravação concluída, com itens a conferir",
+    conteudo: montarResultado(gravacao),
+    botoes: [{ texto: "Fechar", valor: true }],
+  });
+
+  // A comparação antiga não serve mais: mostra a nova ou volta à página anterior.
+  definirPerguntaAoSair(null);
+  if (nova)
+    renderComparacao(conteudo, nova, new Set(marcados.map((item) => item.id)));
+  else renderConferenciaPjePage();
 }

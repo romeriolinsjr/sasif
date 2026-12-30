@@ -2,7 +2,7 @@
 // Módulo: conferenciaPje.js
 // Responsabilidade: Conferência dos processos com o PJe: a página e as
 // exportações (a planilha com todos os devedores e o arquivo de conferência de um
-// devedor). Nada é gravado no banco. O arquivo preenchido é aberto por
+// devedor). As exportações não gravam nada. O arquivo preenchido é aberto por
 // importacaoConferencia.js.
 // ==================================================================
 
@@ -72,7 +72,7 @@ export function renderConferenciaPjePage() {
         ehAdministrador
           ? `<div class="setting-card" id="importar-arquivo-conferencia">
         <h3>Abrir Arquivo Preenchido</h3>
-        <p>Compara com o SASIF um arquivo de conferência já preenchido. Por enquanto, só mostra o que mudaria: nada é gravado.</p>
+        <p>Compara com o SASIF um arquivo de conferência já preenchido e grava os itens que você aprovar.</p>
       </div>`
           : ""
       }

@@ -137,6 +137,20 @@ export function digitoNaoConfere({ formato, chave }) {
   return chave.slice(11) !== primeiro + calcularDigito(base + primeiro);
 }
 
+/**
+ * Se a CDA proposta é a atual com o dígito corrigido: só ele muda, e o novo
+ * confere. Só o formato de 13 dígitos tem dígito verificador.
+ */
+function ehCorrecaoDeDigito(de, para) {
+  return (
+    de.formato === "inscricao" &&
+    para.formato === "inscricao" &&
+    de.chave.slice(0, 11) === para.chave.slice(0, 11) &&
+    de.anotacao.toUpperCase() === para.anotacao.toUpperCase() &&
+    !digitoNaoConfere(para)
+  );
+}
+
 const soDigitos = (texto) => texto.replace(/\D/g, "");
 
 /** Se os números têm o mesmo tamanho e diferem em até dois dígitos. */
@@ -151,8 +165,9 @@ function saoParecidas(a, b) {
  * @param {string[]} propostas - A lista do arquivo.
  * @returns {object} As CDAs "acrescentadas", "retiradas" e "mantidas"; as
  * "alteradas", com o mesmo número e outro texto; os "textosPerdidos" e os
- * "textosNovos", que não são CDA; e os "parecidas", pares de retirada e
- * acrescentada que podem ser correção de digitação.
+ * "textosNovos", que não são CDA; as "correcoesDeDigito", pares em que só o
+ * dígito verificador muda e o novo confere; e as "parecidas", pares de retirada
+ * e acrescentada que podem ser correção de digitação.
  */
 export function compararCdas(atuais, propostas) {
   const porChave = (lista) =>
@@ -186,6 +201,15 @@ export function compararCdas(atuais, propostas) {
     return false;
   });
 
+  const correcoesDeDigito = [];
+  retiradas = retiradas.filter((de) => {
+    const para = acrescentadas.find((cda) => ehCorrecaoDeDigito(de, cda));
+    if (!para) return true;
+    acrescentadas = acrescentadas.filter((cda) => cda !== para);
+    correcoesDeDigito.push({ de, para });
+    return false;
+  });
+
   const parecidas = [];
   retiradas.forEach((de) => {
     const para = acrescentadas.find(
@@ -198,6 +222,7 @@ export function compararCdas(atuais, propostas) {
     retiradas,
     mantidas,
     alteradas,
+    correcoesDeDigito,
     textosPerdidos: soAntes.filter(ehTexto),
     textosNovos: soDepois.filter(ehTexto),
     parecidas,
