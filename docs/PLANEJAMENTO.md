@@ -24,14 +24,25 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 **Fase 2: gravação em lote a partir de um arquivo de conferência**
 
 São três entregas, cada uma no seu branch e com aprovação própria. As **Entregas 1** (exportação do arquivo de conferência) e **2** (separação das regras do processo em `regrasProcessos.js` e de `executarTransacao` em `transacao.js`) foram concluídas em 30/12/2026. Falta:
-- **Entrega 3: importação.** Tela de aprovação, gravação e relatório. **Antes de programar,** apresentar proposta detalhada, inclusive de como tratar as consultas feitas fora da transação (número repetido e apensos vinculados): no mínimo, consultar o servidor logo antes de cada gravação e conferir de novo ao final, com aviso no relatório.
+- **Entrega 3: importação**, dividida em duas partes:
+  - **3A, comparação sem gravação:** concluída em 30/12/2026 (seção 3.7 da contextualização). O formato está em `docs/ARQUIVO_DE_CONFERENCIA.md`. Falta, fora do SASIF, ajustar a rotina de conferência para preencher `alteracoes` e `novos`.
+  - **3B, gravação e relatório:** só começa depois do uso real do 3A e de nova ordem do usuário.
 
-**Decidido, para a Entrega 3:**
+**A decidir antes do 3B, depois do uso real:**
+- como mostrar o andamento da gravação e o que ocorre se o navegador for fechado;
+- como retomar uma gravação interrompida. Proposta: reabrir o mesmo arquivo, sem retomada automática;
+- como tratar a reunião de grupos, em que os apensos mudam antes de o antigo piloto mudar de tipo. Proposta: abrir o arquivo uma segunda vez.
+
+**Já definido, para o 3B:**
+- **Consultas fora da transação** (número repetido e apensos vinculados): consultar o servidor logo antes de cada gravação e conferir de novo ao final, com aviso no relatório.
+- **Processo novo cujo identificador já foi usado e excluído:** ler o documento fora da transação e, dentro dela, só gravar. Com leitura e gravação na mesma transação, o Firebase 9.6.1 recusa (testado no emulador). O valor deve ser montado como objeto, e não com o campo pontuado `valorAtual.valor`, que criaria um campo com nome errado.
+- **Nomes dos arquivos:** backup `backup-sasif-antes-da-importacao-AAAA-MM-DD-HHMMSS.json` e relatório `relatorio-importacao-AAAA-MM-DD-HHMMSS.csv`, com a mesma data e hora.
+
+**Decidido, para toda a Entrega 3:**
 - **Uso:** só o administrador importa. O backup automático vem depois da aprovação e antes da primeira gravação, com a confirmação de que foi salvo; se falhar, nada é gravado. Não altera a data do último backup.
 - **Entram no lote:** status e motivo; tipo e vínculo ao piloto; valor e data do cálculo; CDAs; e processo novo, inclusive piloto. Também o autônomo que passe a piloto, se nenhum apenso apontar para ele; o status não muda sozinho, e há aviso se não for Ativo.
 - **Continuam manuais:** exclusões, promoção de apenso, mudança de tipo de piloto com apensos, correção do número ou do exequente, observações do devedor e os demais cadastros.
 - **Arquivo:** o mesmo da exportação, com `alteracoes` e `novos` preenchidos. Não se separam status e motivo; tipo, piloto e status; valor e data. Campo ausente significa "não alterar". Campo desconhecido, data futura, valor negativo, outra versão ou outro ambiente: recusa, com aviso. Fonte e observação não vão para o banco. O conteúdo é exibido como texto puro.
-- **Observações do devedor:** a exportação passa a incluí-las no arquivo, só para leitura. A alteração delas continua manual.
 - **Gravação:** uma transação por processo, só com os campos aprovados, os que dependem deles, `uidUsuario` e `atualizadoEm`. Não usar `gravarEmLotes`: sem internet, a gravação fica pendente e ocorre depois. Ordem: pilotos, demais e apensos.
 - **Status ao mudar o tipo:** o do arquivo, com aviso se for diferente do padrão; sem ele, a regra do SASIF. O motivo da suspensão só é exigido se o status ou o tipo for gravado.
 - **Valor:** como no botão "Atualizar", com registro no histórico, inclusive no processo novo e quando só a data muda. O `tipo` do histórico deve ser exatamente "Atualização Manual"; com outro texto, a data deixa de ser recuperada.

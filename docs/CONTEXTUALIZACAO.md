@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 30/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo, ícone de exportação dos Relatórios, unificação das regras repetidas, exibição da data do cálculo, edição dos encaminhamentos na aba Eixos, busca de CDAs ligadas por "e", painel dos Grandes Devedores, retirada do Modo de Teste da restauração, painel atualizado em tempo real, busca por trecho da CDA, arquivo de conferência de um devedor, separação das regras do processo e abertura do app logo depois de uma publicação).*
+*Atualizada em 30/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo, ícone de exportação dos Relatórios, unificação das regras repetidas, exibição da data do cálculo, edição dos encaminhamentos na aba Eixos, busca de CDAs ligadas por "e", painel dos Grandes Devedores, retirada do Modo de Teste da restauração, painel atualizado em tempo real, busca por trecho da CDA, arquivo de conferência de um devedor, separação das regras do processo, abertura do app logo depois de uma publicação e comparação do arquivo de conferência preenchido).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -119,9 +119,17 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **Prazo do encaminhamento:** texto livre (`prazo`, o que o juiz fixou), data-limite (`dataLimite`) ou ambos. Só a data gera alerta; o app não interpreta o texto.
 - **Alerta** (`getDataLimiteInfo`, em `utils.js`): só para os pendentes, vermelho se vencido e amarelo se vence hoje ou em até 7 (sete) dias. Aparece nas abas Encaminhamentos e Eixos e no Dashboard, que lista só os que têm alerta.
 
-### 3.7 Conferência com o PJe (`conferenciaPje.js`)
+### 3.7 Conferência com o PJe (`conferenciaPje.js`, `comparacaoConferencia.js` e `importacaoConferencia.js`)
 - **Exportação única** (Configurações → Conferência com o PJe): CSV com os processos de todos os devedores, para comparar com o PJe fora do SASIF. Não grava nada; a correção é feita nas telas normais. A gravação em lote e a verificação periódica estão no P24.
-- **Arquivo de conferência** (mesma página): `.json` com a situação de todos os processos de **um** devedor, inclusive as CDAs, como estão no campo. Também não grava nada. Usa números e nomes, e não os identificadores internos; identifica o banco de origem e a versão do formato. As partes `alteracoes` e `novos` saem vazias, para a importação futura.
+- **Arquivo de conferência** (mesma página): `.json` com a situação de todos os processos de **um** devedor, inclusive as CDAs, como estão no campo, e as observações do devedor, só para leitura. Também não grava nada. Usa números e nomes, e não os identificadores internos; identifica o banco de origem e a versão do formato. As partes `alteracoes` e `novos` saem vazias, para preenchimento fora do SASIF.
+- **Formato do arquivo de conferência:** campos, obrigatoriedade, valores aceitos e exemplos ficam em `docs/ARQUIVO_DE_CONFERENCIA.md`. Ao mudar o que a tela aceita ou o que a exportação grava, atualizar esse documento, de que depende quem preenche o arquivo.
+- **Abrir Arquivo Preenchido** (mesma página, só administrador): compara o arquivo com o banco, para marcar item a item, e baixa a comparação em CSV. **Não grava nada:** as correções são registradas pelos formulários (a gravação está no P24).
+  - **Recusa e impedimento:** erro de forma recusa o arquivo inteiro, com a lista de todos os problemas; problema de um item impede só esse item.
+  - **Vem desmarcado o que exige decisão** (`ALERTAS`, em `comparacaoConferencia.js`): divergência entre o banco e a situação exportada, entrada ou saída de Extinto, perda ou mudança de texto de CDA, valor zero ou muito diferente, data do cálculo anterior e piloto suspenso ou extinto. Só pode ser marcado em conjunto pelo filtro próprio, com confirmação, e se não tiver outro aviso desse tipo.
+  - **"Já está assim"** é conferido antes da divergência, para que se possa reabrir o mesmo arquivo depois de parte das correções.
+  - **Apenso que depende de piloto do mesmo arquivo:** fica bloqueado enquanto o piloto estiver desmarcado.
+  - **Total antes e depois:** usa `somarDividas`, como a página do devedor.
+- **Comparação de CDAs** (`cdas.js`): reconhece os formatos, separa o que mudou do que é só formatação e confere o dígito verificador, que só gera aviso. O espaço não separa CDAs, porque o número pode tê-lo.
 - **Data do cálculo no arquivo de conferência:** a informada ou a recuperada do histórico, com a origem. Se for desconhecida, vem `null`, nunca a do lançamento. Se a leitura do histórico falhar, o arquivo não é gerado.
 - As duas exportações estão disponíveis também ao perfil `usuario`.
 - Inclui baixados e extintos. No CSV, o devedor sem processos tem linha própria, para que se note se há processos dele no PJe.
@@ -170,7 +178,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **De preenchimento:** o clique fora não fecha. "x", Esc e "Cancelar" (`data-janela="fechar"`) perguntam antes de descartar, só se algum campo mudou.
 - **Edição da investigação:** "Cancelar" volta aos detalhes; o "x" fecha.
 - **Restauração:** o "x" aciona o primeiro botão da janela, que deve ser o de cancelar ou o único.
-- Os formulários de página inteira (devedor, processo, exequente e motivo) não são janelas e não avisam ao sair.
+- Os formulários de página inteira (devedor, processo, exequente e motivo) não são janelas e não avisam ao sair. A comparação do arquivo de conferência avisa, se alguma marcação mudou (`definirPerguntaAoSair`, em `navigation.js`).
 
 **Busca global** (a partir de três caracteres): razão social e nome fantasia (qualquer trecho), número de processo e de incidente (pelo início) e CDA. Não procura CNPJ, corresponsável nem Investigação Fiscal.
 - **CDA** (`procurarPorCda`, em `main.js`): qualquer trecho, a partir de quatro dígitos; com três, só o número inteiro. Mostra até dez processos, com a CDA encontrada e o aviso de quantos faltam. O processo achado também pelo próprio número aparece uma só vez, sem a indicação da CDA.
@@ -255,7 +263,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `state.js` | Memória compartilhada: listas carregadas, perfil e escutas |
 | `utils.js` | Formatação, máscaras, datas (`getSafeDate`), textos (`escaparTexto`) e prazos |
 | `ui.js` | Janelas (`exibirJanela`), avisos (`showToast`), menu lateral e tela de carregamento |
-| `navigation.js` | Troca de páginas (`navigateTo`) e desligamento das escutas |
+| `navigation.js` | Troca de páginas (`navigateTo`), pergunta antes de sair e desligamento das escutas |
 | `main.js` | Abertura do app, escutas gerais e busca global |
 | `auth.js` | Login e redefinição de senha |
 | `dashboard.js` | Página inicial |
@@ -267,6 +275,9 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `relatorios.js` | Relatórios e PDFs |
 | `configuracoes.js` | Exequentes, motivos, incidentes, backup e restauração |
 | `conferenciaPje.js` | Exportações para a conferência com o PJe: CSV de todos os devedores e arquivo de conferência de um devedor |
+| `cdas.js` | Reconhecimento e comparação de CDAs e conferência do dígito |
+| `comparacaoConferencia.js` | Confere o arquivo preenchido e o compara com o banco. Só lê |
+| `importacaoConferencia.js` | Tela da comparação: filtros, marcação, resumo e CSV |
 | `exclusoes.js` | Exclusão de um registro com tudo o que está ligado a ele |
 | `sobras.js` | Limpeza dos registros sem dono, deixados por exclusões antigas |
 | `investigacaoFiscal.js` | Investigação Fiscal |
@@ -342,6 +353,8 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Conferência do projeto conectado antes de cada lote (`teste/dadosFicticios.js`) | Impede que a recriação dos dados fictícios apague outro banco |
 | Remoção só do service worker e das cópias do SASIF (`teste/ambienteTeste.js`) | Outro app do usuário pode usar o mesmo endereço local |
 | Conferência de cada arquivo com o servidor e cópia fora da memória da aba (`CONFERIR_NO_SERVIDOR` e `semCopiaNaMemoria`, em `service-worker.js`) | O navegador reaproveita os arquivos por alguns minutos. Logo depois de uma publicação, misturava novos e antigos, e o app não abria (ocorreu em 30/12/2026). As duas são necessárias |
+| `podeSairDaPagina` também ao abrir a página do devedor (`devedores.js`) | Pela busca, ela não passa por `navigateTo`; sem isso, as marcações da comparação seriam perdidas sem aviso |
+| Apóstrofo no início do texto que pareça fórmula, no CSV da comparação (`semFormula`) | O Excel trataria o texto como fórmula, e não como texto |
 | Marca invisível no início do CSV | Faz o Excel exibir os acentos |
 
 ## 11. Regras reunidas em um só lugar
@@ -352,9 +365,9 @@ Usar sempre estas funções, sem repetir a regra em outra tela. Não há, hoje, 
 |---|---|---|
 | Prazos de análise | `PRAZOS_DE_ANALISE` (`utils.js`) | Cálculo, texto de ajuda e formulário do devedor |
 | Ordem dos processos | `ordenarProcessos` (`utils.js`) | Tela do devedor, exportações e conferência com o PJe |
-| Soma das dívidas | `somarDividas` (`utils.js`) | Página do devedor e painel dos Grandes Devedores |
-| Data do cálculo do valor vigente | `buscarDataDoCalculo` (`regrasProcessos.js`) | Página do processo e arquivo de conferência |
-| Validações, status, motivo, CDAs e atualização do valor do processo | `regrasProcessos.js` | Formulário, promoção, desapensamento e botão "Atualizar" |
+| Soma das dívidas | `somarDividas` (`utils.js`) | Página do devedor, painel dos Grandes Devedores e comparação do arquivo de conferência |
+| Data do cálculo do valor vigente | `buscarDataDoCalculo` (`regrasProcessos.js`) | Página do processo, arquivo de conferência e a sua comparação |
+| Validações, status, motivo, CDAs e atualização do valor do processo | `regrasProcessos.js` | Formulário, promoção, desapensamento, botão "Atualizar" e comparação do arquivo de conferência |
 | Prazo da investigação | `getPrazoStatus` (`utils.js`) | Investigação Fiscal e Dashboard |
 | Tabela de encaminhamentos | `montarTabelaDeEncaminhamentos` (`demandasEstruturais.js`) | Abas Encaminhamentos e Eixos |
 
@@ -383,6 +396,7 @@ Projeto próprio no Firebase (`sasif-teste`), só com dados fictícios e três c
 - **No VS Code:** Live Server na porta **5510** (`.vscode/settings.json`).
 - **Faixa laranja "AMBIENTE DE TESTE"** em todas as telas, com o nome do projeto conectado. No endereço publicado, ela não existe.
 - **Recriar Dados Fictícios** (Configurações → Gerenciamento de Dados, só administrador): apaga tudo, menos `usuarios`, e grava o conjunto padrão, com datas relativas ao dia da recriação e tarefas para cada conta.
+- **Gerar Arquivo Preenchido Fictício** (Conferência com o PJe, só administrador; `teste/arquivoFicticio.js`): gera arquivos com situações variadas, com 200 processos ou com erros. Depende dos devedores "Conferência Modelo Ltda." e "Volume Fictício S.A." do conjunto padrão.
 - **Anexos simulados:** nenhum arquivo é enviado nem guardado; o link abre uma página de aviso. Arquivo com "erro" no nome simula falha de envio; com "preso", falha de exclusão; e com "sumido", arquivo que já não existe. O envio verdadeiro e as regras do Storage **não** são testados aqui. O simulador imita só as funções do Storage que o app usa; se outra for usada, incluí-la em `teste/storageSimulado.js`.
 - **Service worker:** não é registrado; se houver um do SASIF no endereço local, é removido com as cópias.
 - **É proibido restaurar um backup real neste ambiente.** As regras do Firestore são as mesmas do projeto real, salvo o identificador do administrador.

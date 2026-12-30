@@ -1,11 +1,13 @@
 // ==================================================================
 // Módulo: conferenciaPje.js
-// Responsabilidade: Conferência dos processos com o PJe. Por enquanto, só as
-// exportações: a planilha com todos os devedores e o arquivo de conferência de
-// um devedor. Nada é gravado no banco.
+// Responsabilidade: Conferência dos processos com o PJe: a página e as
+// exportações (a planilha com todos os devedores e o arquivo de conferência de um
+// devedor). Nada é gravado no banco. O arquivo preenchido é aberto por
+// importacaoConferencia.js.
 // ==================================================================
 
 import { db } from "./firebase.js";
+import { EM_PRODUCAO } from "./ambiente.js";
 import {
   contentArea,
   pageTitle,
@@ -22,6 +24,7 @@ import {
   lerDoServidor,
 } from "./configuracoes.js";
 import { ordenarProcessosParaExportacao } from "./devedores.js";
+import { escolherArquivoDeConferencia } from "./importacaoConferencia.js";
 import { buscarDataDoCalculo } from "./regrasProcessos.js";
 import * as state from "./state.js";
 import {
@@ -50,6 +53,8 @@ const COLUNAS = [
 export function renderConferenciaPjePage() {
   pageTitle.textContent = "Conferência com o PJe";
   document.title = "SASIF | Conferência com o PJe";
+  const ehAdministrador =
+    state.currentUserProfile?.perfil === "administrador";
   contentArea.innerHTML = `
     <div class="dashboard-actions">
       <button id="back-to-config-btn" class="btn-secondary">← Voltar para Configurações</button>
@@ -63,6 +68,14 @@ export function renderConferenciaPjePage() {
         <h3>Exportar Arquivo de Conferência</h3>
         <p>Gera um arquivo com a situação de todos os processos de um devedor, inclusive as CDAs. Nenhum dado é alterado.</p>
       </div>
+      ${
+        ehAdministrador
+          ? `<div class="setting-card" id="importar-arquivo-conferencia">
+        <h3>Abrir Arquivo Preenchido</h3>
+        <p>Compara com o SASIF um arquivo de conferência já preenchido. Por enquanto, só mostra o que mudaria: nada é gravado.</p>
+      </div>`
+          : ""
+      }
     </div>`;
 
   document
@@ -74,10 +87,24 @@ export function renderConferenciaPjePage() {
   document
     .getElementById("exportar-arquivo-conferencia")
     .addEventListener("click", renderEscolhaDoDevedorModal);
+  document
+    .getElementById("importar-arquivo-conferencia")
+    ?.addEventListener("click", escolherArquivoDeConferencia);
+
+  // Só no ambiente de teste: cartão "Gerar Arquivo de Importação Fictício".
+  if (!EM_PRODUCAO && ehAdministrador) {
+    import("../teste/arquivoFicticio.js")
+      .then(({ adicionarCartaoArquivoFicticio }) =>
+        adicionarCartaoArquivoFicticio(montarArquivoDeConferencia)
+      )
+      .catch((error) =>
+        console.error("Falha ao carregar o gerador de arquivo fictício:", error)
+      );
+  }
 }
 
 /** Lê do servidor: sem internet, dá erro, em vez de gerar arquivo incompleto. */
-async function lerItens(consulta) {
+export async function lerItens(consulta) {
   const { docs } = await lerDoServidor(consulta);
   return docs.map((doc) => ({ ...doc.data(), id: doc.id }));
 }
@@ -96,7 +123,12 @@ async function exportarParaConferencia() {
     }
 
     const linhas = montarLinhas(devedores, processos, exequentes, motivos);
-    baixarCsv([COLUNAS, ...linhas]);
+    baixarCsv(
+      [COLUNAS, ...linhas],
+      `SASIF-Conferencia_PJe-${new Date()
+        .toLocaleDateString("pt-BR")
+        .replace(/\//g, "-")}.csv`
+    );
     showToast(
       `Arquivo gerado com ${processos.length} processo(s) de ${devedores.length} devedor(es).`,
       "success"
@@ -233,7 +265,7 @@ function montarLinha(proc, devedor, contexto) {
   ];
 }
 
-function baixarCsv(linhas) {
+export function baixarCsv(linhas, nomeDoArquivo) {
   const csv = linhas
     .map((linha) =>
       linha
@@ -248,9 +280,7 @@ function baixarCsv(linhas) {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = `SASIF-Conferencia_PJe-${new Date()
-    .toLocaleDateString("pt-BR")
-    .replace(/\//g, "-")}.csv`;
+  a.download = nomeDoArquivo;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -261,7 +291,7 @@ function baixarCsv(linhas) {
 // ARQUIVO DE CONFERÊNCIA DE UM DEVEDOR
 // ==================================================================
 
-const VERSAO_DO_ARQUIVO = 1;
+export const VERSAO_DO_ARQUIVO = 1;
 
 /** Pergunta de qual devedor será o arquivo. */
 function renderEscolhaDoDevedorModal() {
@@ -298,66 +328,76 @@ function renderEscolhaDoDevedorModal() {
     });
 }
 
+/** Monta o conteúdo do arquivo, com a situação de todos os processos do devedor. */
+async function montarArquivoDeConferencia(devedorId) {
+  const processosRef = db.collection("processos");
+  const [devedores, exequentes, motivos, doDevedor] = await Promise.all([
+    lerItens(db.collection("grandes_devedores")),
+    lerItens(db.collection("exequentes")),
+    lerItens(db.collection("motivos_suspensao")),
+    lerItens(processosRef.where("devedorId", "==", devedorId)),
+  ]);
+  const devedor = devedores.find((d) => d.id === devedorId);
+  if (!devedor) throw new Error("O devedor não está mais cadastrado.");
+
+  // Números iguais em outros devedores, para o aviso de número repetido.
+  const numeros = [
+    ...new Set(doDevedor.map((p) => p.numeroProcesso).filter(Boolean)),
+  ];
+  const comMesmoNumero = await emBlocos(numeros, 10, async (bloco) =>
+    lerItens(processosRef.where("numeroProcesso", "in", bloco))
+  );
+  const processos = [
+    ...doDevedor,
+    ...comMesmoNumero.flat().filter((p) => p.devedorId !== devedorId),
+  ];
+  const contexto = montarContexto(devedores, processos, motivos);
+
+  const ordenados = ordenarProcessosParaExportacao(doDevedor, exequentes);
+  const situacao = (
+    await emBlocos(ordenados, 50, (bloco) =>
+      Promise.all(
+        bloco.map((proc) =>
+          montarSituacao(proc, devedor, contexto, exequentes)
+        )
+      )
+    )
+  ).flat();
+
+  const nomes = (lista, campo) =>
+    lista
+      .map((item) => item[campo])
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b));
+  return {
+    arquivo: {
+      sistema: "SASIF",
+      tipo: "conferencia",
+      versao: VERSAO_DO_ARQUIVO,
+      projeto: db.app.options.projectId,
+      geradoEm: new Date().toISOString(),
+    },
+    devedor: {
+      cnpj: devedor.cnpj,
+      razaoSocial: devedor.razaoSocial,
+      // Só para leitura: a alteração é manual.
+      observacoes: devedor.observacoes || "",
+    },
+    opcoes: {
+      exequentes: nomes(exequentes, "nome"),
+      motivos: nomes(motivos, "descricao"),
+    },
+    situacao,
+    alteracoes: [],
+    novos: [],
+  };
+}
+
 async function exportarArquivoDeConferencia(devedorId) {
   showLoadingOverlay("Gerando o arquivo...");
   try {
-    const processosRef = db.collection("processos");
-    const [devedores, exequentes, motivos, doDevedor] = await Promise.all([
-      lerItens(db.collection("grandes_devedores")),
-      lerItens(db.collection("exequentes")),
-      lerItens(db.collection("motivos_suspensao")),
-      lerItens(processosRef.where("devedorId", "==", devedorId)),
-    ]);
-    const devedor = devedores.find((d) => d.id === devedorId);
-    if (!devedor) throw new Error("O devedor não está mais cadastrado.");
-
-    // Números iguais em outros devedores, para o aviso de número repetido.
-    const numeros = [
-      ...new Set(doDevedor.map((p) => p.numeroProcesso).filter(Boolean)),
-    ];
-    const comMesmoNumero = await emBlocos(numeros, 10, async (bloco) =>
-      lerItens(processosRef.where("numeroProcesso", "in", bloco))
-    );
-    const processos = [
-      ...doDevedor,
-      ...comMesmoNumero.flat().filter((p) => p.devedorId !== devedorId),
-    ];
-    const contexto = montarContexto(devedores, processos, motivos);
-
-    const ordenados = ordenarProcessosParaExportacao(doDevedor, exequentes);
-    const situacao = (
-      await emBlocos(ordenados, 50, (bloco) =>
-        Promise.all(
-          bloco.map((proc) =>
-            montarSituacao(proc, devedor, contexto, exequentes)
-          )
-        )
-      )
-    ).flat();
-
-    const nomes = (lista, campo) =>
-      lista
-        .map((item) => item[campo])
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b));
-    const conteudo = {
-      arquivo: {
-        sistema: "SASIF",
-        tipo: "conferencia",
-        versao: VERSAO_DO_ARQUIVO,
-        projeto: db.app.options.projectId,
-        geradoEm: new Date().toISOString(),
-      },
-      devedor: { cnpj: devedor.cnpj, razaoSocial: devedor.razaoSocial },
-      opcoes: {
-        exequentes: nomes(exequentes, "nome"),
-        motivos: nomes(motivos, "descricao"),
-      },
-      situacao,
-      alteracoes: [],
-      novos: [],
-    };
-    const nome = simplificarTexto(devedor.razaoSocial)
+    const conteudo = await montarArquivoDeConferencia(devedorId);
+    const nome = simplificarTexto(conteudo.devedor.razaoSocial)
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 60);
@@ -365,7 +405,7 @@ async function exportarArquivoDeConferencia(devedorId) {
       JSON.stringify(conteudo, null, 2),
       `conferencia-sasif-${nome}-${carimboDeHora()}.json`
     );
-    showToast(`Arquivo gerado com ${situacao.length} processo(s).`, "success");
+    showToast(`Arquivo gerado com ${conteudo.situacao.length} processo(s).`, "success");
   } catch (error) {
     console.error("Erro ao gerar o arquivo de conferência:", error);
     showToast(
@@ -378,7 +418,7 @@ async function exportarArquivoDeConferencia(devedorId) {
 }
 
 /** Executa a ação em um bloco da lista por vez e reúne os resultados. */
-async function emBlocos(lista, tamanho, acao) {
+export async function emBlocos(lista, tamanho, acao) {
   const resultados = [];
   for (let i = 0; i < lista.length; i += tamanho)
     resultados.push(await acao(lista.slice(i, i + tamanho)));
@@ -416,7 +456,7 @@ async function montarSituacao(proc, devedor, contexto, exequentes) {
 }
 
 /** AAAA-MM-DD no horário local; toISOString poderia trocar o dia. */
-function formatarDataLocal(data) {
+export function formatarDataLocal(data) {
   const p = (n) => String(n).padStart(2, "0");
   return `${data.getFullYear()}-${p(data.getMonth() + 1)}-${p(data.getDate())}`;
 }
