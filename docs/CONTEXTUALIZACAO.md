@@ -129,7 +129,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
   - **"Já está assim"** é conferido antes da divergência, para que se possa reabrir o mesmo arquivo depois de parte das correções.
   - **Apenso que depende de piloto do mesmo arquivo:** fica bloqueado enquanto o piloto estiver desmarcado.
   - **Total antes e depois:** usa `somarDividas`, como a página do devedor.
-- **Gravação dos itens marcados** (`gravacaoConferencia.js`), nesta ordem, que não deve mudar: backup automático; confirmação do usuário de que foi salvo; gravação; comparação final, lida do servidor; e relatório em CSV, baixado sozinho, mesmo se a gravação for interrompida. Sem backup, nada é gravado. Ele não altera a data do último backup.
+- **Gravação dos itens marcados** (`gravacaoConferencia.js`), nesta ordem, que não deve mudar: backup automático; confirmação do usuário de que foi salvo; gravação; comparação final, lida do servidor; e relatório em CSV, baixado sozinho, mesmo se a gravação for interrompida. O backup é feito de novo a cada gravação, inclusive ao reabrir o mesmo arquivo; sem ele, nada é gravado. Não muda a data do último backup.
   - **Uma transação por processo,** só com os campos aprovados e os que dependem deles, na ordem pilotos, demais e apensos. O valor segue a regra do botão "Atualizar", com registro no histórico, inclusive no processo novo.
   - **Processo novo:** o identificador interno é o número. Se já existir, a gravação é recusada.
   - **Mudança depois de aberto o arquivo:** se atingir o campo a gravar ou outro de que ele dependa (`CAMPOS_CONFERIDOS`), o processo não é gravado. A referência é o que estava na tela, e não a situação exportada.
@@ -299,7 +299,7 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 ## 8. Backup e restauração (`configuracoes.js`)
 
 - **Backup:** gera `backup-sasif-AAAA-MM-DD.json` com todas as coleções de `COLLECTIONS_SCHEMA` e, em `_info`, a data, o banco de origem e as quantidades. Sem internet, dá erro. **Não inclui** os arquivos anexos (só os endereços), as contas nem as regras do Firebase.
-- **Data do último backup:** gravada em `controle/ultimoBackup` e exibida no menu lateral só para o administrador. Fica fora do backup e da restauração, para que restaurar um arquivo antigo não mostre a data errada. O backup automático da restauração não a altera.
+- **Data do último backup:** gravada em `controle/ultimoBackup` e exibida no menu lateral só para o administrador. Fica fora do backup e da restauração, para que restaurar um arquivo antigo não mostre a data errada. Os backups automáticos, da restauração e da gravação do arquivo de conferência, não a alteram.
 - **Aviso de backup antigo:** no topo do Dashboard, só para o administrador, quando o último backup tem mais de 7 (sete) dias ou não há registro dele. O limite fica só em `getAvisoDeBackup` (`utils.js`), usada também na cor da data no menu. Se a data não puder ser lida, não há aviso, para não dar alarme falso.
 - **Restauração:** substitui o conteúdo do banco pelo do arquivo, nesta ordem, que não deve mudar: conferir o arquivo; mostrar o resumo; gerar um backup automático do estado atual; gravar; conferir; apagar o que não consta do arquivo; conferir de novo. Se falhar, basta repetir com o mesmo arquivo ou restaurar o backup automático.
 - **O que a restauração mantém:** os perfis de acesso (`usuarios`), as coleções ausentes do arquivo e o histórico de valores que ele não informar.
