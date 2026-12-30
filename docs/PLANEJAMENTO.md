@@ -23,8 +23,7 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 **Fase 2: gravação em lote a partir de um arquivo de conferência**
 
-São três entregas, cada uma no seu branch e com aprovação própria. A **Entrega 1** (exportação do arquivo de conferência) foi concluída em 30/12/2026 (seção 3.7 da contextualização). Faltam:
-- **Entrega 2: separação das regras do processo** num módulo próprio (`regrasProcessos.js`), para que formulário e lote usem as mesmas. `executarTransacao` vai para um módulo comum. Sem mudança na tela nem no que os formulários gravam. Em teste.
+São três entregas, cada uma no seu branch e com aprovação própria. As **Entregas 1** (exportação do arquivo de conferência) e **2** (separação das regras do processo em `regrasProcessos.js` e de `executarTransacao` em `transacao.js`) foram concluídas em 30/12/2026. Falta:
 - **Entrega 3: importação.** Tela de aprovação, gravação e relatório. **Antes de programar,** apresentar proposta detalhada, inclusive de como tratar as consultas feitas fora da transação (número repetido e apensos vinculados): no mínimo, consultar o servidor logo antes de cada gravação e conferir de novo ao final, com aviso no relatório.
 
 **Decidido, para a Entrega 3:**

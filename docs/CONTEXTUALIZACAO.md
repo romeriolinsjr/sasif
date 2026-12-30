@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 30/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo, ícone de exportação dos Relatórios, unificação das regras repetidas, exibição da data do cálculo, edição dos encaminhamentos na aba Eixos, busca de CDAs ligadas por "e", painel dos Grandes Devedores, retirada do Modo de Teste da restauração, painel atualizado em tempo real, busca por trecho da CDA e arquivo de conferência de um devedor).*
+*Atualizada em 30/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo, ícone de exportação dos Relatórios, unificação das regras repetidas, exibição da data do cálculo, edição dos encaminhamentos na aba Eixos, busca de CDAs ligadas por "e", painel dos Grandes Devedores, retirada do Modo de Teste da restauração, painel atualizado em tempo real, busca por trecho da CDA, arquivo de conferência de um devedor e separação das regras do processo).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -33,7 +33,7 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 
 ## 3. Regras de negócio
 
-### 3.1 Processos (`processos.js`)
+### 3.1 Processos (`processos.js` e `regrasProcessos.js`)
 - Número com 20 dígitos e exequente são obrigatórios. Número repetido é recusado no cadastro, mas não na edição.
 - Apenso exige um piloto do **mesmo devedor e do mesmo exequente**, conferido no banco ao salvar. O app não confere a fase nem a classe, que ficam a critério do usuário.
 - **Piloto suspenso ou extinto:** ao salvar um vínculo novo pelo formulário, o app informa a situação e pergunta se deve continuar, sem impedir. Não pergunta ao editar um apenso que já está no grupo.
@@ -53,7 +53,7 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 
 ### 3.2 Valor da dívida
 - O valor vigente fica em `valorAtual` (`valor` e `data` do cálculo). As atualizações ficam em `historicoValores`.
-- **Data do cálculo:** só a informada no botão "Atualizar", que é gravada à meia-noite em ponto. No cadastro, na edição e na antiga importação, a data gravada é o momento da gravação. Para distinguir, usar sempre `getDataDoCalculoInformada` (`utils.js`). Para obter a data do valor vigente, inclusive a recuperada do histórico, usar `buscarDataDoCalculo` (`processos.js`), que serve à página do processo e ao arquivo de conferência.
+- **Data do cálculo:** só a informada no botão "Atualizar", que é gravada à meia-noite em ponto. No cadastro, na edição e na antiga importação, a data gravada é o momento da gravação. Para distinguir, usar sempre `getDataDoCalculoInformada` (`utils.js`). Para obter a data do valor vigente, inclusive a recuperada do histórico, usar `buscarDataDoCalculo` (`regrasProcessos.js`), que serve à página do processo e ao arquivo de conferência.
 - **Exibição, na página do processo:** "cálculo de" ou "registrado em (...), sem data do cálculo". As edições anteriores a 22/12/2026 trocavam a data do cálculo pela da edição. Por isso, o app procura a data certa no histórico, pelo mesmo valor, sem alterar o banco; se esse valor também foi registrado por edição, vale "registrado em".
 - **Botão "Atualizar":** o usuário informa o valor e a data do cálculo. **Edição do processo:** se o valor mudar, grava a data do dia e registra no histórico; se não mudar, não toca no valor nem na data.
 - `valorDivida` é o **formato antigo**: o app lê, mas não grava mais. Para obter o valor, usar sempre `getValorDaDivida` (`utils.js`).
@@ -261,6 +261,8 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `dashboard.js` | Página inicial |
 | `devedores.js` | Grandes devedores e exportações |
 | `processos.js` | Processos e acessórios (o módulo mais complexo) |
+| `regrasProcessos.js` | Regras e consultas para gravar um processo. Não lê a tela nem grava: quem chama mostra as mensagens e grava |
+| `transacao.js` | Gravação que lê o banco antes (`executarTransacao`), com limite de espera, e a classe `Aviso` |
 | `tarefas.js` | Tarefas do Mês |
 | `relatorios.js` | Relatórios e PDFs |
 | `configuracoes.js` | Exequentes, motivos, incidentes, backup e restauração |
@@ -304,12 +306,13 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Conversão para a hora local ao editar audiência (`renderAudienciaFormModal`) | `toISOString` sozinho dá a hora universal, e cada edição somava 3 horas ao horário |
 | `escaparTexto` em todo texto do banco ou de planilha exibido na tela, inclusive números e identificadores (`utils.js`) | Sem ela, o texto pode aparecer cortado ou alterado, e, nos formulários, salvar grava o texto incompleto. Usar em todo campo novo, uma única vez, só ao montar a tela, nunca ao gravar nem no CSV e no PDF |
 | `hrefDoAnexo` nos links dos anexos (`utils.js`) | Só aceita endereços da internet. Usar em todo link cujo endereço venha do banco |
-| Leitura do processo no servidor antes de promover, desapensar, apensar ou salvar audiência (`buscarProcesso`, em `processos.js`) | O processo pode ser aberto por qualquer caminho e alterado por outra pessoa. Uma lista em memória já causou falhas e pilotos de outro devedor |
-| Conferência do tipo e do devedor ao buscar os apensos de um piloto (`buscarApensosDoPiloto`, em `processos.js`) | Há autônomos que guardam um vínculo antigo em `processoPilotoId`, gravado pela antiga importação em lote; sem ela, seriam excluídos com o piloto |
+| Leitura do processo no servidor antes de promover, desapensar, apensar ou salvar audiência (`buscarProcesso`, em `regrasProcessos.js`) | O processo pode ser aberto por qualquer caminho e alterado por outra pessoa. Uma lista em memória já causou falhas e pilotos de outro devedor |
+| Conferência do tipo e do devedor ao buscar os apensos de um piloto (`buscarApensosDoPiloto`, em `regrasProcessos.js`) | Há autônomos que guardam um vínculo antigo em `processoPilotoId`, gravado pela antiga importação em lote; sem ela, seriam excluídos com o piloto |
 | Exclusão do registro principal por último e consultas no servidor (`exclusoes.js`) | Na ordem inversa, uma falha deixaria sobras que nenhuma tela mostra |
 | Leitura dos vinculados antes dos donos e nova conferência antes de apagar (`sobras.js`) | Na ordem inversa, o acessório de um processo cadastrado durante a leitura pareceria sem dono e seria apagado |
 | Conferência do caminho `processos/` no histórico de valores (`sobras.js`) | A consulta alcança também cópias do antigo Modo de Teste (`processos_TESTE`), se houver |
 | Leitura da demanda no banco ao gravar (`alterarDemanda`, em `demandasEstruturais.js`) | Tudo fica num só documento, com listas. Regravar a lista da memória apagaria o que outra pessoa incluiu, e, sem internet, a gravação ficaria pendente e faria isso depois |
+| Classe `Aviso` definida só em `transacao.js` | As telas reconhecem por ela (`instanceof Aviso`) a mensagem que deve ser mostrada. Com uma segunda classe, apareceria a mensagem genérica |
 | Identificador do item novo criado ao abrir a janela (`prepararJanela`) | Se fosse criado ao salvar, tentar de novo depois de uma falha duplicaria o item |
 | Anexo novo do evento mantido quando o banco não responde (`handleSaveEvento`) | O evento pode ter sido gravado; apagar o arquivo deixaria um link sem arquivo |
 | Demanda nova gravada sem ler antes o documento com `transacao.get` (`criarDemanda`) | O Firebase 9.6.1 recusaria a gravação se o devedor já teve uma demanda, depois excluída |
@@ -349,7 +352,8 @@ Usar sempre estas funções, sem repetir a regra em outra tela. Não há, hoje, 
 | Prazos de análise | `PRAZOS_DE_ANALISE` (`utils.js`) | Cálculo, texto de ajuda e formulário do devedor |
 | Ordem dos processos | `ordenarProcessos` (`utils.js`) | Tela do devedor, exportações e conferência com o PJe |
 | Soma das dívidas | `somarDividas` (`utils.js`) | Página do devedor e painel dos Grandes Devedores |
-| Data do cálculo do valor vigente | `buscarDataDoCalculo` (`processos.js`) | Página do processo e arquivo de conferência |
+| Data do cálculo do valor vigente | `buscarDataDoCalculo` (`regrasProcessos.js`) | Página do processo e arquivo de conferência |
+| Validações, status, motivo, CDAs e atualização do valor do processo | `regrasProcessos.js` | Formulário, promoção, desapensamento e botão "Atualizar" |
 | Prazo da investigação | `getPrazoStatus` (`utils.js`) | Investigação Fiscal e Dashboard |
 | Tabela de encaminhamentos | `montarTabelaDeEncaminhamentos` (`demandasEstruturais.js`) | Abas Encaminhamentos e Eixos |
 
@@ -364,7 +368,7 @@ Usar sempre estas funções, sem repetir a regra em outra tela. Não há, hoje, 
 - **Ator excluído é marcado, e não apagado (23/12/2026):** impedir a exclusão não atenderia à saída por decisão judicial, e apagar o ator tiraria o nome dos encaminhamentos antigos.
 - **Importação em lote retirada, e não adaptada (23/12/2026):** o objetivo passou a ser saber o que mudou no PJe, com aprovação do usuário antes de gravar. O código antigo está no histórico do GitHub.
 - **Backup programado do Google descartado (26/12/2026):** é cobrado à parte, e o usuário não quer custo adicional. Pela mesma razão, a recuperação de arquivos apagados do Storage foi desativada: o anexo excluído não pode ser recuperado. Não propor de novo recursos pagos sem informar o custo.
-- **Gravação em lote da conferência com o PJe (fase 2 do P24) reaberta (30/12/2026):** foi encerrada em 26/12/2026, porque repetiria as regras dos formulários em outro lugar. Foi reaberta porque registrar as correções uma a uma é a parte mais lenta, e as regras serão separadas antes, para uso comum. Até lá, as correções aprovadas são registradas pelos formulários. Regras mantidas na conferência: nada é gravado sem aprovação; apenso com status Baixado não é divergência, salvo extinção; processo não encontrado no PJe só é listado, nunca excluído nem alterado por esse motivo; arquivos com dados reais nunca entram no repositório.
+- **Gravação em lote da conferência com o PJe (fase 2 do P24) reaberta (30/12/2026):** foi encerrada em 26/12/2026, porque repetiria as regras dos formulários em outro lugar. Foi reaberta porque registrar as correções uma a uma é a parte mais lenta, e as regras foram antes separadas em `regrasProcessos.js`, para uso comum. Até lá, as correções aprovadas são registradas pelos formulários. Regras mantidas na conferência: nada é gravado sem aprovação; apenso com status Baixado não é divergência, salvo extinção; processo não encontrado no PJe só é listado, nunca excluído nem alterado por esse motivo; arquivos com dados reais nunca entram no repositório.
 - **Arquivos do Storage sem registro no banco (26/12/2026):** as exclusões anteriores a 23/12/2026 podem ter deixado alguns. O usuário decidiu não os procurar: não atrapalham o uso, e um programa para apagá-los não poderia ser testado antes nos dados fictícios. Se for preciso, conferir à mão, no console do Firebase: é sobra a pasta de `anexos/` ou `demandas/` cujo nome não aparece num backup novo.
 - **Modo de Teste da restauração retirado (28/12/2026):** gravava o backup em coleções com o sufixo `_TESTE`, no banco em uso, que nenhuma tela mostrava. A conferência do arquivo, o resumo e o backup automático já protegem a restauração. O card "Limpar Dados de Teste", que apagava essas cópias, saiu junto, depois de usado no banco real.
 - **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
