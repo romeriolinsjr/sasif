@@ -28,6 +28,25 @@ import {
 // Importa todas as variáveis de listener e suas funções 'setter' do módulo de estado
 import * as state from "./state.js";
 
+/** Pergunta da página aberta antes de sair dela, se houver. */
+let perguntarAoSair = null;
+
+/**
+ * Define a pergunta feita antes de trocar de página. Vale só para a próxima
+ * troca: quem a definir deve responder true quando não há o que perder.
+ * @param {(() => boolean)|null} pergunta - Retorna false para ficar na página.
+ */
+export function definirPerguntaAoSair(pergunta) {
+  perguntarAoSair = pergunta;
+}
+
+/** Se a página aberta pode ser trocada. */
+export function podeSairDaPagina() {
+  if (perguntarAoSair && !perguntarAoSair()) return false;
+  perguntarAoSair = null;
+  return true;
+}
+
 /**
  * Desliga todos os listeners ativos do Firebase para evitar sobrecarga e vazamento de memória
  * ao trocar de página.
@@ -80,6 +99,8 @@ export function unsubscribeAllListeners() {
  * @param {object} params Parâmetros adicionais para a página (ex: { id: 'processo123' }).
  */
 export function navigateTo(page, params = {}) {
+  if (!podeSairDaPagina()) return;
+
   // Passo 1: Limpa todos os listeners da página anterior.
   unsubscribeAllListeners();
 

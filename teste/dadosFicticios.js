@@ -12,6 +12,8 @@ import {
   updateLoadingOverlay,
   hideLoadingOverlay,
 } from "../modules/ui.js";
+import { digitoNaoConfere, reconhecerCdas } from "../modules/cdas.js";
+import { getCdasNormalizadas } from "../modules/utils.js";
 import { urlDoAnexoSimulado } from "./storageSimulado.js";
 
 const PROJETO_DE_TESTE = "sasif-teste";
@@ -110,6 +112,16 @@ async function gravarEmLotes(db, itens, acao, adicionarAoLote) {
       .forEach((item) => adicionarAoLote(lote, item));
     await lote.commit();
   }
+}
+
+/** CDA inventada, no formato mais comum, com o dígito verificador certo. */
+export function montarCdaValida(sequencia, ano = 25) {
+  const base = `41 4 ${ano} ${String(sequencia).padStart(6, "0")}-`;
+  for (let digito = 0; digito < 100; digito++) {
+    const cda = base + String(digito).padStart(2, "0");
+    if (!digitoNaoConfere(reconhecerCdas(cda)[0])) return cda;
+  }
+  return base;
 }
 
 // ==================================================================
@@ -214,6 +226,17 @@ function montarDadosFicticios(uids) {
     nomeFantasia: "Hipotética",
     observacoes: "Tem demanda estrutural e piloto extinto.",
     dataUltimaAnalise: emDias(-60), // Vence hoje
+  });
+
+  // Os dois seguintes servem ao arquivo de conferência (arquivoFicticio.js)
+  devedor("dev-conferencia", 6, "Conferência Modelo Ltda.", 2, {
+    observacoes:
+      "Devedor fictício para comparar o arquivo de conferência.\nTem CDAs em todos os formatos.",
+    dataUltimaAnalise: emDias(-3),
+  });
+  devedor("dev-volume", 7, "Volume Fictício S.A.", 3, {
+    observacoes: "Duzentos processos, para testar listas longas.",
+    dataUltimaAnalise: emDias(-3),
   });
 
   // --- Processos ---
@@ -358,6 +381,67 @@ function montarDadosFicticios(uids) {
     "proc-42", "dev-construtora", "exeq-a", numero(42, 2013), "apenso", 85000,
     apensoDe("proc-41")
   );
+
+  // Conferência: um processo para cada situação do arquivo
+  const comCdas = (cdas, extras = {}) => ({
+    cdas,
+    cdasNormalizadas: getCdasNormalizadas(cdas),
+    ...extras,
+  });
+  const conferir = (n, tipo, valor, cdas, extras) =>
+    processo(
+      `proc-conf-${n}`, "dev-conferencia", "exeq-a", numero(100 + n, 2025), tipo,
+      valor, comCdas(cdas, extras)
+    );
+  conferir(1, "piloto", 500000, "41 4 25 000001-19");
+  conferir(2, "apenso", 40000, "41 6 25 000002-61", apensoDe("proc-conf-1"));
+  conferir(3, "piloto", 300000, "41 4 25 000003-80", {
+    status: "Suspenso",
+    motivoSuspensaoId: "motivo-parcelamento",
+  });
+  conferir(4, "apenso", 20000, "35.000.001-1", apensoDe("proc-conf-3"));
+  conferir(5, "autônomo", 100000, "FGRN202000001, CSRN202000001", {
+    valorAtual: { valor: 100000, data: emDias(-3, 10, 15) }, // Sem data do cálculo
+  });
+  conferir(6, "autônomo", 90000, "41 4 25 000001-01"); // Dígito inválido
+  // Todos os formatos, com separadores diferentes
+  conferir(
+    7, "autônomo", 80000,
+    "41 4 25 000001-19, 41.6.25.000002-61; 4142500000380 e 35.000.001-1\nFGRN202000001; CSRN202000001; 00001/2020; 0001/2020; 1.041.000001/20-01; 00001.000001/2020-01"
+  );
+  conferir(8, "autônomo", 70000, "41 4 25 000001-19 a conferir; ver fls. 30");
+  conferir(9, "autônomo", 60000, "00001/2020", { status: "Extinto" });
+  conferir(10, "autônomo", 0, "0001/2020");
+  conferir(11, "autônomo", 50000, '"41 4 25 000003-80'); // Aspa solta
+  conferir(12, "autônomo", 45000, "1.041.000001/20-01");
+  conferir(13, "autônomo", 44000, "00001.000001/2020-01");
+  conferir(14, "autônomo", 43000, "4142500000119");
+  conferir(15, "piloto", 42000, "41.4.25.000001-19");
+  conferir(16, "apenso", 41000, "35.000.001-1", apensoDe("proc-conf-15"));
+  conferir(17, "autônomo", 30000, "41 6 25 000002-61");
+  conferir(18, "autônomo", 25000, "41 4 25 000003-80");
+  conferir(19, "autônomo", 24000, "FGRN202000001");
+  // Sem proposta no arquivo e com dígito inválido
+  conferir(20, "autônomo", 23000, "41 4 25 000002-02");
+
+  // Volume: duzentos processos, em dez grupos de piloto e nove apensos
+  for (let i = 0; i < 200; i++) {
+    const noGrupo = i < 100;
+    const piloto = i - (i % 10);
+    const cdas = Array.from({ length: 1 + (i % 12) }, (_, k) =>
+      montarCdaValida(1000 + i * 20 + k)
+    ).join(", ");
+    processo(
+      `proc-vol-${i}`, "dev-volume", i % 20 < 10 ? "exeq-a" : "exeq-b",
+      numero(1000 + i, 2005 + (i % 20)),
+      !noGrupo ? "autônomo" : i === piloto ? "piloto" : "apenso",
+      10000 + i * 137.55,
+      comCdas(
+        cdas,
+        noGrupo && i !== piloto ? apensoDe(`proc-vol-${piloto}`) : {}
+      )
+    );
+  }
 
   // --- Acessórios do processo piloto ativo ---
   [

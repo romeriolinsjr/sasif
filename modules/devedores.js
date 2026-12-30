@@ -14,7 +14,11 @@ import {
   showLoadingOverlay,
   hideLoadingOverlay,
 } from "./ui.js";
-import { navigateTo, unsubscribeAllListeners } from "./navigation.js";
+import {
+  navigateTo,
+  podeSairDaPagina,
+  unsubscribeAllListeners,
+} from "./navigation.js";
 import {
   formatCNPJForDisplay,
   getAnaliseStatus,
@@ -341,6 +345,7 @@ function montarQuadrosDosProcessos(todos, devedores) {
  * @param {string} devedorId O ID do devedor.
  */
 export function showDevedorPage(devedorId) {
+  if (!podeSairDaPagina()) return;
   renderDevedorDetailPage(devedorId);
 }
 

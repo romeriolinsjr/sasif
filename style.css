@@ -2443,3 +2443,209 @@ tr.tarefa-verificacao {
 .painel-avisos p {
   margin: 4px 0;
 }
+
+/* --- CONFERÊNCIA COM O PJE: COMPARAÇÃO DO ARQUIVO --- */
+#conf-tela [hidden] {
+  display: none;
+}
+.conf-nota {
+  margin: 4px 0;
+  font-size: 14px;
+  color: #555;
+}
+.conf-observacoes {
+  margin-top: 12px;
+}
+.conf-observacoes summary,
+.conf-grupo > summary {
+  cursor: pointer;
+}
+.conf-alertas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.conf-alertas button {
+  padding: 6px 12px;
+  background-color: white;
+  border: 1px solid #ffa000;
+  border-radius: 16px;
+  font: inherit;
+  cursor: pointer;
+}
+.conf-alertas button:hover {
+  background-color: #ffecb3;
+}
+.conf-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 20px 0;
+}
+.conf-barra label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.conf-barra select,
+.conf-barra input {
+  padding: 9px 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 4px;
+  font: inherit;
+  background-color: white;
+}
+.conf-barra button,
+.conf-rodape button {
+  padding: 9px 14px;
+  font-size: 14px;
+}
+.conf-grupo {
+  margin-bottom: 20px;
+}
+.conf-grupo > summary {
+  padding: 10px 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--cor-primaria);
+}
+.conf-linha {
+  margin-bottom: 10px;
+  padding: 12px 16px;
+  background-color: white;
+  border-left: 4px solid #90a4ae;
+  border-radius: 4px;
+  box-shadow: var(--sombra);
+  /* As linhas fora da tela só são desenhadas quando aparecem */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+.conf-impedidos .conf-linha {
+  border-left-color: var(--cor-erro);
+}
+.conf-decisao .conf-linha {
+  border-left-color: #ffa000;
+}
+.conf-prontos .conf-linha {
+  border-left-color: var(--cor-sucesso);
+}
+.conf-processo span {
+  margin-left: 8px;
+  font-size: 13px;
+  color: #555;
+}
+.conf-item {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0 4px;
+  font-size: 14px;
+}
+.conf-item + .conf-item {
+  border-top: 1px solid var(--cor-borda);
+}
+.conf-item label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 500;
+}
+.conf-item input {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.conf-fora {
+  opacity: 0.45;
+}
+.conf-dados {
+  overflow-wrap: anywhere;
+}
+.conf-dados p,
+.conf-dados dl {
+  margin: 2px 0;
+}
+.conf-dados dl > div {
+  display: flex;
+  gap: 8px;
+}
+.conf-dados dt {
+  flex: 0 0 85px;
+  color: #555;
+}
+.conf-etiqueta {
+  display: inline-block;
+  margin: 0 6px 4px 0;
+  padding: 2px 8px;
+  background-color: #ffecb3;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.conf-impedimento,
+.conf-retirada {
+  font-weight: 500;
+  color: var(--cor-erro);
+}
+.conf-acrescentada {
+  color: var(--cor-sucesso);
+}
+.conf-aviso,
+.conf-alterada {
+  font-size: 14px;
+  color: #8a5000;
+}
+.conf-bloqueio {
+  font-style: italic;
+}
+.conf-fonte {
+  color: #555;
+}
+.conf-cdas {
+  list-style: none;
+}
+.conf-rodape {
+  position: sticky;
+  bottom: -24px; /* Encosta no fim da página, que tem margem interna */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+  background-color: white;
+  border-top: 1px solid var(--cor-borda);
+  box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.1);
+}
+.conf-rodape span {
+  margin-right: auto;
+  font-weight: 500;
+}
+.conf-resumo ul {
+  margin: 6px 0 12px 20px;
+}
+.conf-resumo p {
+  margin: 8px 0;
+}
+.conf-totais td:not(:first-child),
+.conf-totais th:not(:first-child) {
+  white-space: nowrap;
+  text-align: right;
+}
+.conf-totais tr:last-child td {
+  font-weight: 700;
+}
+.conf-recusa td:last-child {
+  width: 50%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .conf-item {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

@@ -121,7 +121,8 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 
 ### 3.7 Conferência com o PJe (`conferenciaPje.js`)
 - **Exportação única** (Configurações → Conferência com o PJe): CSV com os processos de todos os devedores, para comparar com o PJe fora do SASIF. Não grava nada; a correção é feita nas telas normais. A gravação em lote e a verificação periódica estão no P24.
-- **Arquivo de conferência** (mesma página): `.json` com a situação de todos os processos de **um** devedor, inclusive as CDAs, como estão no campo. Também não grava nada. Usa números e nomes, e não os identificadores internos; identifica o banco de origem e a versão do formato. As partes `alteracoes` e `novos` saem vazias, para a importação futura.
+- **Arquivo de conferência** (mesma página): `.json` com a situação de todos os processos de **um** devedor, inclusive as CDAs, como estão no campo. Também não grava nada. Usa números e nomes, e não os identificadores internos; identifica o banco de origem e a versão do formato. As partes `alteracoes` e `novos` saem vazias, para preenchimento fora do SASIF.
+- **Formato do arquivo de conferência:** campos, obrigatoriedade, valores aceitos e exemplos ficam em `docs/ARQUIVO_DE_CONFERENCIA.md`. Ao mudar o que a tela aceita ou o que a exportação grava, atualizar esse documento, de que depende quem preenche o arquivo.
 - **Data do cálculo no arquivo de conferência:** a informada ou a recuperada do histórico, com a origem. Se for desconhecida, vem `null`, nunca a do lançamento. Se a leitura do histórico falhar, o arquivo não é gerado.
 - As duas exportações estão disponíveis também ao perfil `usuario`.
 - Inclui baixados e extintos. No CSV, o devedor sem processos tem linha própria, para que se note se há processos dele no PJe.
