@@ -23,10 +23,9 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 **Fase 2: gravação em lote a partir de um arquivo de conferência**
 
-São três entregas, cada uma no seu branch e com aprovação própria:
-1. **Exportação do arquivo de conferência** de um devedor, função única da data do cálculo e `.gitignore`. Em teste.
-2. **Separação das regras do processo** num módulo próprio (`regrasProcessos.js`), para que formulário e lote usem as mesmas. `executarTransacao` vai para um módulo comum. Sem mudança na tela nem no que os formulários gravam.
-3. **Importação:** tela de aprovação, gravação e relatório. **Antes de programar,** apresentar proposta detalhada, inclusive de como tratar as consultas feitas fora da transação (número repetido e apensos vinculados): no mínimo, consultar o servidor logo antes de cada gravação e conferir de novo ao final, com aviso no relatório.
+São três entregas, cada uma no seu branch e com aprovação própria. A **Entrega 1** (exportação do arquivo de conferência) foi concluída em 30/12/2026 (seção 3.7 da contextualização). Faltam:
+- **Entrega 2: separação das regras do processo** num módulo próprio (`regrasProcessos.js`), para que formulário e lote usem as mesmas. `executarTransacao` vai para um módulo comum. Sem mudança na tela nem no que os formulários gravam.
+- **Entrega 3: importação.** Tela de aprovação, gravação e relatório. **Antes de programar,** apresentar proposta detalhada, inclusive de como tratar as consultas feitas fora da transação (número repetido e apensos vinculados): no mínimo, consultar o servidor logo antes de cada gravação e conferir de novo ao final, com aviso no relatório.
 
 **Decidido, para a Entrega 3:**
 - **Uso:** só o administrador importa. O backup automático vem depois da aprovação e antes da primeira gravação, com a confirmação de que foi salvo; se falhar, nada é gravado. Não altera a data do último backup.
