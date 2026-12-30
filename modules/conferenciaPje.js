@@ -22,7 +22,7 @@ import {
   lerDoServidor,
 } from "./configuracoes.js";
 import { ordenarProcessosParaExportacao } from "./devedores.js";
-import { buscarDataDoCalculo } from "./processos.js";
+import { buscarDataDoCalculo } from "./regrasProcessos.js";
 import * as state from "./state.js";
 import {
   escaparTexto,

@@ -23,16 +23,28 @@ import {
   maskDocument,
   formatDocumentForDisplay,
   getSafeDate,
-  getDataDoCalculoInformada,
   escaparTexto,
   getProblemaDeVinculo,
   ordenarProcessos,
   hrefDoAnexo,
   getValorDaDivida,
   somarDividas,
-  getCdasNormalizadas,
   getStatusDoIncidente,
 } from "./utils.js";
+import {
+  TIPO_EDICAO,
+  buscarApensosDoPiloto,
+  buscarDataDoCalculo,
+  buscarProcesso,
+  buscarProcessosPor,
+  getProblemaDoPiloto,
+  getProblemaDosDados,
+  getStatusAoApensar,
+  getStatusAoDesapensar,
+  montarAtualizacaoDeValor,
+  montarCamposDasCdas,
+  montarCamposDoStatus,
+} from "./regrasProcessos.js";
 
 // Ações dos incidentes e cadastro de motivo, do módulo de configurações
 import {
@@ -193,47 +205,6 @@ export function renderProcessosList(processos, incidentesDoDevedor = []) {
     .querySelector("tbody")
     .addEventListener("click", handleProcessoAction);
 }
-/**
- * Busca um processo no banco. Lê do servidor para decidir com a situação
- * atual, qualquer que seja o caminho de abertura da página.
- * @param {string} processoId - O ID do processo.
- * @returns {Promise<object|null>} O processo, ou null se não existir.
- */
-async function buscarProcesso(processoId) {
-  const doc = await db
-    .collection("processos")
-    .doc(processoId)
-    .get({ source: "server" });
-  return doc.exists ? { id: doc.id, ...doc.data() } : null;
-}
-
-/**
- * Busca no banco os processos em que o campo tem o valor informado.
- * @param {string} campo - O nome do campo.
- * @param {string} valor - O valor procurado.
- * @returns {Promise<object[]>} Os processos encontrados.
- */
-async function buscarProcessosPor(campo, valor) {
-  const snapshot = await db
-    .collection("processos")
-    .where(campo, "==", valor)
-    .get({ source: "server" });
-  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-}
-
-/**
- * Busca no banco os apensos de um piloto. Ignora os autônomos que guardam um
- * vínculo antigo e os processos de outro devedor.
- * @param {string} pilotoId - O ID do piloto.
- * @param {string} devedorId - O ID do devedor do piloto.
- * @returns {Promise<object[]>} Os apensos encontrados.
- */
-async function buscarApensosDoPiloto(pilotoId, devedorId) {
-  const vinculados = await buscarProcessosPor("processoPilotoId", pilotoId);
-  return vinculados.filter(
-    (p) => p.tipoProcesso === "apenso" && p.devedorId === devedorId
-  );
-}
 
 /**
  * Renderiza o formulário para criar ou editar um processo.
@@ -383,7 +354,7 @@ export async function renderProcessoForm(devedorId, processo = null) {
       statusAntesDaTroca = null;
     } else {
       if (viraApenso) {
-        if (novoStatus !== "Extinto") novoStatus = "Baixado";
+        novoStatus = getStatusAoApensar(novoStatus);
       } else if (eraApensoAoAbrir && !usuarioMudouStatus) {
         novoStatus = getStatusAoDesapensar(novoStatus);
       } else {
@@ -486,13 +457,6 @@ function renderNovoMotivoModal(motivoSelect) {
 }
 
 /**
- * Status do processo que deixa de ser apenso: volta a tramitar, salvo se extinto.
- */
-function getStatusAoDesapensar(statusAtual) {
-  return statusAtual === "Extinto" ? "Extinto" : "Ativo";
-}
-
-/**
  * Texto do status, com o motivo da suspensão, se houver.
  */
 function descreverStatus(processo) {
@@ -546,21 +510,15 @@ async function handleSaveProcesso(
   errorMessage.textContent = "";
 
   const numeroProcesso = numeroProcessoInput.replace(/\D/g, "");
-  if (!numeroProcesso || numeroProcesso.length !== 20 || !exequenteId) {
-    errorMessage.textContent =
-      "Número do Processo (válido) e Exequente são obrigatórios.";
-    return;
-  }
-
-  // O campo fica vazio quando o tipo gravado é inválido.
-  if (!tipoProcesso) {
-    errorMessage.textContent = "Selecione o tipo do processo.";
-    return;
-  }
-
-  if (status === "Suspenso" && !motivoSuspensaoId) {
-    errorMessage.textContent =
-      "Para processos suspensos, é obrigatório informar o motivo da suspensão.";
+  const problemaDosDados = getProblemaDosDados({
+    numeroProcesso,
+    exequenteId,
+    tipoProcesso,
+    status,
+    motivoSuspensaoId,
+  });
+  if (problemaDosDados) {
+    errorMessage.textContent = problemaDosDados;
     return;
   }
 
@@ -603,10 +561,8 @@ async function handleSaveProcesso(
     numeroProcesso,
     exequenteId,
     tipoProcesso,
-    status,
-    motivoSuspensaoId: status === "Suspenso" ? motivoSuspensaoId : null,
-    cdas: cdasInput,
-    cdasNormalizadas: getCdasNormalizadas(cdasInput),
+    ...montarCamposDoStatus(status, motivoSuspensaoId),
+    ...montarCamposDasCdas(cdasInput),
     uidUsuario: auth.currentUser.uid,
   };
   // Na edição sem mudança de valor, o valor e a data do cálculo não são
@@ -635,19 +591,12 @@ async function handleSaveProcesso(
         "Não foi possível conferir o processo piloto. Nada foi salvo. Verifique a internet.";
       return;
     }
-    if (!pilotoSelecionado || pilotoSelecionado.tipoProcesso !== "piloto") {
-      errorMessage.textContent =
-        "O processo escolhido não é mais um piloto. Abra o formulário de novo e escolha outro.";
-      return;
-    }
-    if (pilotoSelecionado.devedorId !== devedorId) {
-      errorMessage.textContent =
-        "Não é permitido apensar um processo a um piloto de outro devedor.";
-      return;
-    }
-    if (pilotoSelecionado.exequenteId !== exequenteId) {
-      errorMessage.textContent =
-        "Não é permitido apensar um processo a um piloto com exequentes diferentes.";
+    const problemaDoPiloto = getProblemaDoPiloto(pilotoSelecionado, {
+      devedorId,
+      exequenteId,
+    });
+    if (problemaDoPiloto) {
+      errorMessage.textContent = problemaDoPiloto;
       return;
     }
     // Só pergunta quando o vínculo é novo.
@@ -671,7 +620,7 @@ async function handleSaveProcesso(
         batch.set(historicoRef, {
           valor: valorInput,
           data: firebase.firestore.FieldValue.serverTimestamp(),
-          tipo: "Atualização Manual (Edição)",
+          tipo: TIPO_EDICAO,
         });
       }
       batch.update(processoRef, processoData);
@@ -997,7 +946,7 @@ async function handlePromoteToPiloto(processoId) {
       batch.update(antigoPilotoRef, {
         tipoProcesso: "apenso",
         processoPilotoId: processoAlvo.id,
-        status: antigoPiloto.status === "Extinto" ? "Extinto" : "Baixado",
+        status: getStatusAoApensar(antigoPiloto.status),
         motivoSuspensaoId: null,
       });
       const apensosDoGrupo = await buscarApensosDoPiloto(
@@ -1091,49 +1040,6 @@ async function mostrarDataDoCalculo(processo) {
       )}, sem data do cálculo)`;
 }
 
-/**
- * Data do cálculo do valor vigente. Regra única, usada na página do processo e
- * no arquivo de conferência: vale a informada em "Atualizar" e, sem ela, a
- * recuperada do histórico. Se a leitura do histórico falhar, dá erro, para que
- * a data não pareça desconhecida.
- * @param {object} processo - O processo, com o "id".
- * @param {object} [opcoes] - Opções de leitura do Firestore.
- * @returns {Promise<{data: Date|null, origem: "informada"|"historico"|"desconhecida"}>}
- */
-export async function buscarDataDoCalculo(processo, opcoes) {
-  const { valor, data } = processo.valorAtual || {};
-  const informada = getDataDoCalculoInformada(data);
-  if (informada) return { data: informada, origem: "informada" };
-  const doHistorico =
-    getSafeDate(data) && valor !== undefined
-      ? await buscarDataDoCalculoNoHistorico(processo, opcoes)
-      : null;
-  return doHistorico
-    ? { data: doHistorico, origem: "historico" }
-    : { data: null, origem: "desconhecida" };
-}
-
-/**
- * As edições anteriores a 22/12/2026 trocavam a data do cálculo pela da edição.
- * Procura a data certa no histórico, pelo mesmo valor. Se esse valor também foi
- * registrado por edição, não dá para saber a data, e retorna null.
- */
-async function buscarDataDoCalculoNoHistorico(processo, opcoes) {
-  const snapshot = await db
-    .collection("processos")
-    .doc(processo.id)
-    .collection("historicoValores")
-    .where("valor", "==", processo.valorAtual.valor)
-    .get(opcoes);
-  const datas = snapshot.docs.map((doc) =>
-    doc.data().tipo === "Atualização Manual"
-      ? getDataDoCalculoInformada(doc.data().data)
-      : null
-  );
-  if (datas.length === 0 || datas.includes(null)) return null;
-  return new Date(Math.max(...datas));
-}
-
 function renderValorUpdateModal(processoId) {
   const modalOverlay = document.createElement("div");
   modalOverlay.className = "modal-overlay";
@@ -1162,20 +1068,15 @@ async function handleSaveValorUpdate(processoId) {
     return;
   }
   const novoValor = parseFloat(novoValorInput);
-  const dataCalculo = new Date(dataCalculoInput + "T00:00:00");
   const batch = db.batch();
   const processoRef = db.collection("processos").doc(processoId);
   const historicoRef = processoRef.collection("historicoValores").doc();
-  const dataParaSalvar = firebase.firestore.Timestamp.fromDate(dataCalculo);
-  batch.update(processoRef, {
-    "valorAtual.valor": novoValor,
-    "valorAtual.data": dataParaSalvar,
-  });
-  batch.set(historicoRef, {
-    valor: novoValor,
-    data: dataParaSalvar,
-    tipo: "Atualização Manual",
-  });
+  const { campos, registro } = montarAtualizacaoDeValor(
+    novoValor,
+    dataCalculoInput
+  );
+  batch.update(processoRef, campos);
+  batch.set(historicoRef, registro);
   try {
     await batch.commit();
     showToast("Valor da dívida atualizado com sucesso!");
