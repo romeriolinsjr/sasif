@@ -2460,11 +2460,23 @@ tr.tarefa-verificacao {
 .conf-grupo > summary {
   cursor: pointer;
 }
+.conf-orientacao {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  background-color: #e3f2fd;
+  border-left: 4px solid var(--cor-primaria);
+  border-radius: 4px;
+}
 .conf-alertas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  list-style: none;
   margin-top: 8px;
+}
+.conf-alertas li {
+  margin-bottom: 8px;
+}
+.conf-alertas span {
+  margin-left: 6px;
+  font-size: 14px;
 }
 .conf-alertas button {
   padding: 6px 12px;
@@ -2630,6 +2642,30 @@ tr.tarefa-verificacao {
 }
 .conf-resumo p {
   margin: 8px 0;
+}
+.conf-backup {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background-color: #fff8e1;
+  border-left: 4px solid #ffa000;
+}
+.conf-resumo .conf-resultado {
+  margin-left: 0;
+  list-style: none;
+  font-size: 17px;
+}
+.conf-resumo [data-relatorio] {
+  display: block;
+  margin-top: 8px;
+}
+.conf-res-gravado {
+  color: var(--cor-sucesso);
+}
+.conf-res-falhou,
+.conf-res-naoConfirmado,
+.conf-res-naoTentado,
+.conf-res-alterado {
+  color: var(--cor-erro);
 }
 .conf-totais td:not(:first-child),
 .conf-totais th:not(:first-child) {

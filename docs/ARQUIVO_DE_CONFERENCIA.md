@@ -2,7 +2,7 @@
 
 *Versão 1 do formato. Atualizado em 30/12/2026.*
 
-Este documento serve a quem preenche o arquivo de conferência de um devedor. O arquivo sai do SASIF com a situação dos processos, recebe as propostas de mudança (`alteracoes` e `novos`) e volta ao SASIF em Configurações → Conferência com o PJe → **Abrir Arquivo Preenchido** (só administrador). Por enquanto, a tela só compara: nada é gravado.
+Este documento serve a quem preenche o arquivo de conferência de um devedor. O arquivo sai do SASIF com a situação dos processos, recebe as propostas de mudança (`alteracoes` e `novos`) e volta ao SASIF em Configurações → Conferência com o PJe → **Abrir Arquivo Preenchido** (só administrador). A tela compara o arquivo com o banco e grava só os itens que o administrador marcar.
 
 Todos os exemplos são fictícios. **O arquivo real tem dados de processos e nunca entra no repositório.**
 
@@ -211,7 +211,7 @@ Aqui não há blocos: os campos ficam direto no item.
   - o processo passa a Extinto, deixa de ser Extinto ou é novo e já entra Extinto;
   - o valor passa a zero, ou fica dez ou mais vezes maior ou menor, salvo se o atual for zero;
   - a data do cálculo é anterior à atual;
-  - alguma CDA é retirada, ou algum texto das CDAs muda, some ou não parece CDA;
+  - alguma CDA é retirada ou tem o dígito corrigido, ou algum texto das CDAs muda, some ou não parece CDA;
   - vínculo novo a piloto suspenso ou extinto, ou que ficará assim pelo mesmo arquivo.
 - **Item que vem marcado:** os demais, inclusive a mudança "só formatação" das CDAs. Dígito de CDA que não confere gera aviso, mas não desmarca.
 - **"Já está assim":** o SASIF já tem o que foi proposto.

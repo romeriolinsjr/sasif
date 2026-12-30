@@ -25,13 +25,17 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 São três entregas, cada uma no seu branch e com aprovação própria. As **Entregas 1** (exportação do arquivo de conferência) e **2** (separação das regras do processo em `regrasProcessos.js` e de `executarTransacao` em `transacao.js`) foram concluídas em 30/12/2026. Falta:
 - **Entrega 3: importação**, dividida em duas partes:
-  - **3A, comparação sem gravação:** concluída em 30/12/2026 (seção 3.7 da contextualização). O formato está em `docs/ARQUIVO_DE_CONFERENCIA.md`. Falta, fora do SASIF, ajustar a rotina de conferência para preencher `alteracoes` e `novos`.
-  - **3B, gravação e relatório:** só começa depois do uso real do 3A e de nova ordem do usuário.
+  - **3A, comparação sem gravação:** concluída em 30/12/2026 (seção 3.7 da contextualização). O formato está em `docs/ARQUIVO_DE_CONFERENCIA.md`.
+  - **3B, gravação e relatório:** em teste pelo usuário. Depois do merge, falta, fora do SASIF, ajustar a rotina de conferência: a gravação passa a ser feita por esta tela, e não pelos formulários.
 
-**A decidir antes do 3B, depois do uso real:**
-- como mostrar o andamento da gravação e o que ocorre se o navegador for fechado;
-- como retomar uma gravação interrompida. Proposta: reabrir o mesmo arquivo, sem retomada automática;
-- como tratar a reunião de grupos, em que os apensos mudam antes de o antigo piloto mudar de tipo. Proposta: abrir o arquivo uma segunda vez.
+**Decidido em 30/12/2026, depois do uso real do 3A:**
+- **Andamento:** mostrar "X de Y processos" e avisar para não fechar a página. Se ela for fechada, vale o que já foi gravado.
+- **Retomada e reunião de grupos:** abrir o mesmo arquivo de novo. O que já foi gravado aparece em "Já está assim".
+- **Mudança depois de aberto o arquivo:** se mudou no SASIF o campo a gravar ou outro de que ele dependa, o processo não é gravado. Mudança em campo sem relação não impede.
+- **Falha no piloto:** os apensos que dependem dele não são tentados.
+- **Falta de resposta:** o resultado é "Não confirmado", e não "não gravado". A comparação final, lida do servidor, esclarece; se não for possível, o usuário reabre o arquivo.
+- **CSV da comparação:** opcional. O relatório da gravação é obrigatório e baixado sozinho.
+- **Correção de dígito:** par de CDAs em que só o dígito muda e o novo confere. Vem desmarcada.
 
 **Já definido, para o 3B:**
 - **Consultas fora da transação** (número repetido e apensos vinculados): consultar o servidor logo antes de cada gravação e conferir de novo ao final, com aviso no relatório.

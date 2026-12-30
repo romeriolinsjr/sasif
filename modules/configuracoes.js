@@ -307,6 +307,16 @@ async function gerarBackup() {
   return JSON.stringify({ _info: info, ...marcarDatas(dados) }, null, 2);
 }
 
+/**
+ * Gera, confere e baixa um backup, sem mudar a data do último backup. Se algo
+ * falhar, dá erro: quem chama não deve gravar nada.
+ */
+export async function baixarBackupAutomatico(nomeDoArquivo) {
+  const conteudo = await gerarBackup();
+  lerArquivoDeBackup(conteudo);
+  downloadBackupFile(conteudo, nomeDoArquivo);
+}
+
 /** Conta os itens de cada coleção e subcoleção de um backup. */
 function contarItens(dados) {
   const quantidades = {};

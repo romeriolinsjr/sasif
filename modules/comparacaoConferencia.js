@@ -492,19 +492,67 @@ function emBlocosParalelos(itens, tamanho, acao) {
 // ==================================================================
 
 /**
- * O que pede atenção, na ordem do quadro. Os itens com "decisao" vêm desmarcados
+ * O que pede atenção, na ordem do quadro, com a explicação exibida. Os itens com "decisao" vêm desmarcados
  * e ficam fora da marcação em conjunto, salvo pelo filtro próprio.
  */
 export const ALERTAS = {
-  divergencia: { nome: "Divergência", decisao: true },
-  extincao: { nome: "De ou para Extinto", decisao: true },
-  cdaRetirada: { nome: "CDA retirada", decisao: true },
-  cdaTexto: { nome: "Texto das CDAs alterado", decisao: true },
-  valorZero: { nome: "Valor passa a zero", decisao: true },
-  valorDistante: { nome: "Valor muito diferente", decisao: true },
-  dataAnterior: { nome: "Data do cálculo anterior à atual", decisao: true },
-  pilotoParado: { nome: "Piloto suspenso ou extinto", decisao: true },
-  digito: { nome: "Dígito de CDA não confere", decisao: false },
+  divergencia: {
+    nome: "Divergência",
+    explicacao:
+      "O SASIF foi alterado depois que o arquivo foi exportado. Veja se a proposta ainda vale.",
+    decisao: true,
+  },
+  extincao: {
+    nome: "De ou para Extinto",
+    explicacao:
+      "O processo entra ou sai de Extinto. O extinto não entra no total da dívida.",
+    decisao: true,
+  },
+  cdaRetirada: {
+    nome: "CDA retirada",
+    explicacao: "Uma CDA que está no SASIF não consta da lista proposta e será apagada.",
+    decisao: true,
+  },
+  cdaDigito: {
+    nome: "Correção de dígito",
+    explicacao:
+      "Só os dois últimos números da CDA mudam. Os novos conferem; os atuais, não.",
+    decisao: true,
+  },
+  cdaTexto: {
+    nome: "Texto das CDAs alterado",
+    explicacao:
+      "Muda ou some uma anotação ou outro texto que está junto das CDAs.",
+    decisao: true,
+  },
+  valorZero: {
+    nome: "Valor passa a zero",
+    explicacao: "O processo tem valor no SASIF e ficará com zero.",
+    decisao: true,
+  },
+  valorDistante: {
+    nome: "Valor muito diferente",
+    explicacao:
+      "O novo valor é 10 (dez) ou mais vezes maior ou menor que o atual. Pode haver erro de digitação.",
+    decisao: true,
+  },
+  dataAnterior: {
+    nome: "Data do cálculo anterior à atual",
+    explicacao: "O SASIF já tem um cálculo mais novo que o proposto.",
+    decisao: true,
+  },
+  pilotoParado: {
+    nome: "Piloto suspenso ou extinto",
+    explicacao:
+      "O processo será vinculado a um piloto que não está tramitando ou que deixará de tramitar.",
+    decisao: true,
+  },
+  digito: {
+    nome: "Dígito de CDA não confere",
+    explicacao:
+      "Os dois últimos números da CDA não seguem o cálculo oficial. Pode ser erro de digitação. É só um aviso e não impede a gravação.",
+    decisao: false,
+  },
 };
 
 export const NOMES_DOS_BLOCOS = {
@@ -594,6 +642,7 @@ export function compararComBanco(conteudo, banco) {
 
   const criarItem = (bloco, numero, dados, extras) => ({
     id: `${numero}-${bloco}`,
+    numero,
     bloco,
     estado: "pendente",
     impedimento: "",
@@ -607,7 +656,7 @@ export function compararComBanco(conteudo, banco) {
     proposto: "",
     fonte: dados.fonte || "",
     observacao: dados.observacao || "",
-    /** O que mudaria no processo, para o resumo e, depois, para a gravação. */
+    /** O que muda no processo, para o resumo e para a gravação. */
     campos: {},
     ...extras,
   });
@@ -816,6 +865,7 @@ export function compararComBanco(conteudo, banco) {
       banco: descreverValor(atual.valor, atual.data),
       arquivo: descreverValor(arquivo.valor, arquivo.dataDoCalculo),
       proposto: descreverValor(para, dataDoCalculo),
+      // A data vai como texto; a gravação a converte.
       campos: { valorAtual: { valor: para, data: dataDoCalculo } },
     });
     const [antes, depois] = [emCentavos(atual.valor), emCentavos(para)];
@@ -859,6 +909,7 @@ export function compararComBanco(conteudo, banco) {
       return { ...item, estado: "igual" };
     }
     if (cdas.retiradas.length > 0) item.alertas.add("cdaRetirada");
+    if (cdas.correcoesDeDigito.length > 0) item.alertas.add("cdaDigito");
     if (
       cdas.alteradas.length + cdas.textosPerdidos.length + cdas.textosNovos.length > 0
     )
@@ -866,6 +917,7 @@ export function compararComBanco(conteudo, banco) {
     item.soFormatacao =
       cdas.acrescentadas.length === 0 &&
       !item.alertas.has("cdaRetirada") &&
+      !item.alertas.has("cdaDigito") &&
       !item.alertas.has("cdaTexto");
     alertarDigitos(item, dados.para);
     if (!igual(atual.cdas, arquivo.cdasTexto)) item.alertas.add("divergencia");
@@ -920,8 +972,8 @@ export function compararComBanco(conteudo, banco) {
         [
           dados.cdas &&
             cdas.retiradas.length + cdas.acrescentadas.length +
-              cdas.alteradas.length + cdas.textosPerdidos.length +
-              cdas.textosNovos.length > 0,
+              cdas.alteradas.length + cdas.correcoesDeDigito.length +
+              cdas.textosPerdidos.length + cdas.textosNovos.length > 0,
           "CDAs",
         ],
       ]

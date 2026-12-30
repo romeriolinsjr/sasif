@@ -13,6 +13,7 @@ import {
 } from "../modules/configuracoes.js";
 import { showToast } from "../modules/ui.js";
 import { montarCdaValida } from "./dadosFicticios.js";
+import { adicionarCartaoDeFalhas } from "./falhasDaGravacao.js";
 
 const ARQUIVOS = {
   variado: { devedorId: "dev-conferencia", preencher: preencherVariado },
@@ -39,6 +40,7 @@ export function adicionarCartaoArquivoFicticio(exportar) {
     <p>Só no ambiente de teste. Gera um arquivo para usar em "Abrir Arquivo Preenchido".</p>`;
   cartao.addEventListener("click", () => gerar(exportar));
   grade.appendChild(cartao);
+  adicionarCartaoDeFalhas(grade);
 }
 
 async function gerar(exportar) {
@@ -119,10 +121,13 @@ function preencherVariado(conteudo) {
   alterar(3, { status: { para: "Extinto", fonte: "Sentença fictícia", observacao: "Trânsito em julgado não localizado" } });
   alterar(14, { status: { para: "Extinto", fonte: "Sentença fictícia", observacao: "Transitada em julgado" } });
   alterar(9, { status: { para: "Ativo", fonte: "Sentença anulada, fictícia" } });
-  alterar(6, { cdas: { para: ["41 4 25 000001-19"], fonte: "Certidão fictícia" } });
+  alterar(6, { cdas: { para: ["41 4 25 000001-19"], fonte: "Só o dígito é corrigido" } });
   alterar(8, { cdas: { para: ["41 4 25 000001-19", "41 4 25 000001-02"], fonte: "Certidão fictícia" } });
   alterar(4, { tipo: { para: "apenso", piloto: numero(101), fonte: "Decisão fictícia" } });
-  alterar(16, { valor: { para: 0, dataDoCalculo: recente, fonte: "Pagamento fictício" } });
+  alterar(16, {
+    valor: { para: 0, dataDoCalculo: recente, fonte: "Pagamento fictício" },
+    cdas: { para: ["35.000.002-1"], fonte: "Certidão fictícia" },
+  });
   alterar(17, {
     valor: { para: 3000000, dataDoCalculo: recente, fonte: "Valor com zeros a mais" },
     tipo: { para: "apenso", piloto: numero(103), fonte: "Piloto suspenso" },

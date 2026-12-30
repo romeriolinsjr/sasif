@@ -1,4 +1,4 @@
-const CACHE_NAME = "sasif-cache-v14"; // Versão alterada porque a lista de arquivos mudou.
+const CACHE_NAME = "sasif-cache-v15"; // Versão alterada porque a lista de arquivos mudou.
 const URLS_TO_CACHE = [
   "./",
   "index.html",
@@ -24,12 +24,14 @@ const URLS_TO_CACHE = [
   "modules/acesso.js",
   "modules/exclusoes.js",
   "modules/firebase.js",
+  "modules/gravacaoConferencia.js",
   "modules/importacaoConferencia.js",
   "modules/investigacaoFiscal.js",
   "modules/main.js",
   "modules/navigation.js",
   "modules/processos.js",
   "modules/regrasProcessos.js",
+  "modules/relatorioConferencia.js",
   "modules/relatorios.js",
   "modules/sobras.js",
   "modules/state.js",
