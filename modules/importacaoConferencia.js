@@ -507,6 +507,13 @@ function aplicarFiltro() {
     );
   });
   document.getElementById("conf-vazio").hidden = total > 0;
+  // Destaca no quadro Atenção o aviso que está em uso.
+  document.querySelectorAll("#conf-atencao [data-mostrar]").forEach((botao) => {
+    botao.setAttribute(
+      "aria-pressed",
+      botao.dataset.mostrar === tela.filtro.mostrar
+    );
+  });
 }
 
 const getItensVisiveis = () =>

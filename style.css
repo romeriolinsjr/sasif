@@ -2474,6 +2474,12 @@ tr.tarefa-verificacao {
 .conf-alertas li {
   margin-bottom: 8px;
 }
+.conf-alertas button[aria-pressed="true"],
+.conf-alertas button[aria-pressed="true"]:hover {
+  background-color: #ffa000;
+  color: #000;
+  font-weight: 700;
+}
 .conf-alertas span {
   margin-left: 6px;
   font-size: 14px;
