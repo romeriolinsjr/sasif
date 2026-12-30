@@ -55,7 +55,7 @@ export function renderConfiguracoesPage() {
         <div class="setting-card" data-action="goto-exequentes"><h3>Gerenciar Exequentes</h3><p>Adicione, edite ou remova os entes exequentes.</p></div>
         <div class="setting-card" data-action="goto-motivos"><h3>Gerenciar Motivos de Suspensão</h3><p>Customize os motivos utilizados para suspender processos.</p></div>
         <div class="setting-card" data-action="goto-incidentes"><h3>Gerenciar Incidentes Processuais</h3><p>Cadastre e acompanhe processos incidentais.</p></div>
-        <div class="setting-card" data-action="goto-conferencia-pje"><h3>Conferência com o PJe</h3><p>Exporte os processos de todos os devedores para comparar com o PJe.</p></div>
+        <div class="setting-card" data-action="goto-conferencia-pje"><h3>Conferência com o PJe</h3><p>Exporte os processos para comparar com o PJe.</p></div>
         ${adminCardHTML}
     </div>`;
 

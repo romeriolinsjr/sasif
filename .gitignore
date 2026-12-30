@@ -1,0 +1,19 @@
+# O repositório é público. Backups, arquivos de conferência, relatórios e
+# planilhas têm dados reais e nunca podem ser incluídos em commit.
+*.json
+*.csv
+*.pdf
+*.xls
+*.xlsx
+*.xlsm
+*.xlsb
+*.ods
+/dados-locais/
+
+# Arquivos do próprio sistema
+!/manifest.json
+!/cors.json
+!/.vscode/settings.json
+
+# Em teste/, só o que tem nome de dado fictício
+!/teste/ficticio-*

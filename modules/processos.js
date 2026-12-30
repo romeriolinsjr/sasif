@@ -1077,14 +1077,12 @@ async function mostrarDataDoCalculo(processo) {
   const dataGravada = getSafeDate(processo.valorAtual?.data);
   if (!elemento || !dataGravada) return;
 
-  let dataDoCalculo = getDataDoCalculoInformada(processo.valorAtual.data);
-  if (!dataDoCalculo) {
-    try {
-      dataDoCalculo = await buscarDataDoCalculoNoHistorico(processo);
-    } catch (error) {
-      // Sem o histórico, vale a data do registro.
-      console.error("Erro ao consultar o histórico de valores:", error);
-    }
+  let dataDoCalculo = null;
+  try {
+    dataDoCalculo = (await buscarDataDoCalculo(processo)).data;
+  } catch (error) {
+    // Sem o histórico, vale a data do registro.
+    console.error("Erro ao consultar o histórico de valores:", error);
   }
   elemento.textContent = dataDoCalculo
     ? `(cálculo de ${dataDoCalculo.toLocaleDateString("pt-BR")})`
@@ -1094,17 +1092,39 @@ async function mostrarDataDoCalculo(processo) {
 }
 
 /**
+ * Data do cálculo do valor vigente. Regra única, usada na página do processo e
+ * no arquivo de conferência: vale a informada em "Atualizar" e, sem ela, a
+ * recuperada do histórico. Se a leitura do histórico falhar, dá erro, para que
+ * a data não pareça desconhecida.
+ * @param {object} processo - O processo, com o "id".
+ * @param {object} [opcoes] - Opções de leitura do Firestore.
+ * @returns {Promise<{data: Date|null, origem: "informada"|"historico"|"desconhecida"}>}
+ */
+export async function buscarDataDoCalculo(processo, opcoes) {
+  const { valor, data } = processo.valorAtual || {};
+  const informada = getDataDoCalculoInformada(data);
+  if (informada) return { data: informada, origem: "informada" };
+  const doHistorico =
+    getSafeDate(data) && valor !== undefined
+      ? await buscarDataDoCalculoNoHistorico(processo, opcoes)
+      : null;
+  return doHistorico
+    ? { data: doHistorico, origem: "historico" }
+    : { data: null, origem: "desconhecida" };
+}
+
+/**
  * As edições anteriores a 22/12/2026 trocavam a data do cálculo pela da edição.
  * Procura a data certa no histórico, pelo mesmo valor. Se esse valor também foi
  * registrado por edição, não dá para saber a data, e retorna null.
  */
-async function buscarDataDoCalculoNoHistorico(processo) {
+async function buscarDataDoCalculoNoHistorico(processo, opcoes) {
   const snapshot = await db
     .collection("processos")
     .doc(processo.id)
     .collection("historicoValores")
     .where("valor", "==", processo.valorAtual.valor)
-    .get();
+    .get(opcoes);
   const datas = snapshot.docs.map((doc) =>
     doc.data().tipo === "Atualização Manual"
       ? getDataDoCalculoInformada(doc.data().data)
