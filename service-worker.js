@@ -1,4 +1,4 @@
-const CACHE_NAME = "sasif-cache-v12"; // Versão alterada porque a lista de arquivos mudou.
+const CACHE_NAME = "sasif-cache-v13"; // Versão alterada para descartar cópias de versões misturadas.
 const URLS_TO_CACHE = [
   "./",
   "index.html",
@@ -36,6 +36,28 @@ const URLS_TO_CACHE = [
   "modules/utils.js",
 ];
 
+/**
+ * Pergunta ao servidor se o arquivo mudou antes de usar a cópia do navegador.
+ * Sem isso, nos minutos seguintes a uma publicação, arquivos novos e antigos se
+ * misturam, e o app pode não abrir.
+ */
+const CONFERIR_NO_SERVIDOR = { cache: "no-cache" };
+
+/**
+ * Impede que a aba guarde o arquivo na memória: ao reabrir o app na mesma aba,
+ * a cópia da memória seria usada sem passar por aqui.
+ */
+function semCopiaNaMemoria(resposta) {
+  if (resposta.status !== 200) return resposta;
+  const headers = new Headers(resposta.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(resposta.body, {
+    status: resposta.status,
+    statusText: resposta.statusText,
+    headers,
+  });
+}
+
 // Evento de Instalação
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -43,7 +65,10 @@ self.addEventListener("install", (event) => {
       console.log(
         "Service Worker: Cache aberto, tentando adicionar arquivos estáticos."
       );
-      return cache.addAll(URLS_TO_CACHE).catch((error) => {
+      const arquivos = URLS_TO_CACHE.map(
+        (url) => new Request(url, CONFERIR_NO_SERVIDOR)
+      );
+      return cache.addAll(arquivos).catch((error) => {
         console.error(
           "Service Worker: Falha ao cachear um ou mais arquivos durante a instalação.",
           error
@@ -55,9 +80,17 @@ self.addEventListener("install", (event) => {
 
 // Evento de Fetch
 self.addEventListener("fetch", (event) => {
+  const { url } = event.request;
+  // Pedidos de extensões do navegador não são do app nem podem ser guardados.
+  if (!url.startsWith("http")) return;
+  const doSasif = url.startsWith(self.registration.scope);
+
   event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
+    fetch(event.request, doSasif ? CONFERIR_NO_SERVIDOR : undefined)
+      .then((resposta) => {
+        const networkResponse = doSasif
+          ? semCopiaNaMemoria(resposta)
+          : resposta;
         return caches.open(CACHE_NAME).then((cache) => {
           // SÓ ARMAZENA EM CACHE SE A REQUISIÇÃO FOR DO TIPO GET
           if (event.request.method === "GET") {
