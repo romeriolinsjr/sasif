@@ -455,14 +455,15 @@ function handleDevedorAction(event) {
 /**
  * Busca os dados de um devedor e renderiza o formulário de edição.
  * @param {string} devedorId O ID do devedor a ser editado.
+ * @param {() => void} [voltar] Ver renderDevedorForm.
  */
-function handleEditDevedor(devedorId) {
+function handleEditDevedor(devedorId, voltar) {
   db.collection("grandes_devedores")
     .doc(devedorId)
     .get()
     .then((doc) => {
       if (doc.exists) {
-        renderDevedorForm({ id: doc.id, ...doc.data() });
+        renderDevedorForm({ id: doc.id, ...doc.data() }, voltar);
       }
     });
 }
@@ -505,8 +506,12 @@ function handleRegistrarAnalise(devedorId) {
 /**
  * Renderiza o formulário para cadastrar ou editar um Grande Devedor.
  * @param {object | null} devedor O objeto do devedor para edição, ou null para cadastro.
+ * @param {() => void} [voltar] Abre a página de origem, ao salvar a edição ou cancelar.
  */
-function renderDevedorForm(devedor = null) {
+function renderDevedorForm(
+  devedor = null,
+  voltar = () => navigateTo("grandesDevedores")
+) {
   const isEditing = devedor !== null;
   const formTitle = isEditing
     ? "Editar Grande Devedor"
@@ -540,11 +545,9 @@ function renderDevedorForm(devedor = null) {
     .getElementById("cnpj")
     .addEventListener("input", (e) => maskCNPJ(e.target));
   document.getElementById("save-devedor-btn").addEventListener("click", () => {
-    isEditing ? handleUpdateDevedor(devedor.id) : handleSaveDevedor();
+    isEditing ? handleUpdateDevedor(devedor.id, voltar) : handleSaveDevedor();
   });
-  document
-    .getElementById("cancel-btn")
-    .addEventListener("click", () => navigateTo("grandesDevedores"));
+  document.getElementById("cancel-btn").addEventListener("click", () => voltar());
 }
 
 /**
@@ -604,8 +607,9 @@ function handleSaveDevedor() {
 /**
  * Atualiza um devedor existente no banco de dados.
  * @param {string} devedorId O ID do devedor a ser atualizado.
+ * @param {() => void} voltar Abre a página de origem.
  */
-function handleUpdateDevedor(devedorId) {
+function handleUpdateDevedor(devedorId, voltar) {
   const devedorData = getDevedorDataFromForm();
   if (!devedorData) return;
   devedorData.atualizadoEm = firebase.firestore.FieldValue.serverTimestamp();
@@ -614,7 +618,7 @@ function handleUpdateDevedor(devedorId) {
     .doc(devedorId)
     .update(devedorData)
     .then(() => {
-      navigateTo("grandesDevedores");
+      voltar();
       setTimeout(() => showToast("Devedor atualizado com sucesso!"), 100);
     })
     .catch((error) => {
@@ -667,6 +671,7 @@ export async function renderDevedorDetailPage(devedorId) {
 
     contentArea.innerHTML = `
             <div class="detail-header-card">
+                <button id="edit-devedor-btn" class="action-icon icon-edit" title="Editar Devedor"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
                 <p><strong>CNPJ:</strong> ${escaparTexto(formatCNPJForDisplay(
                   devedor.cnpj
                 ))}</p>
@@ -706,6 +711,12 @@ export async function renderDevedorDetailPage(devedorId) {
           renderDevedorIncidentesModal(devedorId)
         );
     }
+
+    document
+      .getElementById("edit-devedor-btn")
+      .addEventListener("click", () =>
+        handleEditDevedor(devedorId, () => renderDevedorDetailPage(devedorId))
+      );
 
     document
       .getElementById("add-processo-btn")
