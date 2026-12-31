@@ -2556,6 +2556,12 @@ tr.tarefa-verificacao {
   font-size: 13px;
   color: #555;
 }
+.conf-processo input {
+  width: 17px;
+  height: 17px;
+  margin-right: 6px;
+  vertical-align: text-bottom;
+}
 .conf-item {
   display: grid;
   grid-template-columns: 170px minmax(0, 1fr);

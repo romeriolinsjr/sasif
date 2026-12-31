@@ -10,12 +10,14 @@ import {
   getCdasNormalizadas,
   getDataDoCalculoInformada,
   getSafeDate,
+  getValorDaDivida,
 } from "./utils.js";
 
 // Textos do campo "tipo" do histórico de valores. Não alterar: a data do cálculo
 // só é recuperada dos registros com o primeiro.
 const TIPO_ATUALIZACAO = "Atualização Manual";
 export const TIPO_EDICAO = "Atualização Manual (Edição)";
+const TIPO_DESFEITA = "Gravação Desfeita";
 
 // ==================================================================
 // SEÇÃO: CONSULTAS AO BANCO
@@ -157,6 +159,34 @@ export function montarAtualizacaoDeValor(valor, dataDoCalculo) {
 }
 
 /**
+ * Volta do valor ao que era num backup. O registro guarda a data do cálculo que
+ * se conhecia, porque o histórico conserva os registros posteriores, que dariam
+ * outra data ao mesmo valor.
+ * @param {object} anterior - O processo no backup, com "historicoValores".
+ * @returns {object} O registro do histórico.
+ */
+export function montarRegistroDeValorDesfeito(anterior) {
+  const { data } = resolverDataDoCalculo(anterior, anterior.historicoValores);
+  return {
+    valor: getValorDaDivida(anterior),
+    data: firebase.firestore.FieldValue.serverTimestamp(),
+    tipo: TIPO_DESFEITA,
+    dataRestaurada: anterior.valorAtual?.data ?? null,
+    dataDoCalculo: data ? firebase.firestore.Timestamp.fromDate(data) : null,
+  };
+}
+
+/** Se a data do cálculo depende do histórico, por não ter sido informada. */
+function dependeDoHistorico(processo) {
+  const { valor, data } = processo.valorAtual || {};
+  return (
+    !getDataDoCalculoInformada(data) &&
+    Boolean(getSafeDate(data)) &&
+    valor !== undefined
+  );
+}
+
+/**
  * Data do cálculo do valor vigente. Regra única, usada na página do processo e
  * no arquivo de conferência: vale a informada em "Atualizar" e, sem ela, a
  * recuperada do histórico. Se a leitura do histórico falhar, dá erro, para que
@@ -166,13 +196,26 @@ export function montarAtualizacaoDeValor(valor, dataDoCalculo) {
  * @returns {Promise<{data: Date|null, origem: "informada"|"historico"|"desconhecida"}>}
  */
 export async function buscarDataDoCalculo(processo, opcoes) {
-  const { valor, data } = processo.valorAtual || {};
-  const informada = getDataDoCalculoInformada(data);
+  if (!dependeDoHistorico(processo)) return resolverDataDoCalculo(processo, []);
+  const snapshot = await db
+    .collection("processos")
+    .doc(processo.id)
+    .collection("historicoValores")
+    .where("valor", "==", processo.valorAtual.valor)
+    .get(opcoes);
+  return resolverDataDoCalculo(
+    processo,
+    snapshot.docs.map((doc) => doc.data())
+  );
+}
+
+/** A mesma regra, com o histórico já lido. */
+export function resolverDataDoCalculo(processo, historico) {
+  const informada = getDataDoCalculoInformada(processo.valorAtual?.data);
   if (informada) return { data: informada, origem: "informada" };
-  const doHistorico =
-    getSafeDate(data) && valor !== undefined
-      ? await buscarDataDoCalculoNoHistorico(processo, opcoes)
-      : null;
+  const doHistorico = dependeDoHistorico(processo)
+    ? getDataDoCalculoNoHistorico(processo.valorAtual, historico)
+    : null;
   return doHistorico
     ? { data: doHistorico, origem: "historico" }
     : { data: null, origem: "desconhecida" };
@@ -181,18 +224,21 @@ export async function buscarDataDoCalculo(processo, opcoes) {
 /**
  * As edições anteriores a 22/12/2026 trocavam a data do cálculo pela da edição.
  * Procura a data certa no histórico, pelo mesmo valor. Se esse valor também foi
- * registrado por edição, não dá para saber a data, e retorna null.
+ * registrado por edição, não dá para saber a data, e retorna null. Se o valor
+ * vigente voltou por "Desfazer Gravação", vale a data que se conhecia antes.
  */
-async function buscarDataDoCalculoNoHistorico(processo, opcoes) {
-  const snapshot = await db
-    .collection("processos")
-    .doc(processo.id)
-    .collection("historicoValores")
-    .where("valor", "==", processo.valorAtual.valor)
-    .get(opcoes);
-  const datas = snapshot.docs.map((doc) =>
-    doc.data().tipo === TIPO_ATUALIZACAO
-      ? getDataDoCalculoInformada(doc.data().data)
+function getDataDoCalculoNoHistorico({ valor, data }, historico) {
+  const doValor = historico.filter((registro) => registro.valor === valor);
+  const vigente = getSafeDate(data).getTime();
+  const desfeito = doValor.find(
+    (registro) =>
+      registro.tipo === TIPO_DESFEITA &&
+      getSafeDate(registro.dataRestaurada)?.getTime() === vigente
+  );
+  if (desfeito) return getSafeDate(desfeito.dataDoCalculo);
+  const datas = doValor.map((registro) =>
+    registro.tipo === TIPO_ATUALIZACAO
+      ? getDataDoCalculoInformada(registro.data)
       : null
   );
   if (datas.length === 0 || datas.includes(null)) return null;

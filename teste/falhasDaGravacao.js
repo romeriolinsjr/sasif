@@ -1,7 +1,7 @@
 // ==================================================================
 // AMBIENTE DE TESTE: falhasDaGravacao.js
 // Responsabilidade: Simular falhas na próxima gravação do arquivo de
-// conferência. Nunca é carregado no endereço publicado.
+// conferência ou em "Desfazer Gravação". Nunca é carregado no endereço publicado.
 // ==================================================================
 
 import { EM_PRODUCAO } from "../modules/ambiente.js";
@@ -47,11 +47,19 @@ async function desarmar() {
 
 function armar(falha) {
   if (falha === "backup") {
-    // Coleção que, nessa página, só o backup lê.
-    db.collection = (nome) =>
-      nome === "diligenciasMensais"
-        ? { get: () => falhar("unavailable", "Falha simulada.") }
-        : originais.collection(nome);
+    // Com a comparação aberta, só o backup lê um devedor pelo identificador.
+    db.collection = (nome) => {
+      const colecao = originais.collection(nome);
+      return nome === "grandes_devedores" &&
+        document.querySelector("#conf-tela, #desfazer-tela")
+        ? {
+            get: (opcoes) => colecao.get(opcoes),
+            doc: () => ({
+              get: () => falhar("unavailable", "Falha simulada."),
+            }),
+          }
+        : colecao;
+    };
     return;
   }
   let posicao = 0;
@@ -110,7 +118,7 @@ export function adicionarCartaoDeFalhas(grade) {
     const escolha = abrirJanela({
       titulo: "Simular Falha na Gravação",
       paragrafos: [
-        'Escolha a falha que ocorrerá na próxima gravação. Depois, use "Abrir Arquivo Preenchido" com o arquivo "Situações variadas".',
+        'Escolha a falha que ocorrerá na próxima gravação. Depois, use "Abrir Arquivo Preenchido", com o arquivo "Situações variadas", ou "Desfazer Gravação", com o backup feito antes dela.',
       ],
       botoes: [
         { texto: "Nenhuma", valor: null, classe: "btn-secondary" },

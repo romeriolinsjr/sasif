@@ -6,7 +6,6 @@
 // ==================================================================
 
 import { auth, db } from "./firebase.js";
-import { explicarErro, marcarDatas } from "./configuracoes.js";
 import {
   compararComBanco,
   lerSituacaoNoBanco,
@@ -17,22 +16,16 @@ import {
   buscarProcessosPor,
   montarAtualizacaoDeValor,
 } from "./regrasProcessos.js";
-import { Aviso, executarTransacao } from "./transacao.js";
+import {
+  ESPERA_DA_COMPARACAO_MS,
+  comLimite,
+  corrigirResultado,
+  gravarEmTransacao,
+  gravarUmPorVez,
+  listarProblemasDoVinculo,
+} from "./gravacaoPorProcesso.js";
+import { Aviso } from "./transacao.js";
 import { formatProcessoForDisplay } from "./utils.js";
-
-/** O que ocorreu com o item. */
-export const RESULTADOS = {
-  gravado: "Gravado",
-  alterado: "Gravado, mas a conferir",
-  falhou: "Não gravado",
-  naoConfirmado: "Não confirmado",
-  naoTentado: "Não tentado",
-};
-
-const ESPERA_DA_LEITURA_MS = 30000;
-// Se uma gravação ficou sem resposta, o Firebase pode segurar também as leituras,
-// até a página ser recarregada.
-const ESPERA_DA_COMPARACAO_MS = 45000;
 
 /**
  * O que não pode ter mudado desde a abertura do arquivo: o que o item grava e
@@ -47,78 +40,6 @@ const CAMPOS_CONFERIDOS = {
   valor: ["valorAtual", "valorDivida"],
   cdas: ["cdas"],
 };
-const CAMPOS_DE_IDENTIDADE = ["devedorId", "numeroProcesso"];
-const CAMPOS_DO_PILOTO = [
-  ...CAMPOS_DE_IDENTIDADE,
-  "tipoProcesso", "exequenteId", "status", "motivoSuspensaoId",
-];
-const NOMES_DOS_CAMPOS = {
-  status: "status",
-  motivoSuspensaoId: "motivo da suspensão",
-  tipoProcesso: "tipo",
-  processoPilotoId: "piloto",
-  exequenteId: "exequente",
-  valorAtual: "valor ou data do cálculo",
-  valorDivida: "valor",
-  cdas: "CDAs",
-  devedorId: "devedor",
-  numeroProcesso: "número",
-};
-
-/** Interrompe a gravação: os processos seguintes não são tentados. */
-class Interrupcao extends Error {
-  constructor(motivo, resultado) {
-    super(motivo);
-    this.resultado = resultado;
-  }
-}
-
-function comLimite(promessa, limite) {
-  let relogio;
-  const espera = new Promise((_, reject) => {
-    relogio = setTimeout(
-      () => reject(new Error("O banco de dados não respondeu a tempo.")),
-      limite
-    );
-  });
-  return Promise.race([promessa, espera]).finally(() => clearTimeout(relogio));
-}
-
-/**
- * Texto para comparar datas e campos ausentes. Os campos vão em ordem alfabética,
- * porque o banco pode devolver o mesmo grupo de campos em ordens diferentes.
- */
-const normalizar = (valor) =>
-  JSON.stringify(marcarDatas(valor ?? null), (_, parte) =>
-    parte && typeof parte === "object" && !Array.isArray(parte)
-      ? Object.fromEntries(
-          Object.keys(parte)
-            .sort()
-            .map((campo) => [campo, parte[campo]])
-        )
-      : parte
-  );
-const lerCampo = (processo, campo) =>
-  campo === "status" ? processo.status || "Ativo" : processo[campo];
-
-function listarMudancas(antes, agora, campos) {
-  return [
-    ...new Set(
-      campos
-        .filter(
-          (campo) =>
-            normalizar(lerCampo(antes, campo)) !==
-            normalizar(lerCampo(agora, campo))
-        )
-        .map((campo) => NOMES_DOS_CAMPOS[campo])
-    ),
-  ];
-}
-
-const mudou = (oQue, mudancas) =>
-  new Aviso(
-    `${oQue} mudou no SASIF depois que você abriu o arquivo (${mudancas.join(", ")}).`
-  );
 
 // ==================================================================
 // GRAVAÇÃO DE UM PROCESSO
@@ -177,18 +98,6 @@ function montarGravacao({ linha, itens }) {
   };
 }
 
-/** Se o banco já tem tudo o que seria gravado. */
-function jaTemOProposto(atual, { campos }) {
-  return Object.entries(campos)
-    .filter(([campo]) => !["uidUsuario", "atualizadoEm"].includes(campo))
-    .every(([campo, valor]) => {
-      const noBanco = campo
-        .split(".")
-        .reduce((objeto, parte) => objeto?.[parte], atual);
-      return normalizar(noBanco) === normalizar(valor);
-    });
-}
-
 /**
  * Grava um processo, se nada do que importa mudou desde a abertura do arquivo.
  * @param {object} tarefa - A "linha" da comparação e os "itens" marcados.
@@ -200,10 +109,7 @@ async function gravarProcesso(tarefa, { banco, esperados }) {
   const { processo } = linha;
   const processosRef = db.collection("processos");
   const processoRef = processosRef.doc(processo?.id || linha.numero);
-  // Criado fora da transação: se ela for repetida, o registro é o mesmo.
-  const historicoRef = processoRef.collection("historicoValores").doc();
-  const gravacao = montarGravacao(tarefa);
-  const { campos } = gravacao;
+  const { campos, registro } = montarGravacao(tarefa);
   const pilotoId = getPilotoId(itens);
 
   // Os cadastros usados precisam existir com o mesmo nome.
@@ -228,72 +134,16 @@ async function gravarProcesso(tarefa, { banco, esperados }) {
     },
   ].filter(Boolean);
 
-  let enviada = false;
-  try {
-    await executarTransacao(async (transacao) => {
-      if (processo) {
-        const doc = await transacao.get(processoRef);
-        if (!doc.exists)
-          throw new Aviso("O processo foi excluído depois que você abriu o arquivo.");
-        const mudancas = listarMudancas(processo, doc.data(), [
-          ...CAMPOS_DE_IDENTIDADE,
-          ...itens.flatMap((item) => CAMPOS_CONFERIDOS[item.bloco]),
-        ]);
-        if (mudancas.length > 0) {
-          // O Firebase repete a transação quando a resposta se perde: a mudança
-          // encontrada pode ser desta mesma gravação.
-          if (enviada && jaTemOProposto(doc.data(), gravacao))
-            throw Object.assign(new Error("Resposta perdida."), {
-              code: "unknown",
-            });
-          throw mudou("O processo", mudancas);
-        }
-      }
-      if (pilotoId) {
-        const doc = await transacao.get(processosRef.doc(pilotoId));
-        const esperado = esperados.get(pilotoId);
-        if (!doc.exists) throw new Aviso("O piloto não está mais cadastrado.");
-        const mudancas = listarMudancas(esperado, doc.data(), CAMPOS_DO_PILOTO);
-        if (mudancas.length > 0)
-          throw mudou(
-            `O piloto ${formatProcessoForDisplay(esperado.numeroProcesso)}`,
-            mudancas
-          );
-      }
-      for (const { ref, campo, nome, antes } of cadastros) {
-        const doc = await transacao.get(ref);
-        const anterior = antes.find((item) => item.id === ref.id);
-        if (!doc.exists || doc.data()[campo] !== anterior?.[campo])
-          throw new Aviso(
-            `${nome} foi alterado ou excluído depois que você abriu o arquivo.`
-          );
-      }
-      if (processo) transacao.update(processoRef, campos);
-      else transacao.set(processoRef, campos);
-      if (gravacao.registro) transacao.set(historicoRef, gravacao.registro);
-      enviada = true;
-    });
-  } catch (error) {
-    if (error instanceof Aviso || error.code === "permission-denied") throw error;
-    const semResposta = ["tempo-esgotado", "unavailable", "deadline-exceeded"];
-    // Depois do envio, uma falha não garante que o banco não gravou.
-    if (error.code === "tempo-esgotado" || (enviada && !ehRecusa(error)))
-      throw new Interrupcao(
-        "O banco de dados não respondeu a tempo.",
-        "naoConfirmado"
-      );
-    if (semResposta.includes(error.code))
-      throw new Interrupcao(explicarErro(error), "falhou");
-    throw error;
-  }
+  await gravarEmTransacao({
+    processoRef,
+    processo,
+    campos,
+    registro,
+    conferidos: itens.flatMap((item) => CAMPOS_CONFERIDOS[item.bloco]),
+    piloto: pilotoId && (esperados.get(pilotoId) || { id: pilotoId }),
+    cadastros,
+  });
 }
-
-/** Falhas em que o banco respondeu que não gravou. */
-const ehRecusa = (error) =>
-  [
-    "aborted", "failed-precondition", "invalid-argument", "not-found",
-    "already-exists", "out-of-range", "resource-exhausted", "unauthenticated",
-  ].includes(error.code);
 
 /** O piloto a que os itens vinculam o processo, se houver. */
 const getPilotoId = (itens) =>
@@ -321,78 +171,69 @@ function getOrdem({ linha, itens }) {
  * interrupcao: string}>} O que ocorreu com cada item marcado.
  */
 export async function gravarItens({ linhas, banco }, marcados, aoAvancar) {
+  const esperados = new Map(banco.processos.map((p) => [p.id, p]));
+  const tarefas = agruparMarcados(linhas, marcados)
+    .sort((a, b) => getOrdem(a) - getOrdem(b))
+    .map((tarefa) => {
+      const pilotoId = getPilotoId(tarefa.itens);
+      const numero = esperados.get(pilotoId)?.numeroProcesso || pilotoId;
+      return {
+        ...tarefa,
+        id: getId(tarefa.linha),
+        dependencias: pilotoId
+          ? [{ id: pilotoId, nome: `piloto ${formatProcessoForDisplay(numero)}` }]
+          : [],
+      };
+    });
+  return gravarUmPorVez(tarefas, {
+    conferir: conferirAntes,
+    gravar: async (tarefa) => {
+      await gravarProcesso(tarefa, { banco, esperados });
+      esperados.set(
+        tarefa.id,
+        Object.assign(
+          { id: tarefa.id },
+          tarefa.linha.processo,
+          ...tarefa.itens.map((item) => item.campos)
+        )
+      );
+    },
+    aoAvancar,
+  });
+}
+
+/** O processo novo recebe o número como identificador. */
+const getId = ({ processo, numero }) => processo?.id || numero;
+
+/** Os processos com itens marcados, cada um com esses itens. */
+function agruparMarcados(linhas, marcados) {
   const aprovados = new Set(marcados);
-  const tarefas = linhas
+  return linhas
     .map((linha) => ({
       linha,
       itens: linha.itens.filter((item) => aprovados.has(item)),
     }))
-    .filter(({ itens }) => itens.length > 0)
-    .sort((a, b) => getOrdem(a) - getOrdem(b));
+    .filter(({ itens }) => itens.length > 0);
+}
 
-  const resultados = new Map();
-  const anotar = ({ itens }, resultado, motivo = "") =>
-    itens.forEach((item) => resultados.set(item, { resultado, motivo }));
-  const esperados = new Map(banco.processos.map((p) => [p.id, p]));
-  /** Pilotos que não foram gravados, com o motivo. */
-  const pilotosComFalha = new Map();
-  let interrupcao = "";
-
-  for (const [i, tarefa] of tarefas.entries()) {
-    const { processo, numero } = tarefa.linha;
-    const id = processo?.id || numero;
-    if (interrupcao) {
-      anotar(tarefa, "naoTentado", "A gravação foi interrompida antes deste processo.");
-      continue;
+/**
+ * O que será gravado em cada processo, para o backup do devedor. "Desfazer
+ * Gravação" usa isso para reconhecer o que foi alterado depois, por outro caminho.
+ * @returns {{id: string, novo: boolean, campos: object}[]}
+ */
+export function listarPropostas({ linhas }, marcados) {
+  return agruparMarcados(linhas, marcados).map(({ linha, itens }) => {
+    const campos = Object.assign({}, ...itens.map((item) => item.campos));
+    const { valorAtual } = campos;
+    if (valorAtual?.data) {
+      const { valor, data } = montarAtualizacaoDeValor(
+        valorAtual.valor,
+        valorAtual.data
+      ).registro;
+      campos.valorAtual = { ...linha.processo?.valorAtual, valor, data };
     }
-    aoAvancar(i, tarefas.length);
-
-    const pilotoId = getPilotoId(tarefa.itens);
-    if (pilotosComFalha.has(pilotoId)) {
-      anotar(
-        tarefa,
-        "naoTentado",
-        `Depende do piloto ${formatProcessoForDisplay(
-          esperados.get(pilotoId)?.numeroProcesso || pilotoId
-        )}, que não foi gravado: ${pilotosComFalha.get(pilotoId)}`
-      );
-      continue;
-    }
-
-    try {
-      if (!navigator.onLine)
-        throw new Interrupcao("Sem internet.", "naoTentado");
-      try {
-        await comLimite(conferirAntes(tarefa), ESPERA_DA_LEITURA_MS);
-      } catch (error) {
-        if (error instanceof Aviso || error.code === "permission-denied")
-          throw error;
-        // Só leitura: nada foi enviado para gravação.
-        throw new Interrupcao(explicarErro(error), "naoTentado");
-      }
-      await gravarProcesso(tarefa, { banco, esperados });
-      anotar(tarefa, "gravado");
-      esperados.set(
-        id,
-        Object.assign({}, processo, ...tarefa.itens.map((item) => item.campos))
-      );
-    } catch (error) {
-      console.error("Falha ao gravar um processo da conferência:", error);
-      const motivo = explicarErro(error);
-      anotar(
-        tarefa,
-        error.resultado || "falhou",
-        error.resultado === "naoConfirmado"
-          ? `${motivo} A gravação pode ter ocorrido.`
-          : motivo
-      );
-      pilotosComFalha.set(id, motivo);
-      if (error instanceof Interrupcao || error.code === "permission-denied")
-        interrupcao = motivo;
-    }
-  }
-  aoAvancar(tarefas.length, tarefas.length);
-  return { resultados, interrupcao };
+    return { id: getId(linha), novo: !linha.processo, campos };
+  });
 }
 
 // ==================================================================
@@ -420,27 +261,13 @@ export async function conferirGravacao(conteudo, resultados) {
   resultados.forEach((registro, item) => {
     const final = finais.get(item.id);
     registro.final = final?.banco || "";
-    const estaNoBanco = final?.estado === "igual";
-    if (registro.resultado === "naoConfirmado") {
-      registro.resultado = estaNoBanco ? "gravado" : "falhou";
-      registro.motivo = estaNoBanco
-        ? "O banco demorou a responder, mas a comparação final confirmou a gravação."
-        : "O banco não respondeu a tempo, e a comparação final não encontrou a mudança.";
-    } else if (registro.resultado === "gravado" && !estaNoBanco) {
-      registro.resultado = "alterado";
-      registro.motivo =
-        final?.impedimento ||
-        "Foi gravado, mas a comparação final encontrou outro conteúdo. Outra pessoa pode ter alterado o processo em seguida.";
-    } else if (registro.resultado !== "gravado" && estaNoBanco) {
-      registro.motivo += " Na comparação final, o SASIF já estava assim.";
-    }
+    corrigirResultado(registro, final?.estado === "igual", final?.impedimento);
   });
   return { comparacao, avisos: listarAvisosFinais(banco, resultados) };
 }
 
 /** Repete, depois da gravação, as consultas feitas fora das transações. */
 function listarAvisosFinais({ processos, deOutros }, resultados) {
-  const porId = new Map(processos.map((p) => [p.id, p]));
   const todos = [...processos, ...deOutros];
   const avisos = new Set();
   resultados.forEach(({ resultado }, item) => {
@@ -450,21 +277,10 @@ function listarAvisosFinais({ processos, deOutros }, resultados) {
     const gravados = todos.filter((p) => p.numeroProcesso === numero);
     if (gravados.length > 1)
       avisos.add(`O processo ${exibido} está cadastrado mais de uma vez.`);
-    gravados.forEach((p) => {
-      if (!["tipo", "novo"].includes(item.bloco)) return;
-      if (
-        p.tipoProcesso === "apenso" &&
-        porId.get(p.processoPilotoId)?.tipoProcesso !== "piloto"
-      )
-        avisos.add(`O apenso ${exibido} está sem piloto válido.`);
-      if (
-        p.tipoProcesso !== "piloto" &&
-        processos.some(
-          (a) => a.tipoProcesso === "apenso" && a.processoPilotoId === p.id
-        )
-      )
-        avisos.add(`O processo ${exibido} não é piloto, mas tem apenso vinculado.`);
-    });
+    if (["tipo", "novo"].includes(item.bloco))
+      gravados.forEach((p) =>
+        listarProblemasDoVinculo(p, processos).forEach((a) => avisos.add(a))
+      );
   });
   return [...avisos];
 }

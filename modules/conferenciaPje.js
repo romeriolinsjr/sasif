@@ -3,7 +3,7 @@
 // Responsabilidade: Conferência dos processos com o PJe: a página e as
 // exportações (a planilha com todos os devedores e o arquivo de conferência de um
 // devedor). As exportações não gravam nada. O arquivo preenchido é aberto por
-// importacaoConferencia.js.
+// importacaoConferencia.js, e o backup do devedor, por telaDesfazer.js.
 // ==================================================================
 
 import { db } from "./firebase.js";
@@ -26,6 +26,7 @@ import {
 import { ordenarProcessosParaExportacao } from "./devedores.js";
 import { escolherArquivoDeConferencia } from "./importacaoConferencia.js";
 import { buscarDataDoCalculo } from "./regrasProcessos.js";
+import { escolherBackupDoDevedor } from "./telaDesfazer.js";
 import * as state from "./state.js";
 import {
   escaparTexto,
@@ -73,6 +74,10 @@ export function renderConferenciaPjePage() {
           ? `<div class="setting-card" id="importar-arquivo-conferencia">
         <h3>Abrir Arquivo Preenchido</h3>
         <p>Compara com o SASIF um arquivo de conferência já preenchido e grava os itens que você aprovar.</p>
+      </div>
+      <div class="setting-card" id="desfazer-gravacao">
+        <h3>Desfazer Gravação</h3>
+        <p>Abre o backup de um devedor, feito antes de uma gravação, e devolve aos valores anteriores os processos que você marcar.</p>
       </div>`
           : ""
       }
@@ -90,6 +95,9 @@ export function renderConferenciaPjePage() {
   document
     .getElementById("importar-arquivo-conferencia")
     ?.addEventListener("click", escolherArquivoDeConferencia);
+  document
+    .getElementById("desfazer-gravacao")
+    ?.addEventListener("click", escolherBackupDoDevedor);
 
   // Só no ambiente de teste: cartão "Gerar Arquivo de Importação Fictício".
   if (!EM_PRODUCAO && ehAdministrador) {

@@ -1,6 +1,6 @@
 # SASIF: contextualização do projeto
 
-*Atualizada em 30/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo, ícone de exportação dos Relatórios, unificação das regras repetidas, exibição da data do cálculo, edição dos encaminhamentos na aba Eixos, busca de CDAs ligadas por "e", painel dos Grandes Devedores, retirada do Modo de Teste da restauração, painel atualizado em tempo real, busca por trecho da CDA, arquivo de conferência de um devedor, separação das regras do processo, abertura do app logo depois de uma publicação, comparação do arquivo de conferência preenchido e gravação dos itens aprovados).*
+*Atualizada em 31/12/2026, com base na leitura do código do commit `887fd6d` (21/12/2025) e nas alterações posteriores (ambiente de teste, restauração segura, horário das audiências, data do cálculo, textos com aspas, consulta dos processos no banco, apensos sem piloto válido, exclusões completas, troca do anexo de evento, exibição dos textos, telas conforme o perfil, rolagem, topo e fechamento das janelas, mensagens do login, soma da dívida, status inicial do apenso, aviso de piloto suspenso ou extinto, motivo da suspensão obrigatório, retirada da importação em lote, status ao desapensar e ao trocar o piloto, início das tarefas, reabertura da investigação arquivada, fase "Aguardando julgamento", data-limite dos encaminhamentos, correções nas datas e nos atrasos das tarefas, correções nas exportações, no relatório de incidentes e na busca, exportação para a conferência com o PJe, responsáveis dos encaminhamentos, gravação das demandas por mais de uma pessoa, cadastro de demanda sem duplicação, filtro "Ativo" dos relatórios, limpeza das sobras de exclusões, retirada do botão de completar CDAs, data do último backup, versão fixa das bibliotecas de PDF, aviso de backup antigo, ícone de exportação dos Relatórios, unificação das regras repetidas, exibição da data do cálculo, edição dos encaminhamentos na aba Eixos, busca de CDAs ligadas por "e", painel dos Grandes Devedores, retirada do Modo de Teste da restauração, painel atualizado em tempo real, busca por trecho da CDA, arquivo de conferência de um devedor, separação das regras do processo, abertura do app logo depois de uma publicação, comparação do arquivo de conferência preenchido, gravação dos itens aprovados, backup de um devedor antes da gravação, "Desfazer Gravação" e backup completo mais rápido).*
 
 Este documento descreve o que o sistema faz **hoje**. A indicação "(muda no P...)" aponta uma alteração já decidida, descrita em `PLANEJAMENTO.md` e ainda não implementada.
 
@@ -54,6 +54,7 @@ Aplicativo web, instalável como PWA, que substituiu uma planilha de Excel no co
 ### 3.2 Valor da dívida
 - O valor vigente fica em `valorAtual` (`valor` e `data` do cálculo). As atualizações ficam em `historicoValores`.
 - **Data do cálculo:** só a informada no botão "Atualizar", que é gravada à meia-noite em ponto. No cadastro, na edição e na antiga importação, a data gravada é o momento da gravação. Para distinguir, usar sempre `getDataDoCalculoInformada` (`utils.js`). Para obter a data do valor vigente, inclusive a recuperada do histórico, usar `buscarDataDoCalculo` (`regrasProcessos.js`), que serve à página do processo e ao arquivo de conferência.
+- **Valor devolvido por "Desfazer Gravação":** gera no histórico o registro "Gravação Desfeita", com a data do cálculo que se conhecia antes (`dataDoCalculo`) e a data gravada que voltou (`dataRestaurada`). Enquanto o valor vigente for esse, vale a data do registro.
 - **Exibição, na página do processo:** "cálculo de" ou "registrado em (...), sem data do cálculo". As edições anteriores a 22/12/2026 trocavam a data do cálculo pela da edição. Por isso, o app procura a data certa no histórico, pelo mesmo valor, sem alterar o banco; se esse valor também foi registrado por edição, vale "registrado em".
 - **Botão "Atualizar":** o usuário informa o valor e a data do cálculo. **Edição do processo:** se o valor mudar, grava a data do dia e registra no histórico; se não mudar, não toca no valor nem na data.
 - `valorDivida` é o **formato antigo**: o app lê, mas não grava mais. Para obter o valor, usar sempre `getValorDaDivida` (`utils.js`).
@@ -119,7 +120,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **Prazo do encaminhamento:** texto livre (`prazo`, o que o juiz fixou), data-limite (`dataLimite`) ou ambos. Só a data gera alerta; o app não interpreta o texto.
 - **Alerta** (`getDataLimiteInfo`, em `utils.js`): só para os pendentes, vermelho se vencido e amarelo se vence hoje ou em até 7 (sete) dias. Aparece nas abas Encaminhamentos e Eixos e no Dashboard, que lista só os que têm alerta.
 
-### 3.7 Conferência com o PJe (`conferenciaPje.js`, `comparacaoConferencia.js` e `importacaoConferencia.js`)
+### 3.7 Conferência com o PJe (`conferenciaPje.js`, `comparacaoConferencia.js`, `importacaoConferencia.js` e `telaDesfazer.js`)
 - **Exportação única** (Configurações → Conferência com o PJe): CSV com os processos de todos os devedores, para comparar com o PJe fora do SASIF. Não grava nada. A verificação periódica está no P24.
 - **Arquivo de conferência** (mesma página): `.json` com a situação de todos os processos de **um** devedor, inclusive as CDAs, como estão no campo, e as observações do devedor, só para leitura. Também não grava nada. Usa números e nomes, e não os identificadores internos; identifica o banco de origem e a versão do formato. As partes `alteracoes` e `novos` saem vazias, para preenchimento fora do SASIF.
 - **Formato do arquivo de conferência:** campos, obrigatoriedade, valores aceitos e exemplos ficam em `docs/ARQUIVO_DE_CONFERENCIA.md`. Ao mudar o que a tela aceita ou o que a exportação grava, atualizar esse documento, de que depende quem preenche o arquivo.
@@ -129,13 +130,20 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
   - **"Já está assim"** é conferido antes da divergência, para que se possa reabrir o mesmo arquivo depois de parte das correções.
   - **Apenso que depende de piloto do mesmo arquivo:** fica bloqueado enquanto o piloto estiver desmarcado.
   - **Total antes e depois:** usa `somarDividas`, como a página do devedor.
-- **Gravação dos itens marcados** (`gravacaoConferencia.js`), nesta ordem, que não deve mudar: backup automático; confirmação do usuário de que foi salvo; gravação; comparação final, lida do servidor; e relatório em CSV, baixado sozinho, mesmo se a gravação for interrompida. O backup é feito de novo a cada gravação, inclusive ao reabrir o mesmo arquivo; sem ele, nada é gravado. Não muda a data do último backup.
+- **Gravação dos itens marcados** (`gravacaoConferencia.js`), nesta ordem, que não deve mudar: backup do devedor; confirmação do usuário de que foi salvo; gravação; comparação final, lida do servidor; e relatório em CSV, baixado sozinho, mesmo se a gravação for interrompida. O backup é feito de novo a cada gravação, inclusive ao reabrir o mesmo arquivo; sem ele, nada é gravado. Não muda a data do último backup.
   - **Uma transação por processo,** só com os campos aprovados e os que dependem deles, na ordem pilotos, demais e apensos. O valor segue a regra do botão "Atualizar", com registro no histórico, inclusive no processo novo.
   - **Processo novo:** o identificador interno é o número. Se já existir, a gravação é recusada.
   - **Mudança depois de aberto o arquivo:** se atingir o campo a gravar ou outro de que ele dependa (`CAMPOS_CONFERIDOS`), o processo não é gravado. A referência é o que estava na tela, e não a situação exportada.
   - **Falhas:** o problema em um processo não impede os demais, salvo os apensos que o item vincula a ele, se for o piloto. Falta de internet, de resposta ou de permissão interrompe tudo.
   - **"Não confirmado":** o banco não respondeu a tempo, e a gravação pode ter ocorrido. A comparação final esclarece; se não for possível, o usuário atualiza a página e reabre o arquivo.
   - **Retomada e reunião de grupos:** abrir o mesmo arquivo de novo. O que já foi gravado aparece em "Já está assim".
+- **Backup do devedor** (`backupDevedor.js`): baixado antes de gravar e antes de desfazer, com o cadastro do devedor, os processos e o histórico de valores, lidos do servidor. Em `_info`, traz o tipo `backup-devedor`, o banco de origem e as quantidades. Guarda também o que se vai gravar em seguida (`gravacao`), para que se reconheça o que foi alterado depois por outro caminho. A restauração o recusa.
+- **Desfazer Gravação** (mesma página, só administrador; `telaDesfazer.js` e `desfazerGravacao.js`): abre o backup de um devedor, mostra o que mudou desde ele e devolve aos valores anteriores os processos marcados. Segue a mesma ordem e os mesmos cuidados da gravação.
+  - **O que volta:** status, motivo, tipo, piloto, valor, data do cálculo e CDAs, exatamente como estavam, inclusive campo ausente ou formato antigo. O histórico não é apagado.
+  - **Nada é excluído:** o processo cadastrado depois do backup e o que não está mais no devedor são só listados.
+  - **Alterado depois, por outro caminho:** vem desmarcado, com aviso. O app não percebe se a mesma conta salvou o processo sem mudar nenhum dado.
+  - **Piloto e apensos:** quem volta a piloto é gravado antes dos apensos; quem deixa de ser, depois deles. O processo que depende de outro só volta junto com ele. O piloto com apenso cadastrado depois do backup fica impedido.
+  - **Para refazer:** abrir, em "Desfazer Gravação", o backup baixado antes de desfazer.
 - **Comparação de CDAs** (`cdas.js`): reconhece os formatos, separa o que mudou do que é só formatação e confere o dígito verificador, que só gera aviso. O espaço não separa CDAs, porque o número pode tê-lo.
 - **Data do cálculo no arquivo de conferência:** a informada ou a recuperada do histórico, com a origem. Se for desconhecida, vem `null`, nunca a do lançamento. Se a leitura do histórico falhar, o arquivo não é gerado.
 - As duas exportações estão disponíveis também ao perfil `usuario`.
@@ -185,7 +193,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
 - **De preenchimento:** o clique fora não fecha. "x", Esc e "Cancelar" (`data-janela="fechar"`) perguntam antes de descartar, só se algum campo mudou.
 - **Edição da investigação:** "Cancelar" volta aos detalhes; o "x" fecha.
 - **Restauração:** o "x" aciona o primeiro botão da janela, que deve ser o de cancelar ou o único.
-- Os formulários de página inteira (devedor, processo, exequente e motivo) não são janelas e não avisam ao sair. A comparação do arquivo de conferência avisa, se alguma marcação mudou (`definirPerguntaAoSair`, em `navigation.js`).
+- Os formulários de página inteira (devedor, processo, exequente e motivo) não são janelas e não avisam ao sair. A comparação do arquivo de conferência e "Desfazer Gravação" avisam, se alguma marcação mudou (`definirPerguntaAoSair`, em `navigation.js`).
 
 **Busca global** (a partir de três caracteres): razão social e nome fantasia (qualquer trecho), número de processo e de incidente (pelo início) e CDA. Não procura CNPJ, corresponsável nem Investigação Fiscal.
 - **CDA** (`procurarPorCda`, em `main.js`): qualquer trecho, a partir de quatro dígitos; com três, só o número inteiro. Mostra até dez processos, com a CDA encontrada e o aviso de quantos faltam. O processo achado também pelo próprio número aparece uma só vez, sem a indicação da CDA.
@@ -200,7 +208,7 @@ Firebase: Firestore (dados), Storage (anexos) e Authentication (contas). Os vín
 |---|---|
 | `grandes_devedores` | `razaoSocial`, `cnpj` (só dígitos), `nomeFantasia`, `nivelPrioridade` (1 a 3), `observacoes`, `dataUltimaAnalise`, `uidUsuario` |
 | `processos` | `devedorId`, `exequenteId`, `numeroProcesso` (20 dígitos), `tipoProcesso` (`piloto`, `apenso`, `autônomo`, com acento), `processoPilotoId`, `status`, `motivoSuspensaoId`, `cdas`, `cdasNormalizadas`, `valorAtual` |
-| `processos/{id}/historicoValores` | `valor`, `data`, `tipo` |
+| `processos/{id}/historicoValores` | `valor`, `data`, `tipo`; no registro "Gravação Desfeita", também `dataRestaurada` e `dataDoCalculo` |
 | `corresponsaveis` | `processoId`, `nome`, `cpfCnpj` |
 | `penhoras` (constrições) | `processoId`, `descricao`, `valor`, `data` (**texto** AAAA-MM-DD) |
 | `anexos` | `processoId`, `nomeOriginal`, `storagePath`, `downloadURL`, entre outros |
@@ -286,7 +294,11 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 | `comparacaoConferencia.js` | Confere o arquivo preenchido e o compara com o banco. Só lê |
 | `importacaoConferencia.js` | Tela da comparação (filtros, marcação, resumo e CSV) e condução da gravação |
 | `gravacaoConferencia.js` | Grava os itens marcados e faz a comparação final. Não lê a tela |
-| `relatorioConferencia.js` | Resultado da gravação: janela e relatório em CSV |
+| `gravacaoPorProcesso.js` | O que a gravação da conferência e "Desfazer Gravação" fazem igual: uma transação por processo, falhas e interrupção |
+| `backupDevedor.js` | Backup de um só devedor: gera, confere e lê |
+| `desfazerGravacao.js` | Compara o backup do devedor com o banco e devolve os valores. Não lê a tela |
+| `telaDesfazer.js` | Tela de "Desfazer Gravação" e condução da gravação |
+| `relatorioConferencia.js` | Resultado da gravação e de "Desfazer Gravação": janela e relatório em CSV |
 | `exclusoes.js` | Exclusão de um registro com tudo o que está ligado a ele |
 | `sobras.js` | Limpeza dos registros sem dono, deixados por exclusões antigas |
 | `investigacaoFiscal.js` | Investigação Fiscal |
@@ -298,12 +310,12 @@ Site estático, sem etapa de compilação: HTML, CSS e JavaScript em módulos, p
 
 ## 8. Backup e restauração (`configuracoes.js`)
 
-- **Backup:** gera `backup-sasif-AAAA-MM-DD.json` com todas as coleções de `COLLECTIONS_SCHEMA` e, em `_info`, a data, o banco de origem e as quantidades. Sem internet, dá erro. **Não inclui** os arquivos anexos (só os endereços), as contas nem as regras do Firebase.
-- **Data do último backup:** gravada em `controle/ultimoBackup` e exibida no menu lateral só para o administrador. Fica fora do backup e da restauração, para que restaurar um arquivo antigo não mostre a data errada. Os backups automáticos, da restauração e da gravação do arquivo de conferência, não a alteram.
+- **Backup:** gera `backup-sasif-AAAA-MM-DD.json` com todas as coleções de `COLLECTIONS_SCHEMA` e, em `_info`, a data, o banco de origem e as quantidades. Lê cada coleção uma só vez e o histórico de valores em blocos paralelos. Sem internet, dá erro. **Não inclui** os arquivos anexos (só os endereços), as contas nem as regras do Firebase.
+- **Data do último backup:** gravada em `controle/ultimoBackup` e exibida no menu lateral só para o administrador. Fica fora do backup e da restauração, para que restaurar um arquivo antigo não mostre a data errada. O backup automático da restauração e os de um devedor não a alteram.
 - **Aviso de backup antigo:** no topo do Dashboard, só para o administrador, quando o último backup tem mais de 7 (sete) dias ou não há registro dele. O limite fica só em `getAvisoDeBackup` (`utils.js`), usada também na cor da data no menu. Se a data não puder ser lida, não há aviso, para não dar alarme falso.
 - **Restauração:** substitui o conteúdo do banco pelo do arquivo, nesta ordem, que não deve mudar: conferir o arquivo; mostrar o resumo; gerar um backup automático do estado atual; gravar; conferir; apagar o que não consta do arquivo; conferir de novo. Se falhar, basta repetir com o mesmo arquivo ou restaurar o backup automático.
 - **O que a restauração mantém:** os perfis de acesso (`usuarios`), as coleções ausentes do arquivo e o histórico de valores que ele não informar.
-- **Arquivo recusado:** vazio, danificado, com quantidades divergentes de `_info`, sem devedores, processos ou exequentes, ou gerado em outro banco. Os backups anteriores a 22/12/2026 não têm `_info`; neles, a origem e as quantidades não são conferidas.
+- **Arquivo recusado:** backup de um só devedor, vazio, danificado, com quantidades divergentes de `_info`, sem devedores, processos ou exequentes, ou gerado em outro banco. Os backups anteriores a 22/12/2026 não têm `_info`; neles, a origem e as quantidades não são conferidas.
 - **Limitação:** nada impede que outra pessoa edite dados durante a restauração. A janela pede que todos fechem o SASIF.
 - **No ambiente de teste**, antes de restaurar, o app avisa para nunca usar um backup real.
 
@@ -349,6 +361,7 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Conversão de datas em todos os níveis no backup e na restauração | As demandas têm datas dentro de listas |
 | Datas marcadas antes do `JSON.stringify` (`marcarDatas`) | O Firebase as converte antes, sem a marca, e elas deixariam de ser datas ao restaurar |
 | Leitura com `source: "server"` no backup e na restauração | Sem internet, o Firestore responde "zero itens", sem erro |
+| Recusa do backup de um devedor antes de qualquer outra conferência (`lerArquivoDeBackup`, em `configuracoes.js`) | A restauração apaga o que não consta do arquivo: apagaria os outros devedores |
 | Limite de espera nas gravações da restauração | Sem internet, a gravação espera para sempre, sem erro |
 | Conferência com `COLLECTIONS_SCHEMA`, backup automático e digitação de "RESTAURAR" | Protegem uma operação irreversível |
 | Divisão de consultas em blocos de 10 e de gravações em lotes de 500 | Limites do Firebase nessa versão |
@@ -363,8 +376,9 @@ Se a coleção for ligada a processo, devedor ou investigação, incluí-la tamb
 | Remoção só do service worker e das cópias do SASIF (`teste/ambienteTeste.js`) | Outro app do usuário pode usar o mesmo endereço local |
 | Conferência de cada arquivo com o servidor e cópia fora da memória da aba (`CONFERIR_NO_SERVIDOR` e `semCopiaNaMemoria`, em `service-worker.js`) | O navegador reaproveita os arquivos por alguns minutos. Logo depois de uma publicação, misturava novos e antigos, e o app não abria (ocorreu em 30/12/2026). As duas são necessárias |
 | `podeSairDaPagina` também ao abrir a página do devedor (`devedores.js`) | Pela busca, ela não passa por `navigateTo`; sem isso, as marcações da comparação seriam perdidas sem aviso |
-| Campos em ordem alfabética ao comparar o processo com o que estava na tela (`normalizar`, em `gravacaoConferencia.js`) | O Firebase pode devolver valor e data em ordem trocada, e o processo parecia alterado sem ter sido (ocorreu nos testes de 30/12/2026). O emulador não mostra isso |
-| Conferência da resposta perdida (`enviada` e `jaTemOProposto`, em `gravacaoConferencia.js`) | O Firebase repete a transação quando a resposta se perde; sem ela, a própria gravação pareceria mudança de outra pessoa |
+| Campos em ordem alfabética ao comparar o processo com o que estava na tela (`normalizar`, em `gravacaoPorProcesso.js`) | O Firebase pode devolver valor e data em ordem trocada, e o processo parecia alterado sem ter sido (ocorreu nos testes de 30/12/2026). O emulador não mostra isso |
+| Conferência da resposta perdida (`enviada` e `jaTemOProposto`, em `gravacaoPorProcesso.js`) | O Firebase repete a transação quando a resposta se perde; sem ela, a própria gravação pareceria mudança de outra pessoa |
+| Registro "Gravação Desfeita" com a data que se conhecia (`montarRegistroDeValorDesfeito`, em `regrasProcessos.js`) | O histórico não é apagado; se a gravação mudou só a data, e não o valor, a data desfeita reapareceria |
 | Processo novo lido fora da transação e gravado só com `set` (`gravacaoConferencia.js`) | Com leitura e gravação juntas, o Firebase 9.6.1 recusa o identificador que já foi usado e excluído |
 | Apóstrofo no início do texto que pareça fórmula, nos CSV da comparação e da gravação (`semFormula`) | O Excel trataria o texto como fórmula, e não como texto |
 | Marca invisível no início do CSV | Faz o Excel exibir os acentos |
@@ -377,8 +391,8 @@ Usar sempre estas funções, sem repetir a regra em outra tela. Não há, hoje, 
 |---|---|---|
 | Prazos de análise | `PRAZOS_DE_ANALISE` (`utils.js`) | Cálculo, texto de ajuda e formulário do devedor |
 | Ordem dos processos | `ordenarProcessos` (`utils.js`) | Tela do devedor, exportações e conferência com o PJe |
-| Soma das dívidas | `somarDividas` (`utils.js`) | Página do devedor, painel dos Grandes Devedores e comparação do arquivo de conferência |
-| Data do cálculo do valor vigente | `buscarDataDoCalculo` (`regrasProcessos.js`) | Página do processo, arquivo de conferência e a sua comparação |
+| Soma das dívidas | `somarDividas` (`utils.js`) | Página do devedor, painel dos Grandes Devedores, comparação do arquivo de conferência e "Desfazer Gravação" |
+| Data do cálculo do valor vigente | `buscarDataDoCalculo` e, com o histórico já lido, `resolverDataDoCalculo` (`regrasProcessos.js`) | Página do processo, arquivo de conferência, a sua comparação e "Desfazer Gravação" |
 | Validações, status, motivo, CDAs e atualização do valor do processo | `regrasProcessos.js` | Formulário, promoção, desapensamento, botão "Atualizar", comparação e gravação do arquivo de conferência |
 | Prazo da investigação | `getPrazoStatus` (`utils.js`) | Investigação Fiscal e Dashboard |
 | Tabela de encaminhamentos | `montarTabelaDeEncaminhamentos` (`demandasEstruturais.js`) | Abas Encaminhamentos e Eixos |
@@ -395,6 +409,7 @@ Usar sempre estas funções, sem repetir a regra em outra tela. Não há, hoje, 
 - **Importação em lote retirada, e não adaptada (23/12/2026):** o objetivo passou a ser saber o que mudou no PJe, com aprovação do usuário antes de gravar. O código antigo está no histórico do GitHub.
 - **Backup programado do Google descartado (26/12/2026):** é cobrado à parte, e o usuário não quer custo adicional. Pela mesma razão, a recuperação de arquivos apagados do Storage foi desativada: o anexo excluído não pode ser recuperado. Não propor de novo recursos pagos sem informar o custo.
 - **Gravação em lote da conferência com o PJe (fase 2 do P24) reaberta (30/12/2026):** foi encerrada em 26/12/2026, porque repetiria as regras dos formulários em outro lugar. Foi reaberta porque registrar as correções uma a uma é a parte mais lenta, e as regras foram antes separadas em `regrasProcessos.js`, para uso comum. Regras mantidas na conferência: nada é gravado sem aprovação; apenso com status Baixado não é divergência, salvo extinção; processo não encontrado no PJe só é listado, nunca excluído nem alterado por esse motivo; arquivos com dados reais nunca entram no repositório.
+- **Backup só do devedor antes da gravação (31/12/2026):** substituiu o completo, que era lento e lia dados que a gravação não altera. Como a restauração não serve para um só devedor, foi criado "Desfazer Gravação".
 - **Arquivos do Storage sem registro no banco (26/12/2026):** as exclusões anteriores a 23/12/2026 podem ter deixado alguns. O usuário decidiu não os procurar: não atrapalham o uso, e um programa para apagá-los não poderia ser testado antes nos dados fictícios. Se for preciso, conferir à mão, no console do Firebase: é sobra a pasta de `anexos/` ou `demandas/` cujo nome não aparece num backup novo.
 - **Modo de Teste da restauração retirado (28/12/2026):** gravava o backup em coleções com o sufixo `_TESTE`, no banco em uso, que nenhuma tela mostrava. A conferência do arquivo, o resumo e o backup automático já protegem a restauração. O card "Limpar Dados de Teste", que apagava essas cópias, saiu junto, depois de usado no banco real.
 - **Porta 5510 (22/12/2026):** exclusiva do SASIF, porque o navegador separa os dados por endereço e porta, e outro projeto do usuário usa a 5500.
@@ -408,7 +423,7 @@ Projeto próprio no Firebase (`sasif-teste`), só com dados fictícios e três c
 - **No VS Code:** Live Server na porta **5510** (`.vscode/settings.json`).
 - **Faixa laranja "AMBIENTE DE TESTE"** em todas as telas, com o nome do projeto conectado. No endereço publicado, ela não existe.
 - **Recriar Dados Fictícios** (Configurações → Gerenciamento de Dados, só administrador): apaga tudo, menos `usuarios`, e grava o conjunto padrão, com datas relativas ao dia da recriação e tarefas para cada conta.
-- **Simular Falha na Gravação** (Conferência com o PJe, só administrador; `teste/falhasDaGravacao.js`): escolhe a falha da próxima gravação, para usar com o arquivo de situações variadas. Abrir a página de novo a desfaz.
+- **Simular Falha na Gravação** (Conferência com o PJe, só administrador; `teste/falhasDaGravacao.js`): escolhe a falha da próxima gravação, para usar com o arquivo de situações variadas ou com "Desfazer Gravação". Abrir a página de novo a desfaz.
 - **Gerar Arquivo Preenchido Fictício** (Conferência com o PJe, só administrador; `teste/arquivoFicticio.js`): gera arquivos com situações variadas, com 200 processos ou com erros. Depende dos devedores "Conferência Modelo Ltda." e "Volume Fictício S.A." do conjunto padrão.
 - **Anexos simulados:** nenhum arquivo é enviado nem guardado; o link abre uma página de aviso. Arquivo com "erro" no nome simula falha de envio; com "preso", falha de exclusão; e com "sumido", arquivo que já não existe. O envio verdadeiro e as regras do Storage **não** são testados aqui. O simulador imita só as funções do Storage que o app usa; se outra for usada, incluí-la em `teste/storageSimulado.js`.
 - **Service worker:** não é registrado; se houver um do SASIF no endereço local, é removido com as cópias.
