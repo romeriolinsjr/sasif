@@ -583,6 +583,10 @@ body {
   border-bottom: 1px solid var(--cor-borda);
   padding-bottom: 10px;
 }
+#edit-devedor-btn {
+  float: right;
+  margin: -4px -4px 0 16px;
+}
 .detail-header-card p {
   margin: 0;
   font-size: 16px;
