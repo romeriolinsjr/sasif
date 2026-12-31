@@ -1,12 +1,13 @@
 // ==================================================================
 // Módulo: relatorioConferencia.js
-// Responsabilidade: Resultado da gravação do arquivo de conferência: a janela e
-// o relatório em CSV. Reúne também o que o CSV da comparação usa igual.
+// Responsabilidade: Resultado da gravação do arquivo de conferência e de
+// "Desfazer Gravação": a janela e o relatório em CSV. Reúne também o que as duas
+// telas e o CSV da comparação usam igual.
 // ==================================================================
 
 import { baixarCsv } from "./conferenciaPje.js";
 import { NOMES_DOS_BLOCOS } from "./comparacaoConferencia.js";
-import { RESULTADOS } from "./gravacaoConferencia.js";
+import { RESULTADOS } from "./gravacaoPorProcesso.js";
 import {
   escaparTexto,
   formatCurrency,
@@ -37,6 +38,29 @@ export function tabelarTotais(somas, exequentes) {
   return [...linhas, { nome: "TOTAL", valores: somas.map((s) => s.total) }];
 }
 
+export const formatarDiferenca = (valor) =>
+  `${valor > 0.004 ? "+ " : ""}${formatCurrency(Math.abs(valor) < 0.005 ? 0 : valor)}`;
+
+/** A dívida antes e depois do que está marcado, por exequente. */
+export function montarTabelaDeDiferenca(antes, depois, exequentes) {
+  return `<table class="data-table conf-totais">
+        <thead><tr><th>Dívida</th><th>Antes</th><th>Depois</th><th>Diferença</th></tr></thead>
+        <tbody>${tabelarTotais([antes, depois], exequentes)
+          .map(
+            ({ nome, valores: [a, d] }) =>
+              `<tr><td>${escaparTexto(nome)}</td><td>${formatCurrency(
+                a
+              )}</td><td>${formatCurrency(d)}</td><td>${formatarDiferenca(
+                d - a
+              )}</td></tr>`
+          )
+          .join("")}</tbody>
+      </table>
+      <p class="conf-nota">Processos na soma: ${antes.quantidade} → ${
+        depois.quantidade
+      }. Extintos, fora da soma: ${antes.extintos} → ${depois.extintos}.</p>`;
+}
+
 /** Quantos itens tiveram cada resultado. */
 function contar({ resultados }) {
   const quantidades = {};
@@ -50,7 +74,8 @@ function contar({ resultados }) {
  * Monta o conteúdo da janela do resultado.
  * @param {object} gravacao - "resultados", "interrupcao", "avisos", "somas"
  * (antes, esperado e, se houve comparação final, obtido), "somaDosGravados",
- * "erroFinal", "exequentes" e "nomeDoRelatorio".
+ * "erroFinal", "exequentes", "nomeDoRelatorio", "nomeDoBackup" e "comoRetomar",
+ * a frase que diz o que ocorre ao abrir o mesmo arquivo de novo.
  */
 export function montarResultado(gravacao) {
   const { resultados, interrupcao, avisos, erroFinal } = gravacao;
@@ -104,7 +129,7 @@ export function montarResultado(gravacao) {
         ? `<p class="conf-impedimento">Não foi possível comparar de novo com o SASIF: ${escaparTexto(
             erroFinal
           )}</p>
-          <p><strong>O que fazer:</strong> quando a conexão voltar, atualize a página (tecla F5) e abra de novo o mesmo arquivo. O que foi gravado aparecerá em "Já está assim". O que não foi aparecerá para gravar.</p>`
+          <p><strong>O que fazer:</strong> quando a conexão voltar, atualize a página (tecla F5) e abra de novo o mesmo arquivo. ${escaparTexto(gravacao.comoRetomar)}</p>`
         : resultados.size > (quantidades.gravado || 0)
           ? `<p><strong>O que fazer:</strong> feche esta janela. A tela mostrará o que falta, já comparado com a situação atual.</p>`
           : `<p><strong>Tudo o que você aprovou foi gravado e conferido.</strong> Não é preciso fazer mais nada.</p>`

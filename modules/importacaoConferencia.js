@@ -19,7 +19,6 @@ import {
 import { definirPerguntaAoSair, podeSairDaPagina } from "./navigation.js";
 import {
   abrirJanela,
-  baixarBackupAutomatico,
   carimboDeHora,
   explicarErro,
 } from "./configuracoes.js";
@@ -34,10 +33,17 @@ import {
   lerSituacaoNoBanco,
 } from "./comparacaoConferencia.js";
 import { descreverCda, digitoNaoConfere } from "./cdas.js";
-import { conferirGravacao, gravarItens } from "./gravacaoConferencia.js";
+import {
+  conferirGravacao,
+  gravarItens,
+  listarPropostas,
+} from "./gravacaoConferencia.js";
+import { fazerBackupDoDevedor, montarAvisoDoBackup } from "./backupDevedor.js";
 import {
   baixarRelatorio,
+  formatarDiferenca,
   montarResultado,
+  montarTabelaDeDiferenca,
   semFormula,
   tabelarTotais,
 } from "./relatorioConferencia.js";
@@ -672,9 +678,6 @@ function ligarEventos() {
 
 const getMarcados = () => [...tela.itens.values()].filter(estaMarcado);
 
-const formatarDiferenca = (valor) =>
-  `${valor > 0.004 ? "+ " : ""}${formatCurrency(Math.abs(valor) < 0.005 ? 0 : valor)}`;
-
 function renderResumo() {
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay";
@@ -699,10 +702,6 @@ function montarResumo() {
     linha.itens.some(estaMarcado)
   );
   const { antes, depois } = calcularTotais(tela.comparacao, marcados);
-  const linhas = tabelarTotais(
-    [antes, depois],
-    tela.comparacao.banco.exequentes
-  );
   const comDecisao = Object.entries(ALERTAS)
     .filter(([, { decisao }]) => decisao)
     .map(([alerta, { nome }]) => [
@@ -740,22 +739,7 @@ function montarResumo() {
       <p>Ficam de fora: ${pendentes.length - marcados.length} item(ns) desmarcado(s) e ${
         impedidos.length
       } impedido(s).</p>
-      <table class="data-table conf-totais">
-        <thead><tr><th>Dívida</th><th>Antes</th><th>Depois</th><th>Diferença</th></tr></thead>
-        <tbody>${linhas
-          .map(
-            ({ nome, valores: [a, d] }) =>
-              `<tr><td>${escaparTexto(nome)}</td><td>${formatCurrency(
-                a
-              )}</td><td>${formatCurrency(d)}</td><td>${formatarDiferenca(
-                d - a
-              )}</td></tr>`
-          )
-          .join("")}</tbody>
-      </table>
-      <p class="conf-nota">Processos na soma: ${antes.quantidade} → ${
-        depois.quantidade
-      }. Extintos, fora da soma: ${antes.extintos} → ${depois.extintos}.</p>
+      ${montarTabelaDeDiferenca(antes, depois, tela.comparacao.banco.exequentes)}
     </div>`;
 }
 
@@ -840,8 +824,13 @@ async function iniciarGravacao() {
   gravando = true;
   try {
     const carimbo = carimboDeHora();
-    const nomeDoBackup = `backup-sasif-antes-da-importacao-${carimbo}.json`;
-    if (!(await fazerBackup(nomeDoBackup))) return;
+    const nomeDoBackup = `backup-devedor-antes-da-importacao-${carimbo}.json`;
+    const backupFeito = await fazerBackupDoDevedor(
+      tela.comparacao.banco.devedor.id,
+      nomeDoBackup,
+      listarPropostas(tela.comparacao, marcados)
+    );
+    if (!backupFeito) return;
     if (!(await confirmarGravacao(marcados, nomeDoBackup))) {
       showToast("Gravação cancelada. Nada foi alterado.", "info");
       return;
@@ -853,35 +842,11 @@ async function iniciarGravacao() {
   }
 }
 
-async function fazerBackup(nomeDoBackup) {
-  showLoadingOverlay("Gerando o backup antes da gravação...");
-  try {
-    await baixarBackupAutomatico(nomeDoBackup);
-    return true;
-  } catch (error) {
-    console.error("Erro no backup antes da gravação:", error);
-    hideLoadingOverlay();
-    await abrirJanela({
-      titulo: "A gravação não foi iniciada",
-      paragrafos: [
-        `Não foi possível gerar o backup: ${explicarErro(error)}`,
-        "Nada foi gravado. As suas marcações continuam na tela. Tente de novo.",
-      ],
-      botoes: [{ texto: "Fechar", valor: true }],
-    });
-    return false;
-  } finally {
-    hideLoadingOverlay();
-  }
-}
-
 /** O navegador não informa se o arquivo foi salvo; por isso, o usuário confirma. */
 function confirmarGravacao(marcados, nomeDoBackup) {
   const conteudo = document.createElement("div");
   conteudo.innerHTML = `${montarResumo()}
-    <p class="conf-backup"><strong>Backup:</strong> confira se o arquivo "${escaparTexto(
-      nomeDoBackup
-    )}" está na sua pasta de downloads. Se não estiver, clique em "Cancelar".</p>`;
+    ${montarAvisoDoBackup(nomeDoBackup)}`;
   return abrirJanela({
     titulo: `Gravar ${marcados.length} item(ns)?`,
     conteudo,
@@ -906,6 +871,8 @@ async function gravarEMostrar(marcados, carimbo, nomeDoBackup) {
     avisos: [],
     somas: [antes, esperado],
     erroFinal: "",
+    comoRetomar:
+      'O que foi gravado aparecerá em "Já está assim". O que não foi aparecerá para gravar.',
   };
 
   showLoadingOverlay("Iniciando a gravação...");

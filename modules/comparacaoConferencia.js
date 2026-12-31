@@ -563,13 +563,13 @@ export const NOMES_DOS_BLOCOS = {
   cdas: "CDAs",
 };
 
-const descreverStatus = (status, motivo) =>
+export const descreverStatus = (status, motivo) =>
   status === "Suspenso" ? `Suspenso (${motivo || "sem motivo"})` : status;
-const descreverTipo = (tipo, piloto) =>
+export const descreverTipo = (tipo, piloto) =>
   tipo === "apenso"
     ? `apenso do piloto ${formatProcessoForDisplay(piloto) || "não encontrado"}`
     : tipo || "tipo não informado";
-const descreverValor = (valor, data) =>
+export const descreverValor = (valor, data) =>
   `${formatCurrency(valor)} (${
     data ? `cálculo de ${exibirData(data)}` : "sem data do cálculo"
   })`;

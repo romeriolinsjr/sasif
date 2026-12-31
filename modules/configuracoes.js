@@ -185,6 +185,10 @@ const COLECAO_DE_PERFIS = "usuarios";
 const TAMANHO_DO_LOTE = 400; // O limite do Firebase é 500 gravações
 const LIMITE_DE_CARACTERES_DO_LOTE = 4000000; // O limite do Firebase é 10 MB
 const LIMITE_DE_ESPERA_MS = 60000;
+const DOCUMENTOS_POR_VEZ = 50; // Leituras simultâneas das subcoleções
+
+/** Identifica, em "_info", o backup de um só devedor (backupDevedor.js). */
+export const TIPO_BACKUP_DE_DEVEDOR = "backup-devedor";
 
 /**
  * Converte as datas do arquivo de backup em datas do Firestore, em todos os
@@ -253,7 +257,7 @@ export async function startBackupProcess() {
   )
     return;
 
-  showLoadingOverlay("Calculando o total de itens para o backup...");
+  showLoadingOverlay("Lendo os dados para o backup...");
   try {
     const conteudo = await gerarBackup();
     const dia = carimboDeHora().slice(0, 10);
@@ -289,13 +293,7 @@ export async function startBackupProcess() {
  * @returns {Promise<string>}
  */
 async function gerarBackup() {
-  const counts = await Promise.all(
-    Object.keys(COLLECTIONS_SCHEMA).map((collectionName) =>
-      lerDoServidor(db.collection(collectionName)).then((snap) => snap.size)
-    )
-  );
-  const totalDocs = counts.reduce((sum, count) => sum + count, 0);
-  const dados = await fetchAllDataForBackup({ current: 0, total: totalDocs });
+  const dados = await fetchAllDataForBackup();
 
   updateLoadingOverlay(100, "Finalizando e gerando arquivo...");
   const info = {
@@ -305,16 +303,6 @@ async function gerarBackup() {
     quantidades: contarItens(dados),
   };
   return JSON.stringify({ _info: info, ...marcarDatas(dados) }, null, 2);
-}
-
-/**
- * Gera, confere e baixa um backup, sem mudar a data do último backup. Se algo
- * falhar, dá erro: quem chama não deve gravar nada.
- */
-export async function baixarBackupAutomatico(nomeDoArquivo) {
-  const conteudo = await gerarBackup();
-  lerArquivoDeBackup(conteudo);
-  downloadBackupFile(conteudo, nomeDoArquivo);
 }
 
 /** Conta os itens de cada coleção e subcoleção de um backup. */
@@ -330,55 +318,63 @@ function contarItens(dados) {
   return quantidades;
 }
 
-async function fetchAllDataForBackup(progressTracker) {
+/** Lê cada coleção uma só vez; depois, as subcoleções, com o andamento na tela. */
+async function fetchAllDataForBackup() {
+  const nomes = Object.keys(COLLECTIONS_SCHEMA);
+  const snapshots = await Promise.all(
+    nomes.map((nome) => lerDoServidor(db.collection(nome)))
+  );
+  const total = snapshots.reduce((soma, { size }) => soma + size, 0);
+  let lidos = 0;
   const backupData = {};
-  for (const collectionName in COLLECTIONS_SCHEMA) {
-    const collectionRef = db.collection(collectionName);
-    const schema = COLLECTIONS_SCHEMA[collectionName];
-
-    backupData[collectionName] = await fetchCollectionDataRecursive(
-      collectionRef,
-      schema,
-      progressTracker
+  for (const [i, nome] of nomes.entries())
+    backupData[nome] = await lerComSubcolecoes(
+      snapshots[i].docs,
+      COLLECTIONS_SCHEMA[nome],
+      (quantidade) => {
+        lidos += quantidade;
+        updateLoadingOverlay(
+          Math.round((lidos / total) * 100),
+          `Fazendo backup: ${lidos} / ${total} itens...`
+        );
+      }
     );
-  }
   return backupData;
 }
 
-async function fetchCollectionDataRecursive(
-  collectionRef,
-  schema,
-  progressTracker
-) {
-  const snapshot = await lerDoServidor(collectionRef);
-  const data = [];
-
-  for (const doc of snapshot.docs) {
-    if (progressTracker.total > 0) {
-      progressTracker.current++;
-      const percentage = Math.round(
-        (progressTracker.current / progressTracker.total) * 100
-      );
-      updateLoadingOverlay(
-        percentage,
-        `Fazendo backup: ${progressTracker.current} / ${progressTracker.total} itens...`
-      );
-    }
-
-    const docData = { id: doc.id, ...doc.data() };
-    for (const subCollName in schema) {
-      const subCollSchema = schema[subCollName];
-      const subCollRef = doc.ref.collection(subCollName);
-      docData[subCollName] = await fetchCollectionDataRecursive(
-        subCollRef,
-        subCollSchema,
-        { current: 0, total: 0 }
-      );
-    }
-    data.push(docData);
+/**
+ * Monta os itens do backup, com as subcoleções de cada um, lidas em blocos
+ * paralelos.
+ * @param {object[]} docs - Os documentos já lidos.
+ * @param {object} schema - As subcoleções, como em COLLECTIONS_SCHEMA.
+ * @param {(quantidade: number) => void} [aoAvancar]
+ */
+async function lerComSubcolecoes(docs, schema, aoAvancar = () => {}) {
+  const itens = [];
+  for (let i = 0; i < docs.length; i += DOCUMENTOS_POR_VEZ) {
+    const bloco = docs.slice(i, i + DOCUMENTOS_POR_VEZ);
+    itens.push(
+      ...(await Promise.all(
+        bloco.map(async (doc) => {
+          const item = { id: doc.id, ...doc.data() };
+          for (const sub in schema) {
+            const { docs: internos } = await lerDoServidor(
+              doc.ref.collection(sub)
+            );
+            item[sub] = await lerComSubcolecoes(internos, schema[sub]);
+          }
+          return item;
+        })
+      ))
+    );
+    aoAvancar(bloco.length);
   }
-  return data;
+  return itens;
 }
+
+/** Os processos lidos, com o que o backup guarda de cada um. */
+export const lerProcessosParaBackup = (docs) =>
+  lerComSubcolecoes(docs, COLLECTIONS_SCHEMA.processos);
 
 export function downloadBackupFile(jsonString, nomeDoArquivo) {
   const blob = new Blob([jsonString], { type: "application/json" });
@@ -532,6 +528,13 @@ function lerArquivoDeBackup(texto) {
 
   // Backups gerados até dezembro de 2026 não têm "_info".
   const { _info: info = null, ...dados } = conteudo;
+  // Primeira conferência: restaurar este arquivo apagaria os outros devedores.
+  if (info?.tipo === TIPO_BACKUP_DE_DEVEDOR)
+    throw new Error(
+      'Este arquivo é o backup de um só devedor e não pode ser usado em "Restauração de Dados", que apagaria tudo o que não consta dele. Para devolver os processos deste devedor aos valores anteriores, use Configurações → Conferência com o PJe → Desfazer Gravação.'
+    );
+  if (info?.tipo)
+    throw new Error("O arquivo não é um backup completo do SASIF.");
   if (info?.projeto && info.projeto !== db.app.options.projectId)
     throw new Error(
       `Este backup foi gerado em outro banco de dados (${info.projeto}) e não pode ser restaurado aqui (${db.app.options.projectId}).`
