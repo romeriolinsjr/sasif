@@ -464,6 +464,17 @@ export function getDataLimiteInfo(encaminhamento) {
 const LIMITE_DE_DIAS_SEM_BACKUP = 7;
 
 /**
+ * Dias de calendário desde o backup, se ele for antigo. Regra única do limite.
+ * @param {Date} data
+ * @returns {number} Zero, se o backup não for antigo.
+ */
+export function getDiasDeBackupAntigo(data) {
+  const dia = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const dias = Math.round((dia(new Date()) - dia(data)) / 86400000);
+  return dias > LIMITE_DE_DIAS_SEM_BACKUP ? dias : 0;
+}
+
+/**
  * Aviso de backup antigo, em dias de calendário.
  * @param {Date|null|undefined} ultimoBackup null: nunca feito; undefined: não
  *   foi possível ler, caso em que não há aviso, para não dar alarme falso.
@@ -472,12 +483,8 @@ const LIMITE_DE_DIAS_SEM_BACKUP = 7;
 export function getAvisoDeBackup(ultimoBackup) {
   if (ultimoBackup === undefined) return null;
   if (ultimoBackup === null) return "Não há registro de backup.";
-  const dia = (data) =>
-    Date.UTC(data.getFullYear(), data.getMonth(), data.getDate());
-  const dias = Math.round((dia(new Date()) - dia(ultimoBackup)) / 86400000);
-  return dias > LIMITE_DE_DIAS_SEM_BACKUP
-    ? `O último backup foi feito há ${dias} dias.`
-    : null;
+  const dias = getDiasDeBackupAntigo(ultimoBackup);
+  return dias > 0 ? `O último backup foi feito há ${dias} dias.` : null;
 }
 
 /** Chave do mês em "historicoCumprimentos" (AAAA-MM). */

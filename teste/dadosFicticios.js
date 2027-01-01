@@ -239,6 +239,14 @@ function montarDadosFicticios(uids) {
     dataUltimaAnalise: emDias(-3),
   });
 
+  // Mesmo CNPJ: no arquivo de atualização, este devedor deve ficar impedido
+  [1, 2].forEach((n) =>
+    devedor(`dev-repetido-${n}`, 8, `CNPJ Repetido Fictício ${n} Ltda.`, 3, {
+      observacoes: "Cadastrado duas vezes de propósito, com o mesmo CNPJ.",
+      dataUltimaAnalise: emDias(-3),
+    })
+  );
+
   // --- Processos ---
   const processo = (id, devedorId, exequenteId, num, tipo, valor, extras) => {
     const cda = num.slice(0, 7);

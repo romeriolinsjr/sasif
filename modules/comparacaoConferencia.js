@@ -1,7 +1,8 @@
 // ==================================================================
 // Módulo: comparacaoConferencia.js
 // Responsabilidade: Conferir o arquivo de conferência preenchido e compará-lo com
-// o banco. Só lê: não mostra nada na tela nem grava.
+// o banco. Só lê: não mostra nada na tela nem grava. O arquivo de atualização, com
+// vários devedores, usa as mesmas funções (arquivoDeAtualizacao.js).
 // O formato do arquivo está em docs/ARQUIVO_DE_CONFERENCIA.md.
 // ==================================================================
 
@@ -48,7 +49,10 @@ const STATUS = ["Ativo", "Suspenso", "Baixado", "Extinto"];
 export class ArquivoRecusado extends Error {
   constructor(problemas) {
     super("O arquivo foi recusado.");
-    /** @type {{processo: string, campo: string, motivo: string}[]} */
+    /**
+     * O "devedor" só consta do arquivo de atualização.
+     * @type {{devedor?: string, processo: string, campo: string, motivo: string}[]}
+     */
     this.problemas = problemas;
   }
 }
@@ -92,23 +96,69 @@ function lerNumero(numero) {
 }
 
 /**
- * Confere a forma do arquivo, sem consultar o banco. Reúne todos os problemas,
- * em vez de parar no primeiro.
- * @param {string} texto - O conteúdo do arquivo.
- * @returns {object} O arquivo, com os números de processo e de piloto só com
- * dígitos, como no banco.
+ * Reúne os problemas de forma, em vez de parar no primeiro.
+ * @param {object[]} problemas - A lista a preencher.
+ * @param {string} [devedor] - O devedor a que se referem, se houver vários.
  */
-export function lerArquivoDeConferencia(texto) {
-  const problemas = [];
+export function criarConferidor(problemas, devedor) {
   const anotar = (processo, campo, motivo) =>
-    problemas.push({ processo, campo, motivo });
+    problemas.push({
+      ...(devedor !== undefined && { devedor }),
+      processo,
+      campo,
+      motivo,
+    });
+  return {
+    anotar,
+    /** Confere os nomes dos campos: um erro de digitação não pode ser ignorado. */
+    conferirCampos: (objeto, aceitos, processo, prefixo = "") =>
+      Object.keys(objeto).forEach((campo) => {
+        if (!aceitos.includes(campo))
+          anotar(
+            processo,
+            prefixo + campo,
+            `campo desconhecido. São aceitos: ${aceitos.join(", ")}`
+          );
+      }),
+    conferirTexto: (objeto, campo, processo, prefixo = "") => {
+      const valor = objeto[campo];
+      if (valor !== undefined && valor !== null && typeof valor !== "string")
+        anotar(processo, prefixo + campo, "deve ser um texto entre aspas");
+    },
+  };
+}
+
+/** O que distingue os dois arquivos que o SASIF abre. */
+const ARQUIVOS = {
+  conferencia: {
+    nome: "um arquivo de conferência",
+    refazer: "Exporte o arquivo de novo",
+    card: "Abrir Arquivo Preenchido",
+  },
+  atualizacao: {
+    nome: "um arquivo de atualização",
+    refazer: "Gere o arquivo de novo",
+    card: "Abrir Arquivo de Atualização",
+  },
+};
+
+/**
+ * Lê o texto e confere se é o arquivo esperado, deste banco. Se não for, o resto
+ * não faz sentido, e o arquivo é recusado.
+ * @param {"conferencia"|"atualizacao"} tipo
+ * @param {number} versao - A versão do formato que se sabe ler.
+ */
+export function lerIdentificacao(texto, tipo, versao) {
+  const problemas = [];
+  const { anotar } = criarConferidor(problemas);
   const recusarSeHouver = () => {
     if (problemas.length > 0) throw new ArquivoRecusado(problemas);
   };
+  const { nome, refazer } = ARQUIVOS[tipo];
 
   let conteudo = null;
   if (texto.length > TAMANHO_MAXIMO) {
-    anotar("", "arquivo", "é grande demais para ser um arquivo de conferência");
+    anotar("", "arquivo", `é grande demais para ser ${nome}`);
     recusarSeHouver();
   }
   try {
@@ -118,21 +168,26 @@ export function lerArquivoDeConferencia(texto) {
     recusarSeHouver();
   }
 
-  // --- Identificação: se não for deste sistema, o resto não faz sentido ---
   const info = ehObjeto(conteudo) ? conteudo.arquivo : null;
-  if (
-    !ehObjeto(info) ||
-    info.sistema !== "SASIF" ||
-    info.tipo !== "conferencia"
-  ) {
-    anotar("", "arquivo", "não é um arquivo de conferência do SASIF");
+  if (!ehObjeto(info) || info.sistema !== "SASIF" || info.tipo !== tipo) {
+    const outro =
+      info?.sistema === "SASIF" && Object.hasOwn(ARQUIVOS, info.tipo)
+        ? ARQUIVOS[info.tipo]
+        : null;
+    anotar(
+      "",
+      "arquivo",
+      outro
+        ? `é ${outro.nome}. Use o card "${outro.card}"`
+        : `não é ${nome} do SASIF`
+    );
     recusarSeHouver();
   }
-  if (info.versao !== VERSAO_DO_ARQUIVO)
+  if (info.versao !== versao)
     anotar(
       "",
       "arquivo.versao",
-      `é ${JSON.stringify(info.versao) ?? "ausente"}, e esta tela só lê a versão ${VERSAO_DO_ARQUIVO}. Exporte o arquivo de novo`
+      `é ${JSON.stringify(info.versao) ?? "ausente"}, e esta tela só lê a versão ${versao}. ${refazer}`
     );
   const projeto = db.app.options.projectId;
   if (info.projeto !== projeto)
@@ -144,41 +199,65 @@ export function lerArquivoDeConferencia(texto) {
       }) e não pode ser aberto aqui (${projeto})`
     );
   recusarSeHouver();
+  return conteudo;
+}
 
-  /** Confere os nomes dos campos: um erro de digitação não pode ser ignorado. */
-  const conferirCampos = (objeto, aceitos, processo, prefixo = "") =>
-    Object.keys(objeto).forEach((campo) => {
-      if (!aceitos.includes(campo))
-        anotar(
-          processo,
-          prefixo + campo,
-          `campo desconhecido. São aceitos: ${aceitos.join(", ")}`
-        );
-    });
-  const conferirTexto = (objeto, campo, processo, prefixo = "") => {
-    const valor = objeto[campo];
-    if (valor !== undefined && valor !== null && typeof valor !== "string")
-      anotar(processo, prefixo + campo, "deve ser um texto entre aspas");
-  };
-
-  conferirCampos(
+/**
+ * Confere a forma do arquivo, sem consultar o banco.
+ * @param {string} texto - O conteúdo do arquivo.
+ * @returns {object} O arquivo, com os números de processo e de piloto só com
+ * dígitos, como no banco.
+ */
+export function lerArquivoDeConferencia(texto) {
+  const conteudo = lerIdentificacao(texto, "conferencia", VERSAO_DO_ARQUIVO);
+  const problemas = [];
+  const conferidor = criarConferidor(problemas);
+  conferidor.conferirCampos(
     conteudo,
     ["arquivo", "devedor", "opcoes", "situacao", "alteracoes", "novos"],
     ""
   );
-  conferirCampos(
-    info,
+  conferidor.conferirCampos(
+    conteudo.arquivo,
     ["sistema", "tipo", "versao", "projeto", "geradoEm"],
     "",
     "arquivo."
   );
+  const lido = conferirPartes(conteudo, conferidor);
+  if (problemas.length > 0) throw new ArquivoRecusado(problemas);
+  return lido();
+}
 
+/**
+ * Campos da situação de que cada bloco de "alteracoes" precisa. Sem eles, a
+ * comparação poderia não perceber uma divergência.
+ */
+const SITUACAO_NECESSARIA = {
+  status: ["tipo", "piloto", "status", "motivo"],
+  tipo: ["tipo", "piloto", "status", "motivo", "exequente"],
+  valor: ["valor", "dataDoCalculo"],
+  cdas: ["cdasTexto"],
+};
+
+/**
+ * Confere as partes que tratam de um devedor: "devedor", "situacao", "alteracoes"
+ * e "novos".
+ * @param {object} conteudo - O objeto que tem essas partes.
+ * @param {object} conferidor - O resultado de "criarConferidor".
+ * @param {{propostas: Map, situacoes: Map}} [noArquivo] - Só no arquivo de
+ * atualização: os números já vistos nos outros devedores. A situação dele é
+ * parcial e, por isso, é conferida com mais rigor.
+ * @returns {() => object} O conteúdo com os números só com dígitos. Chamar só se
+ * não houver problema.
+ */
+export function conferirPartes(conteudo, conferidor, noArquivo = null) {
+  const { anotar, conferirCampos, conferirTexto } = conferidor;
   const { devedor, opcoes } = conteudo;
   if (!ehObjeto(devedor)) anotar("", "devedor", "é obrigatório");
   else {
     conferirCampos(
       devedor,
-      ["cnpj", "razaoSocial", "observacoes"],
+      ["cnpj", "razaoSocial", ...(noArquivo ? [] : ["observacoes"])],
       "",
       "devedor."
     );
@@ -187,7 +266,7 @@ export function lerArquivoDeConferencia(texto) {
     conferirTexto(devedor, "razaoSocial", "", "devedor.");
     conferirTexto(devedor, "observacoes", "", "devedor.");
   }
-  if (opcoes !== undefined) {
+  if (!noArquivo && opcoes !== undefined) {
     if (ehObjeto(opcoes))
       conferirCampos(opcoes, ["exequentes", "motivos"], "", "opcoes.");
     else anotar("", "opcoes", "deve ficar como na exportação");
@@ -223,7 +302,7 @@ export function lerArquivoDeConferencia(texto) {
     ["numero", "exequente", "tipo", "piloto", "status", "motivo", "dataDoCalculo", "cdasTexto"].forEach(
       (campo) => conferirTexto(item, campo, processo, "situacao.")
     );
-    if (typeof item.valor !== "number")
+    if (!noArquivo && typeof item.valor !== "number")
       anotar(processo, "situacao.valor", "deve ficar como na exportação");
   });
 
@@ -285,7 +364,8 @@ export function lerArquivoDeConferencia(texto) {
       );
   };
 
-  const vistos = new Set();
+  const vistos = noArquivo?.propostas || new Map();
+  const nomeDoDevedor = devedor?.razaoSocial || devedor?.cnpj || "";
   const conferirNumero = (item, nome, i) => {
     const numero = lerNumero(item.numero);
     const processo = numero
@@ -293,8 +373,14 @@ export function lerArquivoDeConferencia(texto) {
       : String(item.numero || `${nome}, item ${i + 1}`);
     if (!numero) anotar(processo, "numero", "deve ter os 20 dígitos do processo");
     else if (vistos.has(numero))
-      anotar(processo, "numero", "aparece mais de uma vez em alteracoes e novos");
-    vistos.add(numero);
+      anotar(
+        processo,
+        "numero",
+        noArquivo
+          ? `aparece mais de uma vez em alteracoes e novos. A primeira é no devedor "${vistos.get(numero)}"`
+          : "aparece mais de uma vez em alteracoes e novos"
+      );
+    else vistos.set(numero, nomeDoDevedor);
     return processo;
   };
 
@@ -365,10 +451,14 @@ export function lerArquivoDeConferencia(texto) {
     conferirTexto(item, "fonte", processo);
     conferirTexto(item, "observacao", processo);
   });
-  recusarSeHouver();
+  if (noArquivo)
+    conferirSituacaoParcial(situacao, alteracoes, conferidor, {
+      situacoes: noArquivo.situacoes,
+      nomeDoDevedor,
+    });
 
   const soDigitos = (item) => ({ ...item, numero: lerNumero(item.numero) });
-  return {
+  return () => ({
     ...conteudo,
     devedor: { ...devedor, cnpj: String(devedor.cnpj).replace(/\D/g, "") },
     situacao: situacao.map((item) => ({
@@ -385,24 +475,94 @@ export function lerArquivoDeConferencia(texto) {
       ...soDigitos(item),
       piloto: lerNumero(item.piloto),
     })),
+  });
+}
+
+/**
+ * No arquivo de atualização, a situação só tem os processos com mudança e os
+ * campos que a comparação usa. Confere se não falta nenhum.
+ */
+function conferirSituacaoParcial(
+  situacao,
+  alteracoes,
+  { anotar },
+  { situacoes, nomeDoDevedor }
+) {
+  const doDevedor = new Map();
+  situacao.forEach((item, i) => {
+    const numero = lerNumero(item.numero);
+    const processo = numero
+      ? formatProcessoForDisplay(numero)
+      : String(item.numero || `situacao, item ${i + 1}`);
+    if (!numero)
+      anotar(processo, "situacao.numero", "deve ter os 20 dígitos do processo");
+    else if (situacoes.has(numero))
+      anotar(
+        processo,
+        "situacao.numero",
+        `aparece mais de uma vez em situacao. A primeira é no devedor "${situacoes.get(numero)}"`
+      );
+    else situacoes.set(numero, nomeDoDevedor);
+    if (numero) doDevedor.set(numero, item);
+  });
+
+  const problemaDoCampo = (campo, valor) => {
+    if (campo === "status" && !STATUS.includes(valor))
+      return `deve ser um destes: ${lista(STATUS)}`;
+    if (campo === "valor" && (typeof valor !== "number" || !Number.isFinite(valor)))
+      return "deve ser um número, sem aspas nem separador de milhar";
+    if (valor === undefined)
+      return "é necessário para comparar a mudança proposta. Se não houver conteúdo, informe null";
+    if (campo === "piloto" && valor !== null && !lerNumero(valor))
+      return "deve ter os 20 dígitos do processo ou ser null";
+    if (campo === "dataDoCalculo" && valor !== null && !/^\d{4}-\d{2}-\d{2}$/.test(valor))
+      return "deve ser uma data no formato AAAA-MM-DD ou null";
+    return "";
   };
+  alteracoes.forEach((alteracao) => {
+    const numero = lerNumero(alteracao.numero);
+    if (!numero) return;
+    const processo = formatProcessoForDisplay(numero);
+    const item = doDevedor.get(numero);
+    if (!item) {
+      anotar(processo, "situacao", "o processo consta de alteracoes, mas não de situacao");
+      return;
+    }
+    const necessarios = new Set(
+      Object.entries(SITUACAO_NECESSARIA)
+        .filter(([bloco]) => bloco in alteracao)
+        .flatMap(([, campos]) => campos)
+    );
+    necessarios.forEach((campo) => {
+      const problema = problemaDoCampo(campo, item[campo]);
+      if (problema) anotar(processo, `situacao.${campo}`, problema);
+    });
+  });
 }
 
 // ==================================================================
 // SEÇÃO: LEITURA DO BANCO
 // ==================================================================
 
-/**
- * Lê do servidor tudo o que a comparação usa. Sem internet, dá erro.
- * @param {object} conteudo - O arquivo já conferido.
- */
-export async function lerSituacaoNoBanco(conteudo) {
-  const processosRef = db.collection("processos");
+/** Lê do servidor o que é comum a todos os devedores. */
+export async function lerCadastros() {
   const [devedores, exequentes, motivos] = await Promise.all(
     ["grandes_devedores", "exequentes", "motivos_suspensao"].map((colecao) =>
       lerItens(db.collection(colecao))
     )
   );
+  return { devedores, exequentes, motivos };
+}
+
+/**
+ * Lê do servidor tudo o que a comparação usa. Sem internet, dá erro.
+ * @param {object} conteudo - O arquivo já conferido.
+ * @param {object} [cadastros] - O resultado de "lerCadastros", se já lido.
+ */
+export async function lerSituacaoNoBanco(conteudo, cadastros) {
+  const processosRef = db.collection("processos");
+  const { devedores, exequentes, motivos } =
+    cadastros || (await lerCadastros());
   const { cnpj } = conteudo.devedor;
   const doCnpj = devedores.filter((d) => d.cnpj === cnpj);
   if (doCnpj.length !== 1)
@@ -1161,14 +1321,16 @@ function getGrupo(itens) {
 }
 
 /**
- * Total do devedor antes e depois dos itens marcados, pela mesma soma da página
- * do devedor.
- * @param {object} comparacao - O resultado de "compararComBanco".
+ * Total antes e depois dos itens marcados, pela mesma soma da página do devedor.
+ * @param {object|object[]} comparacoes - O resultado de "compararComBanco", de um
+ * ou de vários devedores.
  * @param {object[]} marcados - Os itens a considerar.
  */
-export function calcularTotais({ linhas, banco }, marcados) {
+export function calcularTotais(comparacoes, marcados) {
+  const todas = [comparacoes].flat();
+  const linhas = todas.flatMap((c) => c.linhas);
   const escolhidos = new Set(marcados);
-  const antes = banco.processos;
+  const antes = todas.flatMap((c) => c.banco.processos);
   const comMudancas = new Map(antes.map((p) => [p.id, p]));
   linhas.forEach(({ numero, processo, itens }) => {
     const campos = itens

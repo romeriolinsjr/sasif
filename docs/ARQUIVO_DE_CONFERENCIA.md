@@ -1,6 +1,8 @@
-# Arquivo de conferência: formato
+# Arquivos de conferência e de atualização: formato
 
-*Versão 1 do formato. Atualizado em 30/12/2026.*
+*Versão 1 dos dois formatos. Atualizado em 01/01/2027.*
+
+As seções 1 a 5 tratam do arquivo de conferência, de um só devedor. A seção 6 trata do arquivo de atualização, de vários devedores, que usa as mesmas regras.
 
 Este documento serve a quem preenche o arquivo de conferência de um devedor. O arquivo sai do SASIF com a situação dos processos, recebe as propostas de mudança (`alteracoes` e `novos`) e volta ao SASIF em Configurações → Conferência com o PJe → **Abrir Arquivo Preenchido** (só administrador). A tela compara o arquivo com o banco e grava só os itens que o administrador marcar.
 
@@ -215,3 +217,95 @@ Aqui não há blocos: os campos ficam direto no item.
   - vínculo novo a piloto suspenso ou extinto, ou que ficará assim pelo mesmo arquivo.
 - **Item que vem marcado:** os demais, inclusive a mudança "só formatação" das CDAs. Dígito de CDA que não confere gera aviso, mas não desmarca.
 - **"Já está assim":** o SASIF já tem o que foi proposto.
+
+## 6. Arquivo de atualização: vários devedores
+
+Este arquivo não sai de uma exportação: é montado fora do SASIF, a partir do **backup completo**, e aberto em Configurações → Conferência com o PJe → **Abrir Arquivo de Atualização** (só administrador). **Por enquanto, a tela só compara; nada é gravado.**
+
+Cada devedor da lista tem `devedor`, `situacao`, `alteracoes` e `novos`. As regras das seções 1, 3, 4 e 5 valem aqui, salvo o que segue.
+
+```json
+{
+  "arquivo": {
+    "sistema": "SASIF",
+    "tipo": "atualizacao",
+    "versao": 1,
+    "projeto": "sasif-teste",
+    "backupGeradoEm": "2026-12-28T13:05:00.000Z"
+  },
+  "devedores": [
+    {
+      "devedor": { "cnpj": "00000000000001", "razaoSocial": "Empresa Exemplo Ltda." },
+      "situacao": [
+        {
+          "numero": "0000101-00.2025.4.05.8400",
+          "tipo": "autônomo",
+          "piloto": null,
+          "status": "Ativo",
+          "motivo": null
+        }
+      ],
+      "alteracoes": [
+        {
+          "numero": "0000101-00.2025.4.05.8400",
+          "status": {
+            "para": "Suspenso",
+            "motivo": "Parcelamento",
+            "fonte": "Decisão de 10/12/2026",
+            "observacao": "Parcelamento informado pela exequente"
+          }
+        }
+      ],
+      "novos": []
+    }
+  ]
+}
+```
+
+### 6.1 Regras próprias
+
+- **Limites:** 100 devedores e 500 processos com proposta (`alteracoes` e `novos` somados), além de 5 MB. Acima disso, dividir o arquivo.
+- **`backupGeradoEm`:** obrigatório. É o `_info.geradoEm` do backup completo, copiado sem alteração, e não o dia em que o arquivo foi montado. Ausente, inválido ou futuro, o arquivo é recusado. Se o backup tiver mais de 7 (sete) dias, a tela avisa, sem impedir.
+- **`devedor`:** só `cnpj` e `razaoSocial`. Não há `opcoes`.
+- **Cada devedor e cada processo aparecem uma só vez** no arquivo inteiro. O devedor sem nenhuma proposta não entra na lista.
+- **CNPJ não cadastrado ou repetido no SASIF** impede só aquele devedor.
+- **A tela lista só os processos com proposta.** Os totais consideram todos os processos dos devedores, lidos do banco.
+
+### 6.2 `situacao`
+
+Basta o processo que consta de `alteracoes`, só com `numero` e os campos de que a comparação precisa. O processo novo não entra. A falta do processo ou de um dos campos recusa o arquivo, porque uma divergência poderia passar despercebida.
+
+| Bloco proposto | Campos obrigatórios em `situacao` |
+|---|---|
+| `status` | `tipo`, `piloto`, `status` e `motivo` |
+| `tipo` | `tipo`, `piloto`, `status`, `motivo` e `exequente` |
+| `valor` | `valor` e `dataDoCalculo` |
+| `cdas` | `cdasTexto` |
+
+Campo sem conteúdo vai como `null`, salvo `status` e `valor`, que sempre têm conteúdo.
+
+### 6.3 De onde sai cada dado do backup completo
+
+O backup completo tem o nome iniciado por `backup-sasif-` e **não** tem `_info.tipo`. Não usar o `backup-sasif-antes-da-restauracao-`, que guarda o estado anterior a uma restauração.
+
+| Campo | Origem |
+|---|---|
+| `projeto` e `backupGeradoEm` | `_info.projeto` e `_info.geradoEm` |
+| `cnpj` e `razaoSocial` | `grandes_devedores`, pelo `devedorId` do processo |
+| `numero` e `tipo` | `numeroProcesso` e `tipoProcesso` |
+| `status` | `status`; se ausente, `"Ativo"` |
+| `motivo` | Só no Suspenso: `descricao` em `motivos_suspensao`, pelo `motivoSuspensaoId`. Nos demais, `null`, ainda que o campo esteja preenchido |
+| `piloto` | Só no apenso: número do processo indicado em `processoPilotoId`, se ele for piloto do mesmo devedor. Nos demais casos, `null`, porque há autônomos que guardam um vínculo antigo |
+| `exequente` | `nome` em `exequentes`, pelo `exequenteId` |
+| `valor` | `valorAtual.valor`; se não houver `valorAtual`, `valorDivida`; se não houver nenhum, `0` |
+| `dataDoCalculo` | `valorAtual.data`, em AAAA-MM-DD, só se for meia-noite em ponto no horário local (UTC-3). Senão, a recuperada do histórico, pela regra abaixo, ou `null` |
+| `cdasTexto` | `cdas`, sem nenhum ajuste no texto |
+
+Os textos vão exatamente como estão no backup.
+
+**Data recuperada do histórico:** considerar, em `historicoValores` do processo, todos os registros com o mesmo valor do vigente.
+1. Se houver um do tipo "Gravação Desfeita" com `dataRestaurada` igual a `valorAtual.data`, vale a `dataDoCalculo` dele, ainda que `null`.
+2. Senão, se todos forem do tipo "Atualização Manual", com data à meia-noite em ponto, vale a mais recente.
+3. Nos demais casos, `null`.
+
+O erro nessa data, em geral, só gera uma falsa divergência. Para mudar valores, prefira o arquivo de um só devedor, em que o SASIF calcula a data.
