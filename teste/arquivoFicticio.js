@@ -1,7 +1,7 @@
 // ==================================================================
 // AMBIENTE DE TESTE: arquivoFicticio.js
-// Responsabilidade: Gerar arquivos de conferência já preenchidos, com dados
-// inventados. Nunca é carregado no endereço publicado.
+// Responsabilidade: Gerar arquivos de conferência já preenchidos e arquivos de
+// atualização, com dados inventados. Nunca é carregado no endereço publicado.
 // Depende do conjunto padrão de dadosFicticios.js: recriá-lo antes, se mudou.
 // ==================================================================
 
@@ -11,6 +11,7 @@ import {
   carimboDeHora,
   downloadBackupFile,
 } from "../modules/configuracoes.js";
+import { db } from "../modules/firebase.js";
 import { showToast } from "../modules/ui.js";
 import { montarCdaValida } from "./dadosFicticios.js";
 import { adicionarCartaoDeFalhas } from "./falhasDaGravacao.js";
@@ -19,6 +20,12 @@ const ARQUIVOS = {
   variado: { devedorId: "dev-conferencia", preencher: preencherVariado },
   volume: { devedorId: "dev-volume", preencher: preencherVolume },
   recusado: { devedorId: "dev-conferencia", preencher: preencherRecusado },
+};
+/** Arquivos de atualização. A referência fica tantos dias antes de hoje. */
+const ATUALIZACOES = {
+  "atualizacao-variada": { dias: 0, montar: montarVariada },
+  "atualizacao-volume": { dias: 10, montar: montarVolume },
+  "atualizacao-recusada": { dias: -2, montar: montarRecusada },
 };
 
 /**
@@ -40,6 +47,15 @@ export function adicionarCartaoArquivoFicticio(exportar) {
     <p>Só no ambiente de teste. Gera um arquivo para usar em "Abrir Arquivo Preenchido".</p>`;
   cartao.addEventListener("click", () => gerar(exportar));
   grade.appendChild(cartao);
+
+  const deAtualizacao = document.createElement("div");
+  deAtualizacao.className = "setting-card";
+  deAtualizacao.id = "gerar-atualizacao-ficticia";
+  deAtualizacao.innerHTML = `
+    <h3>Gerar Arquivo de Atualização Fictício</h3>
+    <p>Só no ambiente de teste. Gera um arquivo para usar em "Abrir Arquivo de Atualização".</p>`;
+  deAtualizacao.addEventListener("click", () => gerarAtualizacao(exportar));
+  grade.appendChild(deAtualizacao);
   adicionarCartaoDeFalhas(grade);
 }
 
@@ -56,9 +72,48 @@ async function gerar(exportar) {
   });
   if (!escolha) return;
   const { devedorId, preencher } = ARQUIVOS[escolha];
-  try {
+  await baixar(escolha, async () => {
     const conteudo = await exportar(devedorId);
     preencher(conteudo);
+    return conteudo;
+  });
+}
+
+async function gerarAtualizacao(exportar) {
+  const escolha = await abrirJanela({
+    titulo: "Gerar Arquivo de Atualização Fictício",
+    paragrafos: ["Qual arquivo deseja gerar?"],
+    botoes: [
+      { texto: "Cancelar", valor: null, classe: "btn-secondary" },
+      { texto: "Situações variadas", valor: "atualizacao-variada" },
+      { texto: "Volume, com backup antigo", valor: "atualizacao-volume" },
+      { texto: "Que deve ser recusado", valor: "atualizacao-recusada" },
+    ],
+  });
+  if (!escolha) return;
+  const { dias, montar } = ATUALIZACOES[escolha];
+  await baixar(escolha, async () => {
+    const devedores = await montar(async (devedorId) => {
+      const { devedor, situacao } = await exportar(devedorId);
+      const { cnpj, razaoSocial } = devedor;
+      return { devedor: { cnpj, razaoSocial }, situacao, alteracoes: [], novos: [] };
+    });
+    return {
+      arquivo: {
+        sistema: "SASIF",
+        tipo: "atualizacao",
+        versao: 1,
+        projeto: db.app.options.projectId,
+        backupGeradoEm: new Date(Date.now() - dias * 86400000).toISOString(),
+      },
+      devedores,
+    };
+  });
+}
+
+async function baixar(escolha, montar) {
+  try {
+    const conteudo = await montar();
     downloadBackupFile(
       JSON.stringify(conteudo, null, 2),
       `ficticio-${escolha}-${carimboDeHora()}.json`
@@ -201,5 +256,126 @@ function preencherRecusado(conteudo) {
   ];
   conteudo.novos = [
     { numero: numero(160, 2026), tipo: "autonomo", valor: 10, motivo: "Parcelamento" },
+  ];
+}
+
+// ---- Arquivos de atualização ----
+
+/** Deixa em "situacao" só os processos com mudança, como faz a rotina externa. */
+function reduzirSituacao(parte) {
+  const alterados = new Set(parte.alteracoes.map((a) => a.numero));
+  parte.situacao = parte.situacao
+    .filter((s) => alterados.has(s.numero))
+    .map(({ numero, exequente, tipo, piloto, status, motivo, valor, dataDoCalculo, cdasTexto }) => ({
+      numero, exequente, tipo, piloto, status, motivo, valor, dataDoCalculo, cdasTexto,
+    }));
+  return parte;
+}
+
+const mudarStatus = (numero, para, extras = {}) => ({
+  numero,
+  status: {
+    para,
+    fonte: "Decisão fictícia",
+    observacao: para === "Extinto" ? "Trânsito em julgado não localizado" : "Texto fictício",
+    ...extras,
+  },
+});
+
+const novoProcesso = (sequencia, extras = {}) => ({
+  numero: numero(sequencia, 2026), exequente: "Fazenda Exemplo", tipo: "autônomo",
+  fonte: "Petição inicial fictícia", observacao: "Distribuído depois do backup",
+  ...extras,
+});
+
+/** Devedores em todas as situações da tela. */
+async function montarVariada(lerDevedor) {
+  const [exemplo, industria, construtora, transportes, conferencia, repetido] =
+    await Promise.all(
+      [
+        "dev-exemplo", "dev-industria", "dev-construtora", "dev-transportes",
+        "dev-conferencia", "dev-repetido-1",
+      ].map(lerDevedor)
+    );
+
+  // Extinção de piloto com apensos, desapensamento, suspensão e processo novo
+  const apenso = exemplo.situacao.find((s) => s.tipo === "apenso");
+  const autonomo = exemplo.situacao.find((s) => s.tipo === "autônomo" && s.status === "Ativo");
+  exemplo.alteracoes.push(
+    mudarStatus(apenso.piloto, "Extinto"),
+    { numero: apenso.numero, tipo: { para: "autônomo", fonte: "Decisão fictícia", observacao: "Desapensado para prosseguir" } },
+    mudarStatus(autonomo.numero, "Suspenso", { motivo: "Parcelamento" })
+  );
+  exemplo.novos.push(novoProcesso(171));
+
+  // Extinções, e uma delas com mudança no SASIF depois do backup
+  const ativos = industria.situacao.filter((s) => s.status === "Ativo").slice(0, 3);
+  industria.alteracoes.push(...ativos.map((s) => mudarStatus(s.numero, "Extinto")));
+  Object.assign(ativos[0], { status: "Suspenso", motivo: "Parcelamento" });
+
+  // Tudo já está assim: o bloco abre recolhido
+  const [primeiro] = construtora.situacao;
+  construtora.alteracoes.push(
+    mudarStatus(primeiro.numero, primeiro.status, { motivo: primeiro.motivo })
+  );
+
+  // Devedor sem processos cadastrados
+  transportes.novos.push(
+    novoProcesso(172, { tipo: "piloto", valor: 12000, dataDoCalculo: emDias(-2) }),
+    novoProcesso(173, { tipo: "apenso", piloto: numero(172, 2026) })
+  );
+
+  // As mesmas situações do arquivo de conferência. Um dos processos não está mais
+  // no SASIF, como se tivesse sido excluído depois do backup.
+  preencherVariado(conferencia);
+  conferencia.situacao.push({ numero: numero(199), valor: 900, dataDoCalculo: null });
+
+  // Impedidos
+  repetido.novos.push(novoProcesso(174));
+  const semCadastro = {
+    devedor: { cnpj: "99999999999999", razaoSocial: "Não Cadastrada Fictícia Ltda." },
+    situacao: [], alteracoes: [], novos: [novoProcesso(175)],
+  };
+  return [
+    exemplo, industria, construtora, transportes, conferencia, repetido, semCadastro,
+  ].map(reduzirSituacao);
+}
+
+/** Mais de cem processos, com extinção ou suspensão. */
+async function montarVolume(lerDevedor) {
+  const partes = await Promise.all(
+    ["dev-volume", "dev-industria", "dev-conferencia"].map(lerDevedor)
+  );
+  partes.forEach((parte) => {
+    parte.alteracoes = parte.situacao
+      .filter((s) => s.status === "Ativo")
+      .map((s, i) =>
+        i % 2 === 0
+          ? mudarStatus(s.numero, "Extinto")
+          : mudarStatus(s.numero, "Suspenso", { motivo: "Embargos à execução" })
+      );
+  });
+  return partes.map(reduzirSituacao);
+}
+
+/** Erros de forma em devedores diferentes. A referência também é futura. */
+async function montarRecusada(lerDevedor) {
+  const [exemplo, industria, comercio] = await Promise.all(
+    ["dev-exemplo", "dev-industria", "dev-comercio"].map(lerDevedor)
+  );
+  const [a, b] = exemplo.situacao;
+  exemplo.alteracoes.push(mudarStatus(a.numero, "Extinto"), mudarStatus(b.numero, "Extinto"));
+  reduzirSituacao(exemplo);
+  delete exemplo.situacao[0].motivo; // Falta um campo da situação
+  exemplo.situacao.pop(); // Falta o processo inteiro
+  // O mesmo processo em outro devedor
+  const [c] = industria.situacao;
+  industria.alteracoes.push(mudarStatus(c.numero, "Extinto"), mudarStatus(a.numero, "Ativo"));
+  industria.situacao.push(exemplo.situacao[0]);
+  return [
+    exemplo,
+    industria,
+    { ...comercio, situacao: [] }, // Sem nenhuma proposta
+    { ...exemplo, situacao: [], alteracoes: [], novos: [novoProcesso(176)] }, // Devedor repetido
   ];
 }
