@@ -2719,6 +2719,19 @@ tr.tarefa-verificacao {
 .conf-totais tr:last-child td {
   font-weight: 700;
 }
+/* Com o nome do devedor: o campo quebra a linha, para o motivo caber */
+.conf-recusa .conf-recusa-devedor td {
+  width: auto;
+  white-space: normal;
+  background-color: #f5f7fa;
+  font-weight: 700;
+}
+.conf-recusa .conf-recusa-devedor ~ tr td:nth-child(2) {
+  white-space: normal;
+}
+.conf-recusa .conf-recusa-devedor ~ tr td:last-child {
+  width: auto;
+}
 .conf-recusa td:last-child {
   width: 50%;
   overflow-wrap: anywhere;

@@ -141,7 +141,18 @@ async function abrirArquivo(file, comparar) {
 
 /** Mostra todos os problemas de uma vez, para corrigir o arquivo numa só passada. */
 function renderRecusa(nome, problemas) {
-  const comDevedor = problemas.some(({ devedor }) => devedor !== undefined);
+  // No arquivo de atualização, uma linha com o nome abre os problemas do devedor.
+  const montarTitulo = (devedor, anterior) =>
+    devedor === undefined || devedor === anterior?.devedor
+      ? ""
+      : `<tr class="conf-recusa-devedor"><td colspan="3">${
+          escaparTexto(devedor) || "Arquivo inteiro"
+        }</td></tr>`;
+  // Nele, o nome do campo só quebra a linha depois do ponto.
+  const montarCampo = (devedor, campo) =>
+    devedor === undefined
+      ? escaparTexto(campo)
+      : escaparTexto(campo).replaceAll(".", ".<wbr>");
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay";
   overlay.innerHTML = `
@@ -151,12 +162,15 @@ function renderRecusa(nome, problemas) {
         problemas.length
       } problema(s). Corrija todos e abra-o de novo. Nada foi alterado.</p>
       <table class="data-table conf-recusa">
-        <thead><tr>${comDevedor ? "<th>Devedor</th>" : ""}<th>Processo</th><th>Campo</th><th>Motivo</th></tr></thead>
+        <thead><tr><th>Processo</th><th>Campo</th><th>Motivo</th></tr></thead>
         <tbody>${problemas
           .map(
-            ({ devedor, processo, campo, motivo }) => `<tr>
-              ${comDevedor ? `<td>${escaparTexto(devedor) || "(arquivo)"}</td>` : ""}<td>${escaparTexto(processo) || (devedor ? "(devedor)" : "(arquivo)")}</td>
-              <td>${escaparTexto(campo)}</td>
+            ({ devedor, processo, campo, motivo }, i) => `${montarTitulo(
+              devedor,
+              problemas[i - 1]
+            )}<tr>
+              <td>${escaparTexto(processo) || (devedor ? "(devedor)" : "(arquivo)")}</td>
+              <td>${montarCampo(devedor, campo)}</td>
               <td>${escaparTexto(motivo)}</td></tr>`
           )
           .join("")}</tbody>
