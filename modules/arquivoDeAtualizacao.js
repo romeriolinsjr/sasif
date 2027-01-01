@@ -156,22 +156,23 @@ function impedirDevedor(conteudo, { exequentes, motivos }, motivo) {
 }
 
 /**
- * Lê o banco e compara todos os devedores do arquivo. Sem internet, dá erro. O
- * problema em um devedor não impede os demais.
- * @param {object} arquivo - O resultado de "lerArquivoDeAtualizacao".
- * @param {(feitos: number, total: number) => void} aoAvancar
- * @returns {Promise<{conteudo: object, comparacao: object, impedimento: string}[]>}
- * Primeiro os impedidos; depois, na ordem da lista de Grandes Devedores.
+ * Lê o banco e compara os devedores, com os cadastros lidos uma só vez. Sem
+ * internet, dá erro. O problema em um devedor não impede os demais.
+ * @param {object[]} conteudos - As partes do arquivo, uma por devedor.
+ * @param {(bloco?: {conteudo: object, comparacao: object, impedimento: string}) =>
+ * void} aoLer - Chamada depois dos cadastros e a cada devedor comparado. Se der
+ * erro, a leitura para.
  */
-export async function compararDevedores({ devedores }, aoAvancar) {
+export async function compararCada(conteudos, aoLer) {
   const cadastros = await lerCadastros();
-  let feitos = 0;
-  const blocos = await emBlocos(devedores, DEVEDORES_POR_VEZ, async (parte) => {
-    const comparados = await Promise.all(
+  aoLer();
+  await emBlocos(conteudos, DEVEDORES_POR_VEZ, (parte) =>
+    Promise.all(
       parte.map(async (conteudo) => {
+        let bloco;
         try {
           const banco = await lerSituacaoNoBanco(conteudo, cadastros);
-          return {
+          bloco = {
             conteudo,
             comparacao: compararComBanco(conteudo, banco),
             impedimento: "",
@@ -179,25 +180,40 @@ export async function compararDevedores({ devedores }, aoAvancar) {
         } catch (error) {
           if (!(error instanceof ArquivoRecusado)) throw error;
           const motivo = error.problemas.map((p) => p.motivo).join("; ");
-          return impedirDevedor(
+          bloco = impedirDevedor(
             conteudo,
             cadastros,
             `${motivo.charAt(0).toUpperCase()}${motivo.slice(1)}.`
           );
         }
+        aoLer(bloco);
       })
-    );
-    feitos += parte.length;
-    aoAvancar(feitos, devedores.length);
-    return comparados;
+    )
+  );
+}
+
+/**
+ * Compara todos os devedores do arquivo.
+ * @param {object} arquivo - O resultado de "lerArquivoDeAtualizacao".
+ * @param {(feitos: number, total: number) => void} aoAvancar
+ * @returns {Promise<{conteudo: object, comparacao: object, impedimento: string}[]>}
+ * Primeiro os impedidos; depois, na ordem da lista de Grandes Devedores.
+ */
+export async function compararDevedores({ devedores }, aoAvancar) {
+  const blocos = [];
+  await compararCada(devedores, (bloco) => {
+    if (bloco) blocos.push(bloco);
+    aoAvancar(blocos.length, devedores.length);
   });
   const prioridade = ({ comparacao, impedimento }) =>
     impedimento ? -1 : comparacao.banco.devedor.nivelPrioridade || 0;
   const nome = ({ conteudo, comparacao }) =>
     comparacao.banco.devedor.razaoSocial || conteudo.devedor.razaoSocial || "";
-  return blocos
-    .flat()
-    .sort(
-      (a, b) => prioridade(a) - prioridade(b) || nome(a).localeCompare(nome(b))
-    );
+  const posicao = ({ conteudo }) => devedores.indexOf(conteudo);
+  return blocos.sort(
+    (a, b) =>
+      prioridade(a) - prioridade(b) ||
+      nome(a).localeCompare(nome(b)) ||
+      posicao(a) - posicao(b)
+  );
 }

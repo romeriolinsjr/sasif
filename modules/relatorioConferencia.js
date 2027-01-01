@@ -1,17 +1,19 @@
 // ==================================================================
 // Módulo: relatorioConferencia.js
-// Responsabilidade: Resultado da gravação do arquivo de conferência e de
-// "Desfazer Gravação": a janela e o relatório em CSV. Reúne também o que as duas
-// telas e o CSV da comparação usam igual.
+// Responsabilidade: Resultado da gravação do arquivo de conferência ou do de
+// atualização e de "Desfazer Gravação": a janela e o relatório em CSV. Reúne também
+// o que as duas telas e o CSV da comparação usam igual.
 // ==================================================================
 
 import { baixarCsv } from "./conferenciaPje.js";
+import { explicarErro } from "./configuracoes.js";
 import { NOMES_DOS_BLOCOS } from "./comparacaoConferencia.js";
 import { RESULTADOS } from "./gravacaoPorProcesso.js";
 import {
   escaparTexto,
   formatCurrency,
   formatProcessoForDisplay,
+  somarDividas,
 } from "./utils.js";
 
 /** O que o Excel leria como fórmula entra como texto. */
@@ -61,6 +63,27 @@ export function montarTabelaDeDiferenca(antes, depois, exequentes) {
       }. Extintos, fora da soma: ${antes.extintos} → ${depois.extintos}.</p>`;
 }
 
+/**
+ * O total de cada devedor antes e depois do que está marcado.
+ * @param {{nome: string, antes: object, depois: object}[]} devedores
+ */
+export function montarTabelaPorDevedor(devedores) {
+  return `<table class="data-table conf-por-devedor">
+        <thead><tr><th>Dívida por devedor</th><th>Antes</th><th>Depois</th><th>Diferença</th></tr></thead>
+        <tbody>${devedores
+          .map(
+            ({ nome, antes, depois }) =>
+              `<tr><td>${escaparTexto(nome)}</td><td>${formatCurrency(
+                antes.total
+              )}</td><td>${formatCurrency(depois.total)}</td><td>${formatarDiferenca(
+                depois.total - antes.total
+              )}</td></tr>`
+          )
+          .join("")}</tbody>
+      </table>
+      <p class="conf-nota">Total geral, só dos devedores acima:</p>`;
+}
+
 /** Quantos itens tiveram cada resultado. */
 function contar({ resultados }) {
   const quantidades = {};
@@ -71,11 +94,58 @@ function contar({ resultados }) {
 }
 
 /**
+ * Completa a gravação com o que se leu do banco depois dela.
+ * @param {object} gravacao - Ver "montarResultado".
+ * @param {{novos: Map, erro: Error|null, avisos: string[]}} final
+ * @param {object[]} blocos - Os devedores da gravação, na ordem de "devedores".
+ */
+export function anotarComparacaoFinal(gravacao, { novos, erro, avisos }, blocos) {
+  const obtidos = [];
+  gravacao.avisos = avisos;
+  if (erro) {
+    console.error("Erro na comparação final:", erro);
+    gravacao.erroFinal = explicarErro(erro);
+  }
+  blocos.forEach((bloco, i) => {
+    const devedor = gravacao.devedores[i];
+    const novo = novos.get(bloco);
+    if (novo && !novo.impedimento) {
+      const { processos } = novo.comparacao.banco;
+      devedor.somas.push(somarDividas(processos));
+      obtidos.push(...processos);
+      return;
+    }
+    devedor.erroFinal = novo?.impedimento || gravacao.erroFinal;
+    // Com um só devedor, não sobra o que mostrar.
+    if (novo && !gravacao.variosDevedores) gravacao.erroFinal = novo.impedimento;
+    else if (novo)
+      gravacao.avisos.push(
+        `${devedor.nome}: não foi possível comparar de novo com o SASIF. ${novo.impedimento}`
+      );
+  });
+  if (gravacao.devedores.every(({ somas }) => somas.length === 3))
+    gravacao.somas.push(somarDividas(obtidos));
+}
+
+/** Só com vários devedores: algum não pôde ser lido de novo, e os outros, sim. */
+const temDevedorSemComparacao = ({ variosDevedores, devedores }) =>
+  variosDevedores && devedores.some(({ erroFinal }) => erroFinal);
+
+/** Se o usuário ainda precisa conferir algo. */
+export const temItensAConferir = (gravacao) =>
+  temDevedorSemComparacao(gravacao) ||
+  [...gravacao.resultados.values()].some(
+    ({ resultado }) => resultado !== "gravado"
+  );
+
+/**
  * Monta o conteúdo da janela do resultado.
  * @param {object} gravacao - "resultados", "interrupcao", "avisos", "somas"
  * (antes, esperado e, se houve comparação final, obtido), "somaDosGravados",
  * "erroFinal", "exequentes", "nomeDoRelatorio", "nomeDoBackup" e "comoRetomar",
- * a frase que diz o que ocorre ao abrir o mesmo arquivo de novo.
+ * a frase que diz o que ocorre ao abrir o mesmo arquivo de novo. Os "devedores" da
+ * gravação têm "nome", "itens", "somas" e "erroFinal"; com "variosDevedores", o
+ * resultado e os totais saem também por devedor.
  */
 export function montarResultado(gravacao) {
   const { resultados, interrupcao, avisos, erroFinal } = gravacao;
@@ -122,7 +192,9 @@ export function montarResultado(gravacao) {
         : ""
     }
     ${problemas.length > 0 ? `<p><strong>O que não saiu como esperado:</strong></p>${lista(problemas)}` : ""}
+    ${gravacao.variosDevedores ? montarResultadoPorDevedor(gravacao) : ""}
     ${avisos.length > 0 ? `<p><strong>Confira no cadastro:</strong></p>${lista(avisos.map(escaparTexto))}` : ""}
+    ${gravacao.variosDevedores ? montarTotaisPorDevedor(gravacao.devedores) : ""}
     ${montarTabelaDeTotais(gravacao)}
     ${
       erroFinal
@@ -132,7 +204,9 @@ export function montarResultado(gravacao) {
           <p><strong>O que fazer:</strong> quando a conexão voltar, atualize a página (tecla F5) e abra de novo o mesmo arquivo. ${escaparTexto(gravacao.comoRetomar)}</p>`
         : resultados.size > (quantidades.gravado || 0)
           ? `<p><strong>O que fazer:</strong> feche esta janela. A tela mostrará o que falta, já comparado com a situação atual.</p>`
-          : `<p><strong>Tudo o que você aprovou foi gravado e conferido.</strong> Não é preciso fazer mais nada.</p>`
+          : temDevedorSemComparacao(gravacao)
+            ? `<p><strong>O que fazer:</strong> tudo foi gravado, mas confira no cadastro o devedor indicado acima, que não pôde ser comparado de novo.</p>`
+            : `<p><strong>Tudo o que você aprovou foi gravado e conferido.</strong> Não é preciso fazer mais nada.</p>`
     }
     <p class="conf-nota">O relatório "${escaparTexto(
       gravacao.nomeDoRelatorio
@@ -146,7 +220,50 @@ export function montarResultado(gravacao) {
   return conteudo;
 }
 
-function montarTabelaDeTotais({ somas, somaDosGravados, exequentes }) {
+/** Quantos itens de cada devedor tiveram cada resultado. */
+function montarResultadoPorDevedor({ devedores, resultados }) {
+  const quantidades = contar({ resultados });
+  const colunas = Object.entries(RESULTADOS).filter(
+    ([id]) => id === "gravado" || quantidades[id]
+  );
+  return `<table class="data-table conf-por-devedor conf-resultado-por-devedor">
+      <thead><tr><th>Itens por devedor</th>${colunas
+        .map(([, nome]) => `<th>${nome}</th>`)
+        .join("")}</tr></thead>
+      <tbody>${devedores
+        .map(({ nome, itens }) => {
+          const doDevedor = contar({
+            resultados: itens.map((item) => resultados.get(item)),
+          });
+          return `<tr><td>${escaparTexto(nome)}</td>${colunas
+            .map(([id]) => `<td>${doDevedor[id] || 0}</td>`)
+            .join("")}</tr>`;
+        })
+        .join("")}</tbody>
+    </table>`;
+}
+
+const NOMES_DAS_SOMAS = ["Antes", "Esperado", "Obtido"];
+
+function montarTotaisPorDevedor(devedores) {
+  return `<table class="data-table conf-por-devedor">
+      <thead><tr><th>Dívida por devedor</th>${NOMES_DAS_SOMAS.map(
+        (nome) => `<th>${nome}</th>`
+      ).join("")}</tr></thead>
+      <tbody>${devedores
+        .map(
+          ({ nome, somas }) =>
+            `<tr><td>${escaparTexto(nome)}</td>${NOMES_DAS_SOMAS.map(
+              (_, i) =>
+                `<td>${somas[i] ? formatCurrency(somas[i].total) : "não lido"}</td>`
+            ).join("")}</tr>`
+        )
+        .join("")}</tbody>
+    </table>
+    <p class="conf-nota">Total geral, só dos devedores desta gravação:</p>`;
+}
+
+function montarTabelaDeTotais({ variosDevedores, somas, somaDosGravados, exequentes }) {
   const [, esperado, obtido] = somas;
   const iguais = (a, b) => Math.abs(a - b) < 0.005;
   const explicacao = !obtido
@@ -155,8 +272,12 @@ function montarTabelaDeTotais({ somas, somaDosGravados, exequentes }) {
       ? "O total obtido é igual ao esperado."
       : iguais(somaDosGravados.total, obtido.total)
         ? "O total obtido é diferente do esperado só por causa dos itens que não foram gravados."
-        : "O total obtido é diferente do esperado. Outra pessoa pode ter alterado processos deste devedor. Confira a página dele.";
-  const nomes = ["Antes", "Esperado", "Obtido"].slice(0, somas.length);
+        : `O total obtido é diferente do esperado. Outra pessoa pode ter alterado processos ${
+            variosDevedores
+              ? "destes devedores. Confira a página daquele em que há diferença"
+              : "deste devedor. Confira a página dele"
+          }.`;
+  const nomes = NOMES_DAS_SOMAS.slice(0, somas.length);
   return `<table class="data-table conf-totais">
       <thead><tr><th>Dívida</th>${nomes.map((n) => `<th>${n}</th>`).join("")}</tr></thead>
       <tbody>${tabelarTotais(somas, exequentes)
@@ -173,7 +294,10 @@ function montarTabelaDeTotais({ somas, somaDosGravados, exequentes }) {
 
 /** O que ocorreu com cada item do arquivo, inclusive os que não foram marcados. */
 export function baixarRelatorio(gravacao) {
-  const { linhas, resultados, somas, exequentes, avisos } = gravacao;
+  const { linhas, resultados, somas, exequentes, avisos, variosDevedores } = gravacao;
+  // A coluna do devedor só existe quando pode haver mais de um.
+  const comDevedor = (nome, celulas) =>
+    variosDevedores ? [nome, ...celulas] : celulas;
   const corpo = linhas.flatMap((linha) =>
     linha.itens.map((item) => {
       const { resultado, motivo, final } = resultados.get(item) || {};
@@ -182,7 +306,7 @@ export function baixarRelatorio(gravacao) {
         igual: ["Já estava assim", ""],
         pendente: ["Desmarcado", ""],
       }[item.estado];
-      return [
+      return comDevedor(variosDevedores && gravacao.getDevedor(linha), [
         formatProcessoForDisplay(linha.numero),
         NOMES_DOS_BLOCOS[item.bloco],
         ...(resultado ? [RESULTADOS[resultado], motivo] : semGravacao),
@@ -192,20 +316,27 @@ export function baixarRelatorio(gravacao) {
         item.avisos.join(" | "),
         item.fonte,
         item.observacao,
-      ];
+      ]);
     })
   );
   const informar = (nome, valor) => [nome, valor];
-  const nomes = ["Antes", "Esperado", "Obtido"].slice(0, somas.length);
+  const montarTotais = (nome, titulo, doTotal) => [
+    comDevedor(nome, [titulo, ...NOMES_DAS_SOMAS.slice(0, doTotal.length)]),
+    ...tabelarTotais(doTotal, exequentes).map(({ nome: exequente, valores }) =>
+      comDevedor(nome, [exequente, ...valores.map((v) => formatCurrency(v))])
+    ),
+  ];
   baixarCsv(
     [
-      [
+      comDevedor("Devedor", [
         "Processo", "Item", "Resultado", "Motivo", "Valor anterior", "Valor novo",
         "No SASIF ao final", "Avisos", "Fonte", "Observação",
-      ],
+      ]),
       ...corpo,
       [],
-      informar("Devedor", gravacao.razaoSocial),
+      ...(variosDevedores
+        ? gravacao.informacoes.map(([nome, valor]) => informar(nome, valor))
+        : [informar("Devedor", gravacao.devedores[0].nome)]),
       informar("Início da gravação", gravacao.inicio.toLocaleString("pt-BR")),
       informar("Fim da gravação", gravacao.fim.toLocaleString("pt-BR")),
       informar("Backup feito antes", gravacao.nomeDoBackup),
@@ -214,13 +345,20 @@ export function baixarRelatorio(gravacao) {
         "Comparação final",
         gravacao.erroFinal ? `Não foi possível: ${gravacao.erroFinal}` : "Feita"
       ),
+      ...(variosDevedores
+        ? gravacao.devedores
+            .filter(({ erroFinal }) => erroFinal)
+            .map(({ nome }) => informar("Sem comparação final", nome))
+        : []),
       ...avisos.map((aviso) => informar("Conferir no cadastro", aviso)),
       [],
-      ["Dívida", ...nomes],
-      ...tabelarTotais(somas, exequentes).map(({ nome, valores }) => [
-        nome,
-        ...valores.map((v) => formatCurrency(v)),
-      ]),
+      ...(variosDevedores
+        ? gravacao.devedores.flatMap((devedor) => [
+            ...montarTotais(devedor.nome, "Dívida do devedor", devedor.somas),
+            [],
+          ])
+        : []),
+      ...montarTotais("TODOS OS DEVEDORES DESTA GRAVAÇÃO", "Dívida", somas),
     ].map((linha) => linha.map(semFormula)),
     gravacao.nomeDoRelatorio
   );

@@ -1,4 +1,4 @@
-const CACHE_NAME = "sasif-cache-v17"; // Versão alterada porque a lista de arquivos mudou.
+const CACHE_NAME = "sasif-cache-v18"; // Versão alterada porque os módulos da conferência mudaram.
 const URLS_TO_CACHE = [
   "./",
   "index.html",

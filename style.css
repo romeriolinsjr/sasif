@@ -2716,6 +2716,14 @@ tr.tarefa-verificacao {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* São até seis colunas: o título quebra a linha, para caber na janela */
+.conf-resultado-por-devedor th:not(:first-child) {
+  white-space: normal;
+}
+.conf-resultado-por-devedor th,
+.conf-resultado-por-devedor td {
+  padding: 10px 8px;
+}
 .conf-totais tr:last-child td {
   font-weight: 700;
 }

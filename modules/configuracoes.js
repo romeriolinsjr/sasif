@@ -189,6 +189,8 @@ const DOCUMENTOS_POR_VEZ = 50; // Leituras simultâneas das subcoleções
 
 /** Identifica, em "_info", o backup de um só devedor (backupDevedor.js). */
 export const TIPO_BACKUP_DE_DEVEDOR = "backup-devedor";
+/** E o parcial, que tem só os devedores de uma gravação. */
+export const TIPO_BACKUP_PARCIAL = "backup-parcial";
 
 /**
  * Converte as datas do arquivo de backup em datas do Firestore, em todos os
@@ -373,8 +375,8 @@ async function lerComSubcolecoes(docs, schema, aoAvancar = () => {}) {
 }
 
 /** Os processos lidos, com o que o backup guarda de cada um. */
-export const lerProcessosParaBackup = (docs) =>
-  lerComSubcolecoes(docs, COLLECTIONS_SCHEMA.processos);
+export const lerProcessosParaBackup = (docs, aoAvancar) =>
+  lerComSubcolecoes(docs, COLLECTIONS_SCHEMA.processos, aoAvancar);
 
 export function downloadBackupFile(jsonString, nomeDoArquivo) {
   const blob = new Blob([jsonString], { type: "application/json" });
@@ -532,6 +534,10 @@ function lerArquivoDeBackup(texto) {
   if (info?.tipo === TIPO_BACKUP_DE_DEVEDOR)
     throw new Error(
       'Este arquivo é o backup de um só devedor e não pode ser usado em "Restauração de Dados", que apagaria tudo o que não consta dele. Para devolver os processos deste devedor aos valores anteriores, use Configurações → Conferência com o PJe → Desfazer Gravação.'
+    );
+  if (info?.tipo === TIPO_BACKUP_PARCIAL || info?.parcial)
+    throw new Error(
+      'Este arquivo é um backup parcial, só com os devedores de uma gravação, e não pode ser usado em "Restauração de Dados", que apagaria tudo o que não consta dele. Para devolver os processos destes devedores aos valores anteriores, use Configurações → Conferência com o PJe → Desfazer Gravação.'
     );
   if (info?.tipo)
     throw new Error("O arquivo não é um backup completo do SASIF.");

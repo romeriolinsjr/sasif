@@ -43,8 +43,8 @@ export function adicionarCartaoArquivoFicticio(exportar) {
   cartao.className = "setting-card";
   cartao.id = "gerar-arquivo-ficticio";
   cartao.innerHTML = `
-    <h3>Gerar Arquivo Preenchido Fictício</h3>
-    <p>Só no ambiente de teste. Gera um arquivo para usar em "Abrir Arquivo Preenchido".</p>`;
+    <h3>Gerar Arquivo Fictício de Um Devedor</h3>
+    <p>Só no ambiente de teste. Gera um arquivo para usar em "Atualizar Um Devedor".</p>`;
   cartao.addEventListener("click", () => gerar(exportar));
   grade.appendChild(cartao);
 
@@ -52,8 +52,8 @@ export function adicionarCartaoArquivoFicticio(exportar) {
   deAtualizacao.className = "setting-card";
   deAtualizacao.id = "gerar-atualizacao-ficticia";
   deAtualizacao.innerHTML = `
-    <h3>Gerar Arquivo de Atualização Fictício</h3>
-    <p>Só no ambiente de teste. Gera um arquivo para usar em "Abrir Arquivo de Atualização".</p>`;
+    <h3>Gerar Arquivo Fictício de Vários Devedores</h3>
+    <p>Só no ambiente de teste. Gera um arquivo para usar em "Atualizar Vários Devedores".</p>`;
   deAtualizacao.addEventListener("click", () => gerarAtualizacao(exportar));
   grade.appendChild(deAtualizacao);
   adicionarCartaoDeFalhas(grade);
@@ -61,7 +61,7 @@ export function adicionarCartaoArquivoFicticio(exportar) {
 
 async function gerar(exportar) {
   const escolha = await abrirJanela({
-    titulo: "Gerar Arquivo Preenchido Fictício",
+    titulo: "Gerar Arquivo Fictício de Um Devedor",
     paragrafos: ["Qual arquivo deseja gerar?"],
     botoes: [
       { texto: "Cancelar", valor: null, classe: "btn-secondary" },
@@ -81,7 +81,7 @@ async function gerar(exportar) {
 
 async function gerarAtualizacao(exportar) {
   const escolha = await abrirJanela({
-    titulo: "Gerar Arquivo de Atualização Fictício",
+    titulo: "Gerar Arquivo Fictício de Vários Devedores",
     paragrafos: ["Qual arquivo deseja gerar?"],
     botoes: [
       { texto: "Cancelar", valor: null, classe: "btn-secondary" },
