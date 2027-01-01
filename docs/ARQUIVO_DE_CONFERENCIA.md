@@ -303,6 +303,15 @@ O backup completo tem o nome iniciado por `backup-sasif-` e **não** tem `_info.
 
 Os textos vão exatamente como estão no backup.
 
+**Datas no backup:** valem para `valorAtual.data` e para as datas do histórico (`data`, `dataRestaurada` e `dataDoCalculo`), que podem vir em dois formatos:
+
+| Formato | Como ler |
+|---|---|
+| `{"_fsTimestamp": {"seconds": ..., "nanoseconds": ...}}` | Segundos e nanossegundos |
+| `{"seconds": ..., "nanoseconds": ...}`, direto, nos registros antigos | Só os segundos, como faz o SASIF. Os nanossegundos são desprezados, inclusive para saber se é meia-noite em ponto |
+
+Os dois podem aparecer no mesmo backup. Os segundos são contados desde 01/01/1970, na hora universal (UTC).
+
 **Data recuperada do histórico:** considerar, em `historicoValores` do processo, todos os registros com o mesmo valor do vigente.
 1. Se houver um do tipo "Gravação Desfeita" com `dataRestaurada` igual a `valorAtual.data`, vale a `dataDoCalculo` dele, ainda que `null`.
 2. Senão, se todos forem do tipo "Atualização Manual", com data à meia-noite em ponto, vale a mais recente.
