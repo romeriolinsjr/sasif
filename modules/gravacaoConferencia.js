@@ -1,15 +1,12 @@
 // ==================================================================
 // Módulo: gravacaoConferencia.js
 // Responsabilidade: Gravar os itens marcados na comparação do arquivo de
-// conferência, um processo por vez, e dizer o que ocorreu com cada um. Não lê a
-// tela nem mostra mensagens.
+// conferência ou do de atualização, um processo por vez, e dizer o que ocorreu com
+// cada um. Não lê a tela nem mostra mensagens.
 // ==================================================================
 
 import { auth, db } from "./firebase.js";
-import {
-  compararComBanco,
-  lerSituacaoNoBanco,
-} from "./comparacaoConferencia.js";
+import { compararCada } from "./arquivoDeAtualizacao.js";
 import {
   buscarApensosDoPiloto,
   buscarProcesso,
@@ -18,7 +15,7 @@ import {
 } from "./regrasProcessos.js";
 import {
   ESPERA_DA_COMPARACAO_MS,
-  comLimite,
+  comLimiteSemAvanco,
   corrigirResultado,
   gravarEmTransacao,
   gravarUmPorVez,
@@ -100,12 +97,12 @@ function montarGravacao({ linha, itens }) {
 
 /**
  * Grava um processo, se nada do que importa mudou desde a abertura do arquivo.
- * @param {object} tarefa - A "linha" da comparação e os "itens" marcados.
- * @param {object} contexto - "banco", com a situação na abertura, e "esperados",
- * com os processos como devem estar agora, já com o que esta gravação mudou.
+ * @param {object} tarefa - A "linha" da comparação, os "itens" marcados, o
+ * "banco", com a situação do devedor na abertura, e os "esperados", com os
+ * processos dele como devem estar agora, já com o que esta gravação mudou.
  */
-async function gravarProcesso(tarefa, { banco, esperados }) {
-  const { linha, itens } = tarefa;
+async function gravarProcesso(tarefa) {
+  const { linha, itens, banco, esperados } = tarefa;
   const { processo } = linha;
   const processosRef = db.collection("processos");
   const processoRef = processosRef.doc(processo?.id || linha.numero);
@@ -164,32 +161,20 @@ function getOrdem({ linha, itens }) {
 /**
  * Grava os itens marcados, um processo por vez. Um problema num processo não
  * impede os demais; falta de internet, de resposta ou de permissão interrompe.
- * @param {object} comparacao - O resultado de "compararComBanco".
+ * @param {object[]} comparacoes - Os resultados de "compararComBanco", um por
+ * devedor. Os devedores são gravados nessa ordem, um por vez.
  * @param {object[]} marcados - Os itens aprovados.
  * @param {(feitos: number, total: number) => void} aoAvancar
  * @returns {Promise<{resultados: Map<object, {resultado: string, motivo: string}>,
  * interrupcao: string}>} O que ocorreu com cada item marcado.
  */
-export async function gravarItens({ linhas, banco }, marcados, aoAvancar) {
-  const esperados = new Map(banco.processos.map((p) => [p.id, p]));
-  const tarefas = agruparMarcados(linhas, marcados)
-    .sort((a, b) => getOrdem(a) - getOrdem(b))
-    .map((tarefa) => {
-      const pilotoId = getPilotoId(tarefa.itens);
-      const numero = esperados.get(pilotoId)?.numeroProcesso || pilotoId;
-      return {
-        ...tarefa,
-        id: getId(tarefa.linha),
-        dependencias: pilotoId
-          ? [{ id: pilotoId, nome: `piloto ${formatProcessoForDisplay(numero)}` }]
-          : [],
-      };
-    });
+export function gravarItens(comparacoes, marcados, aoAvancar) {
+  const tarefas = comparacoes.flatMap((c) => montarTarefas(c, marcados));
   return gravarUmPorVez(tarefas, {
     conferir: conferirAntes,
     gravar: async (tarefa) => {
-      await gravarProcesso(tarefa, { banco, esperados });
-      esperados.set(
+      await gravarProcesso(tarefa);
+      tarefa.esperados.set(
         tarefa.id,
         Object.assign(
           { id: tarefa.id },
@@ -200,6 +185,26 @@ export async function gravarItens({ linhas, banco }, marcados, aoAvancar) {
     },
     aoAvancar,
   });
+}
+
+/** Os processos a gravar de um devedor, na ordem da gravação. */
+function montarTarefas({ linhas, banco }, marcados) {
+  const esperados = new Map(banco.processos.map((p) => [p.id, p]));
+  return agruparMarcados(linhas, marcados)
+    .sort((a, b) => getOrdem(a) - getOrdem(b))
+    .map((tarefa) => {
+      const pilotoId = getPilotoId(tarefa.itens);
+      const numero = esperados.get(pilotoId)?.numeroProcesso || pilotoId;
+      return {
+        ...tarefa,
+        banco,
+        esperados,
+        id: getId(tarefa.linha),
+        dependencias: pilotoId
+          ? [{ id: pilotoId, nome: `piloto ${formatProcessoForDisplay(numero)}` }]
+          : [],
+      };
+    });
 }
 
 /** O processo novo recebe o número como identificador. */
@@ -217,11 +222,12 @@ function agruparMarcados(linhas, marcados) {
 }
 
 /**
- * O que será gravado em cada processo, para o backup do devedor. "Desfazer
+ * O que será gravado em cada processo, para o backup. "Desfazer
  * Gravação" usa isso para reconhecer o que foi alterado depois, por outro caminho.
  * @returns {{id: string, novo: boolean, campos: object}[]}
  */
-export function listarPropostas({ linhas }, marcados) {
+export function listarPropostas(comparacoes, marcados) {
+  const linhas = comparacoes.flatMap((c) => c.linhas);
   return agruparMarcados(linhas, marcados).map(({ linha, itens }) => {
     const campos = Object.assign({}, ...itens.map((item) => item.campos));
     const { valorAtual } = campos;
@@ -241,29 +247,65 @@ export function listarPropostas({ linhas }, marcados) {
 // ==================================================================
 
 /**
- * Lê o banco de novo, do servidor, e corrige os resultados pelo que encontrou.
- * @param {object} conteudo - O arquivo de conferência.
+ * Lê o banco de novo, do servidor, e corrige os resultados pelo que encontrou. Se
+ * a leitura parar no meio, vale o que já foi lido.
+ * @param {{conteudo: object, comparacao: object}[]} blocos - Os devedores que
+ * tinham itens marcados.
  * @param {Map} resultados - O de "gravarItens", que é atualizado.
- * @returns {Promise<{comparacao: object, avisos: string[]}>} A nova comparação e
- * os problemas de cadastro encontrados nos processos gravados.
+ * @param {(feitos: number, total: number) => void} aoAvancar
+ * @returns {Promise<{novos: Map<object, {comparacao: object, impedimento: string}>,
+ * erro: Error|null, avisos: string[]}>} A nova comparação de cada bloco lido, a
+ * falha que parou a leitura e os problemas de cadastro nos processos gravados.
  */
-export async function conferirGravacao(conteudo, resultados) {
-  const banco = await comLimite(
-    lerSituacaoNoBanco(conteudo),
-    ESPERA_DA_COMPARACAO_MS
-  );
-  const comparacao = compararComBanco(conteudo, banco);
-  const finais = new Map(
-    comparacao.linhas.flatMap((linha) =>
-      linha.itens.map((item) => [item.id, item])
-    )
-  );
-  resultados.forEach((registro, item) => {
-    const final = finais.get(item.id);
-    registro.final = final?.banco || "";
-    corrigirResultado(registro, final?.estado === "igual", final?.impedimento);
+export async function conferirGravacao(blocos, resultados, aoAvancar) {
+  const lidos = new Map();
+  let erro = null;
+  try {
+    await comLimiteSemAvanco(
+      (avancar) =>
+        compararCada(
+          blocos.map(({ conteudo }) => conteudo),
+          (novo) => {
+            avancar();
+            if (novo) lidos.set(novo.conteudo, novo);
+            aoAvancar(lidos.size, blocos.length);
+          }
+        ),
+      ESPERA_DA_COMPARACAO_MS
+    );
+  } catch (error) {
+    erro = error;
+  }
+
+  const novos = new Map();
+  const avisos = [];
+  blocos.forEach((bloco) => {
+    const novo = lidos.get(bloco.conteudo);
+    if (!novo) return;
+    novos.set(bloco, novo);
+    if (novo.impedimento) return;
+    const finais = new Map(
+      novo.comparacao.linhas.flatMap((linha) =>
+        linha.itens.map((item) => [item.id, item])
+      )
+    );
+    const doBloco = bloco.comparacao.linhas
+      .flatMap((linha) => linha.itens)
+      .filter((item) => resultados.has(item));
+    doBloco.forEach((item) => {
+      const registro = resultados.get(item);
+      const final = finais.get(item.id);
+      registro.final = final?.banco || "";
+      corrigirResultado(registro, final?.estado === "igual", final?.impedimento);
+    });
+    avisos.push(
+      ...listarAvisosFinais(
+        novo.comparacao.banco,
+        new Map(doBloco.map((item) => [item, resultados.get(item)]))
+      )
+    );
   });
-  return { comparacao, avisos: listarAvisosFinais(banco, resultados) };
+  return { novos, erro, avisos };
 }
 
 /** Repete, depois da gravação, as consultas feitas fora das transações. */

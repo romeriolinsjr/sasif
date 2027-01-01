@@ -18,9 +18,9 @@ Itens de segurança são tratados diretamente com o usuário e não constam dest
 
 **Situação em 01/01/2027:**
 - **Fase 1 (exportação única):** concluída em 24/12/2026 (seção 3.7 da contextualização).
-- **Fase 2 (gravação em lote):** concluída em 30/12/2026 (seção 3.7 da contextualização e `docs/ARQUIVO_DE_CONFERENCIA.md`). Falta, fora do SASIF, ajustar a rotina de conferência: a gravação passa a ser feita pela tela "Abrir Arquivo Preenchido", e não pelos formulários.
+- **Fase 2 (gravação em lote):** concluída em 30/12/2026 (seção 3.7 da contextualização e `docs/ARQUIVO_DE_CONFERENCIA.md`). Falta, fora do SASIF, ajustar a rotina de conferência: a gravação passa a ser feita pela tela "Atualizar Um Devedor", e não pelos formulários.
 - **Dados em dia:** a conferência de todos os devedores foi concluída.
-- **Fase 3 (arquivo de atualização):** retomada pelo usuário em 01/01/2027. A Entrega 1 está concluída e testada; a Entrega 2 não foi iniciada. Ver abaixo.
+- **Fase 3 (arquivo de atualização):** retomada pelo usuário em 01/01/2027. A Entrega 1 está concluída e testada; a Entrega 2 foi implementada em 01/01/2027 e aguarda os testes do usuário. Ver abaixo.
 
 **Fase 3: verificação periódica das mudanças**
 
@@ -28,8 +28,8 @@ Uma rotina fora do SASIF verifica, a pedido do usuário e sem agendamento, o que
 
 | Entrega | O que faz | Situação |
 |---|---|---|
-| 1. Abrir e comparar | Card "Abrir Arquivo de Atualização", com todos os devedores numa só tela: grupos, filtros, marcação, totais e CSV. Não grava nada | Concluída e testada pelo usuário em 01/01/2027 |
-| 2. Gravar e desfazer | Uma confirmação e uma gravação para todos os devedores, backup parcial, relatório único e "Desfazer Gravação" com vários devedores | Não iniciada. Só começa por ordem do usuário |
+| 1. Abrir e comparar | Card "Atualizar Vários Devedores" (antes, "Abrir Arquivo de Atualização"), com todos os devedores numa só tela: grupos, filtros, marcação, totais e CSV. Não grava nada | Concluída e testada pelo usuário em 01/01/2027 |
+| 2. Gravar e desfazer | Uma confirmação e uma gravação para todos os devedores, backup parcial, relatório único e "Desfazer Gravação" com vários devedores | Implementada em 01/01/2027. Aguarda os testes do usuário |
 
 **Decidido para a Entrega 2:**
 - **Gravação:** uma fila única, um devedor por vez. Em cada um, pilotos, demais e apensos. O problema em um processo só impede os que dependem dele; falta de internet, de resposta ou de permissão interrompe tudo.

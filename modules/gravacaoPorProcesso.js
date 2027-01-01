@@ -21,7 +21,7 @@ export const RESULTADOS = {
 
 const ESPERA_DA_LEITURA_MS = 30000;
 // Se uma gravação ficou sem resposta, o Firebase pode segurar também as leituras,
-// até a página ser recarregada.
+// até a página ser recarregada. Conta só o tempo sem avanço.
 export const ESPERA_DA_COMPARACAO_MS = 45000;
 
 export const CAMPOS_DE_IDENTIDADE = ["devedorId", "numeroProcesso"];
@@ -59,6 +59,33 @@ export function comLimite(promessa, limite) {
     );
   });
   return Promise.race([promessa, espera]).finally(() => clearTimeout(relogio));
+}
+
+/**
+ * Dá erro se a operação ficar parada por mais que o limite. Cada avanço recomeça a
+ * contagem: com muitos devedores, a demora não é falha.
+ * @param {(avancar: () => void) => Promise} operacao - Chama "avancar" a cada parte
+ * concluída. Depois do limite, "avancar" dá erro, para que a operação pare.
+ */
+export function comLimiteSemAvanco(operacao, limite) {
+  let relogio;
+  let terminou = false;
+  const espera = new Promise((resolve, reject) => {
+    const avancar = () => {
+      if (terminou) throw new Error("A operação já foi encerrada.");
+      clearTimeout(relogio);
+      relogio = setTimeout(
+        () => reject(new Error("O banco de dados não respondeu a tempo.")),
+        limite
+      );
+    };
+    avancar();
+    operacao(avancar).then(resolve, reject);
+  });
+  return espera.finally(() => {
+    terminou = true;
+    clearTimeout(relogio);
+  });
 }
 
 /**
@@ -223,7 +250,8 @@ const ehRecusa = (error) =>
  * @param {(tarefa: object) => Promise} gravar
  * @param {(feitos: number, total: number) => void} aoAvancar
  * @returns {Promise<{resultados: Map<object, {resultado: string, motivo: string}>,
- * interrupcao: string}>} O que ocorreu com cada item.
+ * interrupcao: string}>} O que ocorreu com cada item. Com vários devedores, a fila
+ * é uma só: a interrupção em um alcança os seguintes.
  */
 export async function gravarUmPorVez(tarefas, { conferir, gravar, aoAvancar }) {
   const resultados = new Map();

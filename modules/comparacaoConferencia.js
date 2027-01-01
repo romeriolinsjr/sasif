@@ -133,12 +133,12 @@ const ARQUIVOS = {
   conferencia: {
     nome: "um arquivo de conferência",
     refazer: "Exporte o arquivo de novo",
-    card: "Abrir Arquivo Preenchido",
+    card: "Atualizar Um Devedor",
   },
   atualizacao: {
     nome: "um arquivo de atualização",
     refazer: "Gere o arquivo de novo",
-    card: "Abrir Arquivo de Atualização",
+    card: "Atualizar Vários Devedores",
   },
 };
 

@@ -1,8 +1,8 @@
 // ==================================================================
 // Módulo: desfazerGravacao.js
-// Responsabilidade: Comparar o backup de um devedor com o banco e devolver aos
-// valores do backup os processos escolhidos. Não exclui nada, não lê a tela nem
-// mostra mensagens.
+// Responsabilidade: Comparar com o banco o backup de um devedor, ou o parcial, e
+// devolver aos valores do backup os processos escolhidos. Não exclui nada, não lê a
+// tela nem mostra mensagens.
 // ==================================================================
 
 import { auth, db } from "./firebase.js";
@@ -16,7 +16,7 @@ import { ordenarProcessosParaExportacao } from "./devedores.js";
 import { lerDoServidor } from "./configuracoes.js";
 import {
   ESPERA_DA_COMPARACAO_MS,
-  comLimite,
+  comLimiteSemAvanco,
   corrigirResultado,
   gravarEmTransacao,
   gravarUmPorVez,
@@ -54,6 +54,9 @@ const CAMPOS_IGNORADOS = [
 const mudou = (antes, agora, campo) =>
   listarMudancas(antes, agora, [campo]).length > 0;
 
+/** Devedores lidos do banco ao mesmo tempo. */
+const DEVEDORES_POR_VEZ = 10;
+
 /** O motivo só vale no suspenso, e o piloto, no apenso. */
 const getMotivoId = (p) =>
   (p.status === "Suspenso" && p.motivoSuspensaoId) || null;
@@ -64,17 +67,19 @@ const getPilotoId = (p) =>
 // LEITURA DO BANCO
 // ==================================================================
 
-/** Lê do servidor a situação atual do devedor do backup. */
-export async function lerSituacaoAtual(backup) {
+/**
+ * Lê do servidor a situação atual de um devedor do backup.
+ * @param {object} backup - Uma das "partes" de "lerBackup".
+ * @param {{exequentes: object[], motivos: object[]}} cadastros
+ */
+async function lerSituacaoAtual(backup, { exequentes, motivos }) {
   const devedorId = backup.devedor.id;
-  const [doc, processos, exequentes, motivos] = await Promise.all([
+  const [doc, processos] = await Promise.all([
     lerDoServidor(db.collection("grandes_devedores").doc(devedorId)),
     lerItens(db.collection("processos").where("devedorId", "==", devedorId)),
-    lerItens(db.collection("exequentes")),
-    lerItens(db.collection("motivos_suspensao")),
   ]);
   if (!doc.exists)
-    throw new Error("O devedor deste backup não está mais cadastrado.");
+    throw new Aviso("O devedor deste backup não está mais cadastrado.");
   const porId = new Map(processos.map((p) => [p.id, p]));
 
   const datas = new Map();
@@ -147,13 +152,48 @@ function listarAlteradosPorOutroCaminho(antes, atual, proposta, uidDaGravacao) {
 }
 
 /**
- * Compara o backup com o banco.
- * @param {object} backup - O resultado de "lerBackupDoDevedor".
+ * Compara com o banco todos os devedores do backup, com os exequentes e os motivos
+ * lidos uma só vez. O problema em um devedor não impede os demais.
+ * @param {object[]} partes - As de "lerBackup".
+ * @param {(bloco?: {parte: object, comparacao: object|null, impedimento: string})
+ * => void} aoLer - Chamada depois dos cadastros e a cada devedor comparado. Se der
+ * erro, a leitura para.
+ */
+export async function compararPartes(partes, aoLer) {
+  const [exequentes, motivos] = await Promise.all([
+    lerItens(db.collection("exequentes")),
+    lerItens(db.collection("motivos_suspensao")),
+  ]);
+  aoLer();
+  await emBlocos(partes, DEVEDORES_POR_VEZ, (bloco) =>
+    Promise.all(
+      bloco.map(async (parte) => {
+        let lido;
+        try {
+          const banco = await lerSituacaoAtual(parte, { exequentes, motivos });
+          lido = {
+            parte,
+            comparacao: compararComBackup(parte, banco),
+            impedimento: "",
+          };
+        } catch (error) {
+          if (!(error instanceof Aviso)) throw error;
+          lido = { parte, comparacao: null, impedimento: error.message };
+        }
+        aoLer(lido);
+      })
+    )
+  );
+}
+
+/**
+ * Compara um devedor do backup com o banco.
+ * @param {object} backup - Uma das "partes" de "lerBackup".
  * @param {object} banco - O resultado de "lerSituacaoAtual".
  * @returns {object} "linhas", uma por processo que mudou, com um item para cada
  * dado que volta; "novos", os cadastrados depois; e "banco".
  */
-export function compararComBackup(backup, banco) {
+function compararComBackup(backup, banco) {
   const { processos, exequentes, motivos, datas } = banco;
   const atuais = new Map(processos.map((p) => [p.id, p]));
   const anteriores = new Map(backup.processos.map((p) => [p.id, p]));
@@ -395,13 +435,14 @@ export const listarPropostasDeDesfazer = (linhas) =>
     ),
   }));
 
-/** Total do devedor antes e depois de voltar as linhas informadas. */
-export function calcularTotaisAoDesfazer({ banco }, linhas) {
+/** Total de um ou de vários devedores antes e depois de voltar as linhas. */
+export function calcularTotaisAoDesfazer(comparacoes, linhas) {
+  const processos = [comparacoes].flat().flatMap(({ banco }) => banco.processos);
   const finais = new Map(linhas.map((l) => [l.id, getCamposFinais(l)]));
   return {
-    antes: somarDividas(banco.processos),
+    antes: somarDividas(processos),
     depois: somarDividas(
-      banco.processos.map((p) => ({ ...p, ...finais.get(p.id) }))
+      processos.map((p) => ({ ...p, ...finais.get(p.id) }))
     ),
   };
 }
@@ -419,14 +460,21 @@ function getOrdem({ processo, antes, mudaVinculo }) {
 
 /**
  * Devolve os processos aos valores do backup, um por vez.
- * @param {object} comparacao - O resultado de "compararComBackup".
+ * @param {object[]} comparacoes - Uma por devedor. Eles são gravados nessa ordem,
+ * um por vez.
  * @param {object[]} marcadas - As linhas aprovadas.
  * @param {(feitos: number, total: number) => void} aoAvancar
  * @returns {Promise<{resultados: Map, interrupcao: string}>}
  */
-export function desfazer({ banco }, marcadas, aoAvancar) {
-  const esperados = new Map(banco.processos.map((p) => [p.id, p]));
-  const tarefas = [...marcadas].sort((a, b) => getOrdem(a) - getOrdem(b));
+export function desfazer(comparacoes, marcadas, aoAvancar) {
+  const escolhidas = new Set(marcadas);
+  const tarefas = comparacoes.flatMap(({ banco, linhas }) => {
+    const esperados = new Map(banco.processos.map((p) => [p.id, p]));
+    return linhas
+      .filter((linha) => escolhidas.has(linha))
+      .sort((a, b) => getOrdem(a) - getOrdem(b))
+      .map((linha) => ({ ...linha, banco, esperados }));
+  });
   return gravarUmPorVez(tarefas, {
     conferir: async (linha) => {
       if (getOrdem(linha) !== 2) return;
@@ -440,15 +488,16 @@ export function desfazer({ banco }, marcadas, aoAvancar) {
         );
     },
     gravar: async (linha) => {
-      await gravarLinha(linha, { banco, esperados });
-      esperados.set(linha.id, { ...linha.processo, ...getCamposFinais(linha) });
+      await gravarLinha(linha);
+      linha.esperados.set(linha.id, { ...linha.processo, ...getCamposFinais(linha) });
     },
     aoAvancar,
   });
 }
 
-function gravarLinha(linha, { banco, esperados }) {
+function gravarLinha(linha) {
   const { id, processo, antes, grupos, mudaVinculo, mudaMotivo, pilotoId } = linha;
+  const { banco, esperados } = linha;
   const { FieldValue } = firebase.firestore;
   const finais = getCamposFinais(linha);
   const motivoId = getMotivoId(antes);
@@ -489,36 +538,69 @@ function gravarLinha(linha, { banco, esperados }) {
 }
 
 /**
- * Lê o banco de novo, do servidor, e corrige os resultados pelo que encontrou.
- * @returns {Promise<{comparacao: object, avisos: string[]}>}
+ * Lê o banco de novo, do servidor, e corrige os resultados pelo que encontrou. Se
+ * a leitura parar no meio, vale o que já foi lido.
+ * @param {{parte: object, comparacao: object}[]} blocos - Os devedores que tinham
+ * processos marcados.
+ * @param {object[]} marcadas
+ * @param {Map} resultados - O de "desfazer", que é atualizado.
+ * @param {(feitos: number, total: number) => void} aoAvancar
+ * @returns {Promise<{novos: Map<object, {comparacao: object, impedimento: string}>,
+ * erro: Error|null, avisos: string[]}>} A nova comparação de cada bloco lido, a
+ * falha que parou a leitura e os problemas de cadastro nos processos gravados.
  */
-export async function conferirDesfeito(backup, marcadas, resultados) {
-  const banco = await comLimite(
-    lerSituacaoAtual(backup),
-    ESPERA_DA_COMPARACAO_MS
-  );
-  const comparacao = compararComBackup(backup, banco);
-  const atuais = new Map(banco.processos.map((p) => [p.id, p]));
-  const pendentes = new Map(
-    comparacao.linhas.flatMap(({ itens }) => itens.map((i) => [i.id, i]))
-  );
+export async function conferirDesfeito(blocos, marcadas, resultados, aoAvancar) {
+  const lidos = new Map();
+  let erro = null;
+  try {
+    await comLimiteSemAvanco(
+      (avancar) =>
+        compararPartes(
+          blocos.map(({ parte }) => parte),
+          (novo) => {
+            avancar();
+            if (novo) lidos.set(novo.parte, novo);
+            aoAvancar(lidos.size, blocos.length);
+          }
+        ),
+      ESPERA_DA_COMPARACAO_MS
+    );
+  } catch (error) {
+    erro = error;
+  }
+
+  const escolhidas = new Set(marcadas);
+  const novos = new Map();
   const avisos = new Set();
-  marcadas.forEach(({ id, itens }) => {
-    const atual = atuais.get(id);
-    itens.forEach((item) => {
-      const registro = resultados.get(item);
-      const pendente = pendentes.get(item.id);
-      registro.final = !atual ? "" : pendente ? pendente.banco : item.proposto;
-      corrigirResultado(
-        registro,
-        Boolean(atual) && !pendente,
-        atual ? "" : "O processo não está mais cadastrado neste devedor."
-      );
-      if (atual && ["gravado", "alterado"].includes(registro.resultado))
-        listarProblemasDoVinculo(atual, banco.processos).forEach((a) =>
-          avisos.add(a)
-        );
-    });
+  blocos.forEach((bloco) => {
+    const novo = lidos.get(bloco.parte);
+    if (!novo) return;
+    novos.set(bloco, novo);
+    if (novo.impedimento) return;
+    const { linhas, banco } = novo.comparacao;
+    const atuais = new Map(banco.processos.map((p) => [p.id, p]));
+    const pendentes = new Map(
+      linhas.flatMap(({ itens }) => itens.map((i) => [i.id, i]))
+    );
+    bloco.comparacao.linhas
+      .filter((linha) => escolhidas.has(linha))
+      .forEach(({ id, itens }) => {
+        const atual = atuais.get(id);
+        itens.forEach((item) => {
+          const registro = resultados.get(item);
+          const pendente = pendentes.get(item.id);
+          registro.final = !atual ? "" : pendente ? pendente.banco : item.proposto;
+          corrigirResultado(
+            registro,
+            Boolean(atual) && !pendente,
+            atual ? "" : "O processo não está mais cadastrado neste devedor."
+          );
+          if (atual && ["gravado", "alterado"].includes(registro.resultado))
+            listarProblemasDoVinculo(atual, banco.processos).forEach((a) =>
+              avisos.add(a)
+            );
+        });
+      });
   });
-  return { comparacao, avisos: [...avisos] };
+  return { novos, erro, avisos: [...avisos] };
 }

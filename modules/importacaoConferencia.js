@@ -1,9 +1,9 @@
 // ==================================================================
 // Módulo: importacaoConferencia.js
 // Responsabilidade: Abrir o arquivo de conferência preenchido, de um devedor, ou o
-// de atualização, de vários, e mostrar a comparação com o SASIF, para aprovação
-// item a item. No primeiro, conduz também a gravação: backup, confirmação,
-// andamento e resultado. Quem grava é gravacaoConferencia.js.
+// de atualização, de vários, mostrar a comparação com o SASIF, para aprovação item
+// a item, e conduzir a gravação: backup, confirmação, andamento e resultado. Quem
+// grava é gravacaoConferencia.js.
 // ==================================================================
 
 import { auth } from "./firebase.js";
@@ -42,12 +42,15 @@ import {
   gravarItens,
   listarPropostas,
 } from "./gravacaoConferencia.js";
-import { fazerBackupDoDevedor, montarAvisoDoBackup } from "./backupDevedor.js";
+import { fazerBackup, montarAvisoDoBackup } from "./backupDevedor.js";
 import {
+  anotarComparacaoFinal,
   baixarRelatorio,
   formatarDiferenca,
   montarResultado,
+  temItensAConferir,
   montarTabelaDeDiferenca,
+  montarTabelaPorDevedor,
   semFormula,
   tabelarTotais,
 } from "./relatorioConferencia.js";
@@ -58,7 +61,6 @@ import {
   formatCurrency,
   formatProcessoForDisplay,
   getDiasDeBackupAntigo,
-  somarDividas,
 } from "./utils.js";
 
 const GRUPOS = {
@@ -74,7 +76,8 @@ const GRUPOS = {
  * "comparacao"; as "linhas" exibidas, de todos eles; os "itens" por identificador;
  * os "marcados" pelo usuário; os que vieram marcados ("padrao") e o filtro em uso.
  * A "referencia", que é a data do backup de origem, só existe no arquivo de
- * atualização, que ainda não pode ser gravado.
+ * atualização; "comparadaEm" é quando ele foi aberto, e "gravadaEm", a última
+ * gravação feita nesta tela.
  */
 let tela = null;
 /** Enquanto grava, não se pode sair da página. */
@@ -240,8 +243,18 @@ function avisarAoFechar(evento) {
  * @param {Set<string>|null} [opcoes.aprovados] - Depois de uma gravação, os itens
  * que estavam marcados: o que o usuário tinha desmarcado continua assim.
  * @param {Date|null} [opcoes.referencia] - Só no arquivo de atualização.
+ * @param {Date} [opcoes.comparadaEm] - Quando o arquivo foi aberto.
+ * @param {Date|null} [opcoes.gravadaEm] - Depois de uma gravação.
  */
-function renderComparacao(blocos, { aprovados = null, referencia = null } = {}) {
+function renderComparacao(
+  blocos,
+  {
+    aprovados = null,
+    referencia = null,
+    comparadaEm = new Date(),
+    gravadaEm = null,
+  } = {}
+) {
   // No arquivo de atualização, só interessam os processos com proposta.
   const linhas = blocos
     .flatMap(({ comparacao }) => comparacao.linhas)
@@ -262,6 +275,8 @@ function renderComparacao(blocos, { aprovados = null, referencia = null } = {}) 
   tela = {
     blocos,
     referencia,
+    comparadaEm,
+    gravadaEm,
     linhas,
     itens,
     padrao,
@@ -269,7 +284,7 @@ function renderComparacao(blocos, { aprovados = null, referencia = null } = {}) 
     filtro: { ...SEM_FILTRO },
   };
 
-  const titulo = referencia ? "Arquivo de Atualização" : "Arquivo de Conferência";
+  const titulo = referencia ? "Atualizar Vários Devedores" : "Atualizar Um Devedor";
   pageTitle.textContent = titulo;
   document.title = `SASIF | ${titulo}`;
   const tipos = [...new Set([...itens.values()].map((item) => item.bloco))];
@@ -307,17 +322,9 @@ function renderComparacao(blocos, { aprovados = null, referencia = null } = {}) 
       <p id="conf-vazio" class="empty-list-message" hidden>Nenhum processo corresponde ao filtro.</p>
       <div class="conf-rodape">
         <span id="conf-contagem"></span>
-        <button id="conf-csv" class="btn-secondary"${
-          referencia
-            ? ""
-            : ' title="Opcional: a gravação não depende deste arquivo"'
-        }>Baixar comparação (CSV)</button>
+        <button id="conf-csv" class="btn-secondary" title="Opcional: a gravação não depende deste arquivo">Baixar comparação (CSV)</button>
         <button id="conf-resumo" class="btn-secondary">Ver resumo</button>
-        ${
-          referencia
-            ? ""
-            : '<button id="conf-gravar" class="btn-primary">Gravar itens marcados</button>'
-        }
+        <button id="conf-gravar" class="btn-primary">Gravar itens marcados</button>
       </div>
     </div>`;
 
@@ -351,19 +358,26 @@ function montarCabecalhoDaConferencia() {
 }
 
 function montarCabecalhoDaAtualizacao() {
-  const { blocos, referencia, linhas } = tela;
-  const dias = getDiasDeBackupAntigo(referencia);
+  const { blocos, referencia, linhas, comparadaEm, gravadaEm } = tela;
   return `<div class="detail-card">
         <h2>${blocos.length} devedor(es), ${linhas.length} processo(s) com proposta</h2>
         <p class="conf-nota"><strong>Referência: backup de ${formatarHora(
           referencia
-        )}.</strong> Comparado com o SASIF em ${formatarHora(new Date())}.</p>
+        )}.</strong> Comparado com o SASIF em ${formatarHora(comparadaEm)}${
+          gravadaEm
+            ? `; os devedores da última gravação, em ${formatarHora(gravadaEm)}`
+            : ""
+        }.</p>
       </div>
-      ${
-        dias > 0
-          ? `<p id="conf-referencia-antiga" class="painel-avisos conf-referencia"><strong>O backup que deu origem ao arquivo foi feito há ${dias} dias.</strong> O SASIF pode ter mudado desde então, e as propostas podem estar desatualizadas. Você pode continuar: o que mudou no processo aparece como divergência.</p>`
-          : ""
-      }`;
+      ${montarAvisoDaReferencia("conf-referencia-antiga")}`;
+}
+
+/** Só se o backup de origem for antigo. Aparece na tela e na confirmação. */
+function montarAvisoDaReferencia(id) {
+  const dias = getDiasDeBackupAntigo(tela.referencia);
+  return dias > 0
+    ? `<p id="${id}" class="painel-avisos conf-referencia"><strong>O backup que deu origem ao arquivo foi feito há ${dias} dias.</strong> O SASIF pode ter mudado desde então, e as propostas podem estar desatualizadas. Você pode continuar: o que mudou no processo aparece como divergência.</p>`
+    : "";
 }
 
 /** O bloco de um devedor, no arquivo de atualização. */
@@ -726,15 +740,17 @@ function marcarVisiveis() {
   );
 }
 
-/** De quantos devedores são os itens. Com um só devedor no arquivo, nada diz. */
-function dizerDevedores(itens) {
-  if (!tela.referencia) return "";
+/** Os devedores a que os itens pertencem. */
+function getBlocosDosItens(itens) {
   const escolhidos = new Set(itens);
-  const quantidade = tela.blocos.filter(({ comparacao }) =>
+  return tela.blocos.filter(({ comparacao }) =>
     comparacao.linhas.some((l) => l.itens.some((i) => escolhidos.has(i)))
-  ).length;
-  return `, de ${quantidade} devedor(es)`;
+  );
 }
+
+/** De quantos devedores são os itens. No arquivo de um só devedor, nada diz. */
+const dizerDevedores = (itens) =>
+  tela.referencia ? `, de ${getBlocosDosItens(itens).length} devedor(es)` : "";
 
 function desmarcarVisiveis() {
   getItensVisiveis().forEach((item) => tela.marcados.delete(item.id));
@@ -757,11 +773,8 @@ function atualizarMarcacao() {
   });
   document.getElementById("conf-contagem").textContent =
     `${total} item(ns) marcado(s)`;
-  const gravar = document.getElementById("conf-gravar");
-  if (gravar) gravar.disabled = total === 0;
-  document.getElementById("conf-orientacao").innerHTML = tela.referencia
-    ? montarOrientacaoDaAtualizacao(total)
-    : montarOrientacao(total);
+  document.getElementById("conf-gravar").disabled = total === 0;
+  document.getElementById("conf-orientacao").innerHTML = montarOrientacao(total);
   if (tela.referencia) atualizarDividas();
 }
 
@@ -779,8 +792,8 @@ function atualizarDividas() {
 const dizer = (quantidade, nenhum, um, varios) =>
   quantidade === 0 ? nenhum : quantidade === 1 ? `1 ${um}` : `${quantidade} ${varios}`;
 
-/** Quantos itens estão impedidos, pedem decisão e estão marcados, numa frase. */
-function descreverContagem(marcados) {
+/** Diz, numa frase, como está o arquivo e o que fazer. */
+function montarOrientacao(marcados) {
   const itens = [...tela.itens.values()];
   const impedidos = itens.filter((i) => i.estado === "impedido").length;
   const pendentes = itens.filter((i) => i.estado === "pendente");
@@ -795,18 +808,6 @@ function descreverContagem(marcados) {
     ),
     dizer(marcados, "Nenhum está marcado", "está marcado", "estão marcados"),
   ].join(". ");
-  return { impedidos, pendentes, decisoes, situacao };
-}
-
-const montarOrientacaoDaAtualizacao = (marcados) =>
-  `<strong>A gravação deste arquivo ainda não está disponível.</strong> Esta tela só mostra a comparação: nada é alterado no SASIF, e as marcações se perdem ao sair. Para ter um registro delas, clique em "Baixar comparação (CSV)", no fim da tela.<br>${
-    descreverContagem(marcados).situacao
-  }.`;
-
-/** Diz, numa frase, como está o arquivo e o que fazer. */
-function montarOrientacao(marcados) {
-  const { impedidos, pendentes, decisoes, situacao } =
-    descreverContagem(marcados);
   if (pendentes.length === 0)
     return `<strong>Não há o que gravar.</strong> ${
       impedidos > 0
@@ -863,7 +864,7 @@ function ligarEventos() {
   document.getElementById("conf-resumo").addEventListener("click", renderResumo);
   document
     .getElementById("conf-gravar")
-    ?.addEventListener("click", iniciarGravacao);
+    .addEventListener("click", iniciarGravacao);
   document.getElementById("conf-csv").addEventListener("click", baixarComparacao);
   document.getElementById("conf-voltar").addEventListener("click", () => {
     if (podeSairDaPagina()) renderConferenciaPjePage();
@@ -875,7 +876,8 @@ function ligarEventos() {
 // ==================================================================
 
 const getMarcados = () => [...tela.itens.values()].filter(estaMarcado);
-const getComparacoes = () => tela.blocos.map(({ comparacao }) => comparacao);
+const getComparacoes = (blocos = tela.blocos) =>
+  blocos.map(({ comparacao }) => comparacao);
 /** Os cadastrados, que são os mesmos para todos os devedores. */
 const getExequentes = () => tela.blocos[0].comparacao.banco.exequentes;
 
@@ -890,8 +892,20 @@ function renderResumo() {
   exibirJanela(overlay, { soLeitura: true });
 }
 
-/** O que está marcado e como ficaria a dívida. */
-function montarResumo() {
+/** Com vários devedores, só os primeiros números: são até 500 processos. */
+function listarNumeros(numeros) {
+  const limite = tela.referencia ? 10 : numeros.length;
+  const restantes = numeros.length - limite;
+  return `${numeros.slice(0, limite).join(", ")}${
+    restantes > 0 ? ` e mais ${restantes}, que o filtro "Mostrar" exibe` : ""
+  }`;
+}
+
+/**
+ * O que está marcado e como ficaria a dívida.
+ * @param {object[]} [blocos] - Os devedores que entram nos totais.
+ */
+function montarResumo(blocos = tela.blocos) {
   const marcados = getMarcados();
   const pendentes = [...tela.itens.values()].filter(
     (item) => item.estado === "pendente"
@@ -902,7 +916,7 @@ function montarResumo() {
   const processos = tela.linhas.filter((linha) =>
     linha.itens.some(estaMarcado)
   );
-  const { antes, depois } = calcularTotais(getComparacoes(), marcados);
+  const { antes, depois } = calcularTotais(getComparacoes(blocos), marcados);
   const comDecisao = Object.entries(ALERTAS)
     .filter(([, { decisao }]) => decisao)
     .map(([alerta, { nome }]) => [
@@ -932,7 +946,9 @@ function montarResumo() {
           ? `<p><strong>Marcados que exigiram decisão:</strong></p><ul>${comDecisao
               .map(
                 ([nome, numeros]) =>
-                  `<li>${nome} (${numeros.length}): ${escaparTexto(numeros.join(", "))}</li>`
+                  `<li>${nome} (${numeros.length}): ${escaparTexto(
+                    listarNumeros(numeros)
+                  )}</li>`
               )
               .join("")}</ul>`
           : ""
@@ -940,36 +956,19 @@ function montarResumo() {
       <p>Ficam de fora: ${pendentes.length - marcados.length} item(ns) desmarcado(s) e ${
         impedidos.length
       } impedido(s).</p>
-      ${tela.referencia ? montarTotaisPorDevedor(marcados) : ""}
+      ${tela.referencia ? montarTabelaPorDevedor(somarPorDevedor(marcados, blocos)) : ""}
       ${montarTabelaDeDiferenca(antes, depois, getExequentes())}
     </div>`;
 }
 
 /** Os devedores identificados, cada um com o seu total antes e depois. */
-const somarPorDevedor = (marcados) =>
-  tela.blocos
+const somarPorDevedor = (marcados, blocos = tela.blocos) =>
+  blocos
     .filter(({ impedimento }) => !impedimento)
     .map((bloco) => ({
       nome: getNomeDoDevedor(bloco),
       ...calcularTotais(bloco.comparacao, marcados),
     }));
-
-function montarTotaisPorDevedor(marcados) {
-  return `<table class="data-table conf-por-devedor">
-        <thead><tr><th>Dívida por devedor</th><th>Antes</th><th>Depois</th><th>Diferença</th></tr></thead>
-        <tbody>${somarPorDevedor(marcados)
-          .map(
-            ({ nome, antes, depois }) =>
-              `<tr><td>${escaparTexto(nome)}</td><td>${formatCurrency(
-                antes.total
-              )}</td><td>${formatCurrency(depois.total)}</td><td>${formatarDiferenca(
-                depois.total - antes.total
-              )}</td></tr>`
-          )
-          .join("")}</tbody>
-      </table>
-      <p class="conf-nota">Total geral, só dos devedores deste arquivo que estão identificados no SASIF:</p>`;
-}
 
 function descreverSituacao(item) {
   if (item.estado === "impedido") return "Impedido";
@@ -1101,26 +1100,28 @@ function montarLinhasDoCsv(linhas) {
  */
 async function iniciarGravacao() {
   if (gravando || state.currentUserProfile?.perfil !== "administrador") return;
-  // A gravação do arquivo de atualização ainda não existe.
-  if (tela.referencia) return;
-  const [{ comparacao }] = tela.blocos;
   const marcados = getMarcados();
   if (marcados.length === 0) return;
   gravando = true;
   try {
+    const varios = Boolean(tela.referencia);
+    const blocos = getBlocosDosItens(marcados);
     const carimbo = carimboDeHora();
-    const nomeDoBackup = `backup-devedor-antes-da-importacao-${carimbo}.json`;
-    const backupFeito = await fazerBackupDoDevedor(
-      comparacao.banco.devedor.id,
-      nomeDoBackup,
-      listarPropostas(comparacao, marcados)
-    );
+    const nomeDoBackup = varios
+      ? `backup-parcial-antes-da-atualizacao-${carimbo}.json`
+      : `backup-devedor-antes-da-importacao-${carimbo}.json`;
+    const backupFeito = await fazerBackup({
+      devedores: blocos.map(({ comparacao }) => comparacao.banco.devedor),
+      parcial: varios,
+      nomeDoArquivo: nomeDoBackup,
+      propostas: listarPropostas(getComparacoes(blocos), marcados),
+    });
     if (!backupFeito) return;
-    if (!(await confirmarGravacao(marcados, nomeDoBackup))) {
+    if (!(await confirmarGravacao(marcados, blocos, nomeDoBackup))) {
       showToast("Gravação cancelada. Nada foi alterado.", "info");
       return;
     }
-    await gravarEMostrar(marcados, carimbo, nomeDoBackup);
+    await gravarEMostrar(marcados, blocos, carimbo, nomeDoBackup);
   } finally {
     hideLoadingOverlay();
     gravando = false;
@@ -1128,12 +1129,14 @@ async function iniciarGravacao() {
 }
 
 /** O navegador não informa se o arquivo foi salvo; por isso, o usuário confirma. */
-function confirmarGravacao(marcados, nomeDoBackup) {
+function confirmarGravacao(marcados, blocos, nomeDoBackup) {
+  const varios = Boolean(tela.referencia);
   const conteudo = document.createElement("div");
-  conteudo.innerHTML = `${montarResumo()}
-    ${montarAvisoDoBackup(nomeDoBackup)}`;
+  conteudo.innerHTML = `${varios ? montarAlertasDaConfirmacao(marcados) : ""}
+    ${montarResumo(blocos)}
+    ${montarAvisoDoBackup(nomeDoBackup, varios)}`;
   return abrirJanela({
-    titulo: `Gravar ${marcados.length} item(ns)?`,
+    titulo: `Gravar ${marcados.length} item(ns)${dizerDevedores(marcados)}?`,
     conteudo,
     botoes: [
       { texto: "Cancelar", valor: false, classe: "btn-secondary" },
@@ -1142,16 +1145,61 @@ function confirmarGravacao(marcados, nomeDoBackup) {
   });
 }
 
-async function gravarEMostrar(marcados, carimbo, nomeDoBackup) {
-  const [{ conteudo, comparacao }] = tela.blocos;
-  const { banco, linhas } = comparacao;
-  const { antes, depois: esperado } = calcularTotais(comparacao, marcados);
+/** A referência do arquivo e quantos processos entram ou saem de Extinto. */
+function montarAlertasDaConfirmacao(marcados) {
+  const escolhidos = new Set(marcados);
+  let passam = 0;
+  let deixam = 0;
+  tela.linhas.forEach(({ processo, itens }) => {
+    const novo = itens
+      .filter((item) => escolhidos.has(item))
+      .map((item) => item.campos.status)
+      .filter(Boolean)
+      .pop();
+    if (!novo) return;
+    const eraExtinto = processo?.status === "Extinto";
+    if (novo === "Extinto" && !eraExtinto) passam++;
+    if (novo !== "Extinto" && eraExtinto) deixam++;
+  });
+  return `${montarAvisoDaReferencia("conf-confirmacao-antiga")}
+    <p><strong>Referência:</strong> backup de ${formatarHora(tela.referencia)}.</p>
+    <p id="conf-extincoes"><strong>Extinções: ${passam} processo(s) passa(m) a Extinto.</strong>${
+      deixam > 0 ? ` ${deixam} processo(s) deixa(m) de ser extinto(s).` : ""
+    }</p>`;
+}
+
+async function gravarEMostrar(marcados, blocos, carimbo, nomeDoBackup) {
+  const { linhas, referencia, comparadaEm } = tela;
+  const varios = Boolean(referencia);
+  const comparacoes = getComparacoes(blocos);
+  const { antes, depois: esperado } = calcularTotais(comparacoes, marcados);
+  const nomes = new Map(
+    tela.blocos.flatMap((bloco) =>
+      bloco.comparacao.linhas.map((linha) => [linha, getNomeDoDevedor(bloco)])
+    )
+  );
+  const escolhidos = new Set(marcados);
   const gravacao = {
     linhas,
-    exequentes: banco.exequentes,
-    razaoSocial: banco.devedor.razaoSocial,
+    exequentes: getExequentes(),
+    variosDevedores: varios,
+    getDevedor: (linha) => nomes.get(linha),
+    devedores: blocos.map((bloco) => {
+      const totais = calcularTotais(bloco.comparacao, marcados);
+      return {
+        nome: getNomeDoDevedor(bloco),
+        itens: bloco.comparacao.linhas
+          .flatMap((linha) => linha.itens)
+          .filter((item) => escolhidos.has(item)),
+        somas: [totais.antes, totais.depois],
+        erroFinal: "",
+      };
+    }),
+    informacoes: varios
+      ? [["Referência", `Backup de ${formatarHora(referencia)}`]]
+      : [],
     nomeDoBackup,
-    nomeDoRelatorio: `relatorio-importacao-${carimbo}.csv`,
+    nomeDoRelatorio: `relatorio-${varios ? "atualizacao" : "importacao"}-${carimbo}.csv`,
     inicio: new Date(),
     avisos: [],
     somas: [antes, esperado],
@@ -1163,7 +1211,7 @@ async function gravarEMostrar(marcados, carimbo, nomeDoBackup) {
   showLoadingOverlay("Iniciando a gravação...");
   Object.assign(
     gravacao,
-    await gravarItens(comparacao, marcados, (feitos, total) =>
+    await gravarItens(comparacoes, marcados, (feitos, total) =>
       updateLoadingOverlay(
         Math.round((feitos / total) * 100),
         `Gravando: ${feitos} de ${total} processos. Não feche esta página.`
@@ -1171,22 +1219,23 @@ async function gravarEMostrar(marcados, carimbo, nomeDoBackup) {
     )
   );
 
-  let nova = null;
   showLoadingOverlay("Conferindo o que foi gravado. Não feche esta página.");
-  try {
-    const final = await conferirGravacao(conteudo, gravacao.resultados);
-    nova = final.comparacao;
-    gravacao.avisos = final.avisos;
-    gravacao.somas.push(somarDividas(nova.banco.processos));
-  } catch (error) {
-    console.error("Erro na comparação final:", error);
-    gravacao.erroFinal =
-      error instanceof ArquivoRecusado
-        ? "o cadastro do devedor mudou."
-        : explicarErro(error);
-  }
+  const final = await conferirGravacao(
+    blocos,
+    gravacao.resultados,
+    (feitos, total) => {
+      if (varios)
+        updateLoadingOverlay(
+          Math.round((feitos / total) * 100),
+          `Conferindo o que foi gravado: ${feitos} de ${total} devedores. Não feche esta página.`
+        );
+    }
+  );
+  anotarComparacaoFinal(gravacao, final, blocos);
+  if (!varios && gravacao.erroFinal && !final.erro)
+    gravacao.erroFinal = "o cadastro do devedor mudou.";
   gravacao.somaDosGravados = calcularTotais(
-    comparacao,
+    comparacoes,
     marcados.filter(
       (item) => gravacao.resultados.get(item).resultado === "gravado"
     )
@@ -1195,24 +1244,28 @@ async function gravarEMostrar(marcados, carimbo, nomeDoBackup) {
   baixarRelatorio(gravacao);
   hideLoadingOverlay();
 
-  const tudoGravado = [...gravacao.resultados.values()].every(
-    ({ resultado }) => resultado === "gravado"
-  );
   await abrirJanela({
     titulo: gravacao.interrupcao
       ? "A gravação foi interrompida"
-      : tudoGravado
-        ? "Gravação concluída"
-        : "Gravação concluída, com itens a conferir",
+      : temItensAConferir(gravacao)
+        ? "Gravação concluída, com itens a conferir"
+        : "Gravação concluída",
     conteudo: montarResultado(gravacao),
     botoes: [{ texto: "Fechar", valor: true }],
   });
 
   // A comparação antiga não serve mais: mostra a nova ou volta à página anterior.
   definirPerguntaAoSair(null);
-  if (nova)
-    renderComparacao([{ conteudo, comparacao: nova }], {
-      aprovados: new Set(marcados.map((item) => item.id)),
-    });
-  else renderConferenciaPjePage();
+  if (gravacao.erroFinal) renderConferenciaPjePage();
+  else
+    renderComparacao(
+      // Os devedores sem itens marcados não foram lidos de novo.
+      tela.blocos.map((bloco) => final.novos.get(bloco) || bloco),
+      {
+        aprovados: new Set(marcados.map((item) => item.id)),
+        referencia,
+        comparadaEm,
+        gravadaEm: gravacao.fim,
+      }
+    );
 }

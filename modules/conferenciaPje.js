@@ -3,8 +3,8 @@
 // Responsabilidade: Conferência dos processos com o PJe: a página e as
 // exportações (a planilha com todos os devedores e o arquivo de conferência de um
 // devedor). As exportações não gravam nada. O arquivo preenchido e o de
-// atualização são abertos por importacaoConferencia.js, e o backup do devedor, por
-// telaDesfazer.js.
+// atualização são abertos por importacaoConferencia.js, e o backup feito antes da
+// gravação, por telaDesfazer.js.
 // ==================================================================
 
 import { db } from "./firebase.js";
@@ -76,16 +76,16 @@ export function renderConferenciaPjePage() {
       ${
         ehAdministrador
           ? `<div class="setting-card" id="importar-arquivo-conferencia">
-        <h3>Abrir Arquivo Preenchido</h3>
-        <p>Compara com o SASIF um arquivo de conferência já preenchido e grava os itens que você aprovar.</p>
+        <h3>Atualizar Um Devedor</h3>
+        <p>Compara com o SASIF o arquivo de conferência preenchido de um devedor e grava os itens que você aprovar.</p>
       </div>
       <div class="setting-card" id="importar-arquivo-atualizacao">
-        <h3>Abrir Arquivo de Atualização</h3>
-        <p>Compara com o SASIF um arquivo com mudanças de vários devedores. Por enquanto, só mostra a comparação: nada é gravado.</p>
+        <h3>Atualizar Vários Devedores</h3>
+        <p>Compara com o SASIF um arquivo com mudanças de vários devedores e grava os itens que você aprovar.</p>
       </div>
       <div class="setting-card" id="desfazer-gravacao">
         <h3>Desfazer Gravação</h3>
-        <p>Abre o backup de um devedor, feito antes de uma gravação, e devolve aos valores anteriores os processos que você marcar.</p>
+        <p>Abre o backup feito antes de uma gravação, de um ou de vários devedores, e devolve aos valores anteriores os processos que você marcar. Se houver mais de um backup, comece pelo mais novo.</p>
       </div>`
           : ""
       }

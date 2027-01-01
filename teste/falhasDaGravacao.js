@@ -1,7 +1,7 @@
 // ==================================================================
 // AMBIENTE DE TESTE: falhasDaGravacao.js
-// Responsabilidade: Simular falhas na próxima gravação do arquivo de
-// conferência ou em "Desfazer Gravação". Nunca é carregado no endereço publicado.
+// Responsabilidade: Simular falhas na próxima gravação do arquivo de um ou de
+// vários devedores ou em "Desfazer Gravação". Nunca é carregado no endereço publicado.
 // ==================================================================
 
 import { EM_PRODUCAO } from "../modules/ambiente.js";
@@ -13,8 +13,14 @@ import { showToast } from "../modules/ui.js";
 const PILOTO = "proc-conf-12";
 const COM_VALOR = "proc-conf-1";
 const COM_CDAS = "proc-conf-11";
-/** Processo, na ordem da gravação, em que a falha ocorre. */
-const POSICAO = 4;
+/** Falhas que interrompem a gravação: o usuário escolhe onde ocorrem. */
+const INTERROMPEM = ["semResposta", "semInternet", "semPermissao"];
+/** Onde ocorrem, na ordem da gravação: num processo ou no início de um devedor. */
+const LUGARES = {
+  processo4: { texto: "No quarto processo", processo: 4 },
+  devedor2: { texto: "No segundo devedor", devedor: 2 },
+  devedor3: { texto: "No terceiro devedor", devedor: 3 },
+};
 
 const FALHAS = {
   backup: "O backup falha",
@@ -45,7 +51,31 @@ async function desarmar() {
   }
 }
 
-function armar(falha) {
+/** Descobre de que devedor é o processo que se vai gravar, sem gravar nada. */
+async function getDevedorDaGravacao(operacao) {
+  let devedorId = "";
+  const parar = new Error("Só consulta.");
+  const anotar = (dados) => {
+    devedorId = dados?.devedorId || "";
+    throw parar;
+  };
+  try {
+    await operacao({
+      get: async (ref) => {
+        const doc = await ref.get({ source: "server" });
+        if (ref.parent.id === "processos") anotar(doc.data());
+        return doc;
+      },
+      set: (_, dados) => anotar(dados),
+      update: (_, dados) => anotar(dados),
+    });
+  } catch (error) {
+    if (error !== parar) throw error;
+  }
+  return devedorId;
+}
+
+function armar(falha, lugar) {
   if (falha === "backup") {
     // Com a comparação aberta, só o backup lê um devedor pelo identificador.
     db.collection = (nome) => {
@@ -63,6 +93,14 @@ function armar(falha) {
     return;
   }
   let posicao = 0;
+  let falhou = false;
+  const devedores = new Set();
+  const chegouAoLugar = async (operacao) => {
+    if (falhou || !lugar) return false;
+    if (lugar.processo) return posicao === lugar.processo;
+    devedores.add(await getDevedorDaGravacao(operacao));
+    return devedores.size === lugar.devedor;
+  };
   db.runTransaction = async (operacao) => {
     posicao++;
     if (falha === "piloto")
@@ -83,7 +121,8 @@ function armar(falha) {
       await processos.doc(COM_VALOR).update({ "valorAtual.valor": 777777 });
       await processos.doc(COM_CDAS).update({ "valorAtual.valor": 888888 });
     }
-    if (posicao === POSICAO) {
+    if (await chegouAoLugar(operacao)) {
+      falhou = true;
       if (falha === "semPermissao")
         return falhar("permission-denied", "Falha simulada.");
       if (falha === "semResposta") {
@@ -118,7 +157,7 @@ export function adicionarCartaoDeFalhas(grade) {
     const escolha = abrirJanela({
       titulo: "Simular Falha na Gravação",
       paragrafos: [
-        'Escolha a falha que ocorrerá na próxima gravação. Depois, use "Abrir Arquivo Preenchido", com o arquivo "Situações variadas", ou "Desfazer Gravação", com o backup feito antes dela.',
+        'Escolha a falha que ocorrerá na próxima gravação. Depois, use "Atualizar Um Devedor" ou "Atualizar Vários Devedores", com o arquivo "Situações variadas", ou "Desfazer Gravação", com o backup feito antes dela.',
       ],
       botoes: [
         { texto: "Nenhuma", valor: null, classe: "btn-secondary" },
@@ -129,12 +168,28 @@ export function adicionarCartaoDeFalhas(grade) {
     const botoes = [...document.querySelectorAll(".form-buttons")].pop();
     botoes.style.flexDirection = "column";
     const falha = await escolha;
+    const lugar = INTERROMPEM.includes(falha)
+      ? LUGARES[
+          await abrirJanela({
+            titulo: FALHAS[falha],
+            paragrafos: [
+              "Em que ponto da gravação? Com um só devedor, escolha o quarto processo.",
+            ],
+            botoes: Object.entries(LUGARES).map(([valor, { texto }]) => ({
+              texto,
+              valor,
+            })),
+          })
+        ]
+      : null;
     await desarmar();
-    if (falha) armar(falha);
+    if (falha) armar(falha, lugar);
     const aviso = document.getElementById("falha-armada");
     if (aviso)
       aviso.textContent = falha
-        ? `Escolhida: ${FALHAS[falha]}.`
+        ? `Escolhida: ${FALHAS[falha]}${
+            lugar ? ` (${lugar.texto.toLowerCase()})` : ""
+          }.`
         : "Nenhuma falha escolhida.";
     if (falha) showToast(`Falha escolhida: ${FALHAS[falha]}.`, "info");
   });

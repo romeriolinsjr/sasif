@@ -4,7 +4,7 @@
 
 As seções 1 a 5 tratam do arquivo de conferência, de um só devedor. A seção 6 trata do arquivo de atualização, de vários devedores, que usa as mesmas regras.
 
-Este documento serve a quem preenche o arquivo de conferência de um devedor. O arquivo sai do SASIF com a situação dos processos, recebe as propostas de mudança (`alteracoes` e `novos`) e volta ao SASIF em Configurações → Conferência com o PJe → **Abrir Arquivo Preenchido** (só administrador). A tela compara o arquivo com o banco e grava só os itens que o administrador marcar.
+Este documento serve a quem preenche o arquivo de conferência de um devedor. O arquivo sai do SASIF com a situação dos processos, recebe as propostas de mudança (`alteracoes` e `novos`) e volta ao SASIF em Configurações → Conferência com o PJe → **Atualizar Um Devedor** (só administrador). A tela compara o arquivo com o banco e grava só os itens que o administrador marcar.
 
 Todos os exemplos são fictícios. **O arquivo real tem dados de processos e nunca entra no repositório.**
 
@@ -220,7 +220,7 @@ Aqui não há blocos: os campos ficam direto no item.
 
 ## 6. Arquivo de atualização: vários devedores
 
-Este arquivo não sai de uma exportação: é montado fora do SASIF, a partir do **backup completo**, e aberto em Configurações → Conferência com o PJe → **Abrir Arquivo de Atualização** (só administrador). **Por enquanto, a tela só compara; nada é gravado.**
+Este arquivo não sai de uma exportação: é montado fora do SASIF, a partir do **backup completo**, e aberto em Configurações → Conferência com o PJe → **Atualizar Vários Devedores** (só administrador). A tela compara o arquivo com o banco e grava, de uma só vez, os itens que o administrador marcar.
 
 Cada devedor da lista tem `devedor`, `situacao`, `alteracoes` e `novos`. As regras das seções 1, 3, 4 e 5 valem aqui, salvo o que segue.
 
