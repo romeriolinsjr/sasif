@@ -135,7 +135,7 @@ O prazo conta da última análise registrada ("Visto"). Aviso amarelo nos últim
   - **Processo novo:** o identificador interno é o número. Se já existir, a gravação é recusada.
   - **Mudança depois de aberto o arquivo:** se atingir o campo a gravar ou outro de que ele dependa (`CAMPOS_CONFERIDOS`), o processo não é gravado. A referência é o que estava na tela, e não a situação exportada.
   - **Falhas:** o problema em um processo não impede os demais, salvo os apensos que o item vincula a ele, se for o piloto. Falta de internet, de resposta ou de permissão interrompe tudo, e o que restou fica como "Não tentado".
-  - **Limite de espera:** na leitura de vários devedores (abertura, backup e comparação final), conta só o tempo sem avanço (`comLimiteSemAvanco`).
+  - **Limite de espera:** no backup e na comparação final, ao gravar e ao desfazer, conta só o tempo sem avanço (`comLimiteSemAvanco`).
   - **"Não confirmado":** o banco não respondeu a tempo, e a gravação pode ter ocorrido. A comparação final esclarece; se não for possível, o usuário atualiza a página e reabre o arquivo.
   - **Retomada e reunião de grupos:** abrir o mesmo arquivo de novo. O que já foi gravado aparece em "Já está assim".
 - **Backup antes da gravação** (`backupDevedor.js`): baixado antes de gravar e antes de desfazer, com o cadastro do devedor, os processos e o histórico de valores, lidos do servidor. Em `_info`, traz o tipo (`backup-devedor`, de um só devedor, ou `backup-parcial`, da gravação de vários), o banco de origem e as quantidades. Guarda também o que se vai gravar em seguida (`gravacao`), para que se reconheça o que foi alterado depois por outro caminho. A restauração o recusa.
